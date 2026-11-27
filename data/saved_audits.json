@@ -11,143 +11,199 @@
     },
     "roofPolygon": [
       [
-        40.535172,
-        -74.541577
+        40.535451,
+        -74.540659
       ],
       [
-        40.535145,
-        -74.541453
+        40.535343,
+        -74.540188
+      ],
+      [
+        40.534864,
+        -74.540378
+      ],
+      [
+        40.534884,
+        -74.540461
+      ],
+      [
+        40.534905,
+        -74.540552
+      ],
+      [
+        40.534972,
+        -74.540843
+      ],
+      [
+        40.535047,
+        -74.541169
+      ],
+      [
+        40.535069,
+        -74.541262
       ],
       [
         40.535113,
-        -74.541451
+        -74.541452
       ],
       [
-        40.534875,
-        -74.540373
+        40.535131,
+        -74.541445
       ],
       [
-        40.535348,
-        -74.540192
+        40.53516,
+        -74.541572
       ],
       [
-        40.535521,
-        -74.540924
+        40.535239,
+        -74.541541
       ],
       [
-        40.535588,
-        -74.540898
+        40.535247,
+        -74.541578
       ],
       [
-        40.535609,
-        -74.540993
+        40.535309,
+        -74.541554
       ],
       [
-        40.535552,
-        -74.541015
+        40.5353,
+        -74.541517
       ],
       [
-        40.535646,
-        -74.541442
+        40.535426,
+        -74.541467
       ],
       [
-        40.535449,
-        -74.541516
+        40.535437,
+        -74.541517
       ],
       [
-        40.535439,
-        -74.54147
+        40.535635,
+        -74.541439
       ],
       [
-        40.535313,
-        -74.541518
+        40.535537,
+        -74.541016
       ],
       [
-        40.535322,
-        -74.541558
+        40.535598,
+        -74.540992
       ],
       [
-        40.535261,
-        -74.54158
+        40.535576,
+        -74.5409
       ],
       [
-        40.535253,
-        -74.541545
+        40.535513,
+        -74.540925
       ],
       [
-        40.535172,
-        -74.541577
+        40.535498,
+        -74.540861
+      ],
+      [
+        40.535451,
+        -74.540659
       ]
     ],
     "roofPartsPolygons": [
       [
         [
-          40.535172,
-          -74.541577
+          40.535451,
+          -74.540659
         ],
         [
-          40.535145,
-          -74.541453
+          40.535343,
+          -74.540188
+        ],
+        [
+          40.534864,
+          -74.540378
+        ],
+        [
+          40.534884,
+          -74.540461
+        ],
+        [
+          40.534905,
+          -74.540552
+        ],
+        [
+          40.534972,
+          -74.540843
+        ],
+        [
+          40.535047,
+          -74.541169
+        ],
+        [
+          40.535069,
+          -74.541262
         ],
         [
           40.535113,
-          -74.541451
+          -74.541452
         ],
         [
-          40.534875,
-          -74.540373
+          40.535131,
+          -74.541445
         ],
         [
-          40.535348,
-          -74.540192
+          40.53516,
+          -74.541572
         ],
         [
-          40.535521,
-          -74.540924
+          40.535239,
+          -74.541541
         ],
         [
-          40.535588,
-          -74.540898
+          40.535247,
+          -74.541578
         ],
         [
-          40.535609,
-          -74.540993
+          40.535309,
+          -74.541554
         ],
         [
-          40.535552,
-          -74.541015
+          40.5353,
+          -74.541517
         ],
         [
-          40.535646,
-          -74.541442
+          40.535426,
+          -74.541467
         ],
         [
-          40.535449,
-          -74.541516
+          40.535437,
+          -74.541517
         ],
         [
-          40.535439,
-          -74.54147
+          40.535635,
+          -74.541439
         ],
         [
-          40.535313,
-          -74.541518
+          40.535537,
+          -74.541016
         ],
         [
-          40.535322,
-          -74.541558
+          40.535598,
+          -74.540992
         ],
         [
-          40.535261,
-          -74.54158
+          40.535576,
+          -74.5409
         ],
         [
-          40.535253,
-          -74.541545
+          40.535513,
+          -74.540925
         ],
         [
-          40.535172,
-          -74.541577
+          40.535498,
+          -74.540861
+        ],
+        [
+          40.535451,
+          -74.540659
         ]
       ]
     ],
@@ -173,7 +229,33 @@
         "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyNS82LzE4L2x0aC8xMTQyMzU2MV83ZTNmOF82ODUzNGVkMDRhYWMzLmpwZw"
       ],
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.53534,-74.54124",
-      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%20Life%20Sciences%20%26%20R%26D%20Center%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner"
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%20Life%20Sciences%20%26%20R%26D%20Center%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "parcel": {
+        "pamsPin": "1808_523.04_1.02",
+        "munName": "Franklin Twp",
+        "block": "523.04",
+        "lot": "1.02",
+        "propLoc": "173 BELMONT DR",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "1SB",
+        "yrBuilt": null,
+        "sqFt": null,
+        "impValue": null,
+        "netValue": 9400000,
+        "calcAcre": 5.42,
+        "ownerName": "",
+        "mailStreet": "11 HAWTHORN PKWY.",
+        "mailCityState": "VERNON HILLS, IL",
+        "mailZip": "60061",
+        "bbox": [
+          40.534464,
+          -74.54201,
+          40.536061,
+          -74.539735
+        ],
+        "source": "NJOGIS MOD-IV Parcelas"
+      }
     },
     "buildingMetrics": {
       "yearBuilt": 2008,
@@ -183,7 +265,8 @@
       "roofMembrane": "TPO Blanco Reflectivo Reforzado",
       "stories": 2,
       "coolingLoadRuleOfThumb": "1 Ton por cada 220 sq ft (Laboratorios 100% aire exterior)",
-      "targetTotalTonnage": 230
+      "targetTotalTonnage": 230,
+      "roofAreaSqFt": 65379
     },
     "hvacSummary": {
       "totalUnits": 6,
@@ -324,43 +407,6 @@
         "confidence": 99
       },
       {
-        "id": "RTU-05",
-        "equipmentClass": "rtu_package",
-        "confirmed": true,
-        "label": "RTU-05 (C\u00edrculo Confirmado Manual)",
-        "brand": "Carrier",
-        "modelSeries": "WeatherMaster 48HC",
-        "estimatedTonnage": 15,
-        "dimensions": {
-          "lengthFt": 10.5,
-          "widthFt": 5.8,
-          "heightFt": 4.3,
-          "areaSqFt": 60.9
-        },
-        "circleRadiusFt": 6.5,
-        "fanCount": 2,
-        "fansDetectedVisually": 2,
-        "fanLayout": "2 Ventiladores axiales longitudinales",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 12,
-        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Marcada manualmente con c\u00edrculo verde sobre azotea"
-        ],
-        "coordinates": {
-          "lat": 40.535287,
-          "lon": -74.54073
-        },
-        "_trainedCoords": {
-          "lat": 40.535287,
-          "lon": -74.54073
-        },
-        "estReplacementCost": 33500,
-        "annualPmValue": 1400,
-        "confidence": 99
-      },
-      {
         "id": "RTU-06",
         "equipmentClass": "rtu_package",
         "confirmed": true,
@@ -396,13 +442,11 @@
         "estReplacementCost": 33500,
         "annualPmValue": 1400,
         "confidence": 99
-      }
-    ],
-    "pendingUnits": [
+      },
       {
         "id": "RTU-12",
         "equipmentClass": "rtu_package",
-        "confirmed": false,
+        "confirmed": true,
         "label": "RTU-12 (8.1' \u00d7 7.4', 1F)",
         "brand": "Lennox",
         "modelSeries": "Landmark KG",
@@ -419,7 +463,7 @@
         "fanLayout": "Carcasa gris claro metalica con 2 orificios circulares longitudinales y compuertas laterales",
         "refrigerant": "R-410A (AIM Act Sunset)",
         "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
         "replacementUrgency": "Alta",
         "visualDefects": [
           "Verificada mediante barrido Zoom-21 + Atlas Externo"
@@ -436,12 +480,58 @@
         "aiProviders": [],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": false,
-        "confidence": 98
+        "confidence": 98,
+        "_trainedCoords": {
+          "lat": 40.535445,
+          "lon": -74.540808
+        }
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-06 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.53526,
+          "lon": -74.541365
+        },
+        "_trainedCoords": {
+          "lat": 40.53526,
+          "lon": -74.541365
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
       }
     ],
+    "pendingUnits": [],
     "trainingMarkers": [],
+    "aiHitCount": 6,
+    "manualAddedCount": 0,
+    "rejectedCount": 0,
+    "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795757887
+    "updatedAt": 1795820911
   },
   "area-40.53367--74.54801": {
     "buildingId": "area-40.53367--74.54801",
