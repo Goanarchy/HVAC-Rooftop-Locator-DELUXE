@@ -294,6 +294,17 @@ const HVACMapManager = {
   _drawActiveRoofHighlight(building) {
     if (!this.activeLayerGroup || !building) return;
     this.activeLayerGroup.clearLayers();
+    if (Array.isArray(building.parcelPolygon) && building.parcelPolygon.length >= 3) {
+      L.polygon(building.parcelPolygon, {
+        renderer: this.canvasRenderer,
+        color: '#f59e0b',
+        weight: 1.8,
+        fillColor: '#f59e0b',
+        fillOpacity: 0.03,
+        dashArray: '5, 7',
+        interactive: false
+      }).addTo(this.activeLayerGroup);
+    }
     const parts = building.roofPartsPolygons || [];
     const inners = building.innerPolygons || [];
     if (parts.length > 1) {
@@ -359,9 +370,59 @@ const HVACMapManager = {
       this._drawActiveRoofHighlight(building);
       this.runDetectionScan(building);
     } else {
+      this._drawActiveRoofHighlight(building);
       this.renderRTUMarkers();
+      this._resolvePropertyComplexBoundary(building);
     }
     this._scrollToMapIfMobile();
+  },
+
+  async _resolvePropertyComplexBoundary(building) {
+    if (!building || !building.coordinates || building._parcelResolved) return;
+    building._parcelResolved = true;
+    try {
+      const { lat, lon } = building.coordinates;
+      const osmParam = building.osm_id ? `&osm_id=${encodeURIComponent(building.osm_id)}` : '';
+      const resp = await fetch(`/api/resolve-roof?lat=${lat}&lon=${lon}${osmParam}`);
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data.status !== 'success') return;
+      let changed = false;
+      if (Array.isArray(data.roofPartsPolygons) && data.roofPartsPolygons.length > 0) {
+        building.roofPartsPolygons = data.roofPartsPolygons;
+        building.roofPolygon = data.roofPartsPolygons[0];
+        changed = true;
+      }
+      if (Array.isArray(data.innerPolygons)) {
+        building.innerPolygons = data.innerPolygons;
+      }
+      if (Array.isArray(data.parcelPolygon) && data.parcelPolygon.length >= 3) {
+        building.parcelPolygon = data.parcelPolygon;
+        changed = true;
+      }
+      if (data.parcelInfo) {
+        building.parcelInfo = data.parcelInfo;
+        building.contact = building.contact || {};
+        if (!building.contact.parcel) building.contact.parcel = data.parcelInfo;
+        if (data.parcelInfo.ownerName && (!building.contact.propertyManager || building.contact.propertyManager.includes('Por consultar'))) {
+          building.contact.propertyManager = data.parcelInfo.ownerName;
+        }
+        if (data.parcelInfo.propLoc && (!building.address || building.address.startsWith('Somerset Corridor') || building.address.startsWith('Coordenadas'))) {
+          building.address = data.parcelInfo.propLoc;
+        }
+        changed = true;
+      }
+      if (data.roofAreaSqFt && (!building.buildingMetrics || !building.buildingMetrics.roofAreaSqFt)) {
+        building.buildingMetrics = building.buildingMetrics || {};
+        building.buildingMetrics.roofAreaSqFt = data.roofAreaSqFt;
+      }
+      if (changed && this.activeBuilding === building) {
+        this._drawActiveRoofHighlight(building);
+        if (window.HVACApp && window.HVACApp.currentBuilding === building) {
+          window.HVACApp.renderProspectDrawer(building);
+        }
+      }
+    } catch (e) {}
   },
 
   /**
@@ -438,6 +499,13 @@ const HVACMapManager = {
         console.log(`Motor [${data.engineUsed} | ${imgCond} | ${data.roofSource}]: ${units.length} RTUs, ${doubtful.length} dudas.`);
         if (this.activeBuilding) {
           this.activeBuilding.doubtfulUnits = doubtful;
+          if (Array.isArray(data.parcelPolygon) && data.parcelPolygon.length >= 3) {
+            this.activeBuilding.parcelPolygon = data.parcelPolygon;
+          }
+          if (data.parcelInfo) {
+            this.activeBuilding.parcelInfo = data.parcelInfo;
+          }
+          this.activeBuilding._parcelResolved = true;
         }
         this._renderCVDetections(
           units,
@@ -1004,14 +1072,17 @@ const HVACMapManager = {
 
     const banner = document.getElementById("caliperBanner");
     const caliperBtn = document.getElementById("toolBtnCaliper");
+    const scanBar = document.getElementById("isolatedScanBar");
 
     if (this.isCaliperActive) {
       if (caliperBtn) caliperBtn.classList.add("active");
       if (banner) banner.style.display = "flex";
+      if (scanBar && window.innerWidth <= 767) scanBar.style.display = "none";
       this.map.getContainer().style.cursor = "crosshair";
     } else {
       if (caliperBtn) caliperBtn.classList.remove("active");
       if (banner) banner.style.display = "none";
+      if (scanBar && !this.isPinningActive) scanBar.style.display = "";
       this.map.getContainer().style.cursor = "";
     }
   },
@@ -1040,14 +1111,19 @@ const HVACMapManager = {
 
     const pinBtn = document.getElementById("toolBtnPinRTU");
     const banner = document.getElementById("addCircleBanner");
+    const scanBar = document.getElementById("isolatedScanBar");
     if (this.isPinningActive) {
       if (pinBtn) pinBtn.classList.add("active");
       if (banner) banner.style.display = "flex";
+      if (scanBar && window.innerWidth <= 767) scanBar.style.display = "none";
       this.map.getContainer().style.cursor = "crosshair";
-      this._showToast("⭕ Haga clic sobre un equipo visible en el techo para encerrarlo con un círculo.");
+      if (window.innerWidth > 767) {
+        this._showToast("⭕ Haga clic sobre un equipo visible en el techo para encerrarlo con un círculo.");
+      }
     } else {
       if (pinBtn) pinBtn.classList.remove("active");
       if (banner) banner.style.display = "none";
+      if (scanBar && !this.isCaliperActive) scanBar.style.display = "";
       this.map.getContainer().style.cursor = "";
     }
   },

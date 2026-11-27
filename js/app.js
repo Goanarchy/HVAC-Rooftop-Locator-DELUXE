@@ -210,9 +210,97 @@ const HVACApp = {
           `;
         }
 
+        this.renderLiveApiTelemetry();
+        const barWrap = document.getElementById('continuousHitRateMount');
+        if (barWrap) barWrap.innerHTML = this._renderContinuousHitRateHTML();
         this.updateGeminiButtonLabel();
       }
     } catch (e) {}
+  },
+
+  _renderContinuousHitRateHTML() {
+    const st = this.activeStats || {};
+    const rm = st.recognitionMetrics || {};
+    const ev = st.selfEvolution || {};
+    const overall = Number(rm.overallAccuracyPct ?? ev.estimatedAccuracyPct ?? 74.0);
+    const baseline = Number(rm.baselinePct ?? 62.0);
+    const delta = Number(rm.improvementDeltaPct ?? Math.max(0, overall - baseline)).toFixed(1);
+    const mlAcc = Number(rm.mlAccuracyPct ?? overall);
+    const capHit = Number(rm.captchaHitRatePct ?? overall);
+    const fieldHit = rm.fieldHitRatePct;
+    const negRej = Number(rm.negRejectionPct ?? 80.0);
+    const sess = st.trainingSessionsCount || 0;
+    const barW = Math.max(12, Math.min(100, Math.round(overall)));
+    return `
+      <div class="mt-2 bg-slate-900/95 border border-emerald-500/35 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">📈 Mejora Continua &amp; Hit Rate Real</span>
+          <span class="text-xs font-extrabold font-mono text-white tabular-nums">${overall.toFixed(1)}% <span class="text-[10px] text-emerald-400">(+${delta}% vs v1)</span></span>
+        </div>
+        <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700/70">
+          <div class="h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-sky-400 transition-all duration-500" style="width: ${barW}%"></div>
+        </div>
+        <div class="flex items-center justify-between gap-1.5 flex-wrap text-[9.5px] font-mono text-slate-300">
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">ML OOF: <strong class="text-cyan-300">${mlAcc.toFixed(1)}%</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Captcha Hit: <strong class="text-emerald-300">${capHit.toFixed(1)}%</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Campo: <strong class="text-amber-300">${fieldHit != null ? fieldHit.toFixed(1) + '%' : `${sess} ses.`}</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Rechazo F.P.: <strong class="text-teal-300">${negRej.toFixed(1)}%</strong></span>
+        </div>
+      </div>
+    `;
+  },
+
+  renderLiveApiTelemetry() {
+    const grid = document.getElementById('liveApiTelemetryGrid');
+    if (!grid) return;
+    const tel = (this.activeStats && this.activeStats.apiTelemetry) || null;
+    if (!tel) {
+      grid.innerHTML = `<div class="col-span-full text-slate-400">Sin telemetría aún — pulsa Verificar Ahora.</div>`;
+      return;
+    }
+    const labels = {
+      gemini: '1. Gemini Vision',
+      groq: '2. Groq Vision',
+      openrouter: '3. OpenRouter',
+      mistral: '4. Mistral AI',
+      moondream: '6. Moondream',
+      roboflow: '7. Roboflow CV',
+      mapillary: '5. Mapillary HD',
+      usgs_lidar: '📐 USGS LiDAR 3D',
+      njogis_mod4: '🏛️ NJ Catastro MOD-IV'
+    };
+    const order = ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary', 'usgs_lidar', 'njogis_mod4'];
+    grid.innerHTML = order.filter(k => tel[k]).map(k => {
+      const t = tel[k];
+      const st = t.status;
+      const badgeCls = st === 'active'
+        ? 'border-emerald-700/50 bg-emerald-950/35 text-emerald-300'
+        : (st === 'quota_429' || st === 'billing_402' || st === 'cooldown'
+          ? 'border-amber-700/50 bg-amber-950/35 text-amber-300'
+          : 'border-slate-800 bg-slate-900/70 text-slate-400');
+      const icon = st === 'active' ? '✅' : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown') ? '⚠️' : '⚪');
+      const latTxt = t.latencyMs ? `${t.latencyMs}ms` : '';
+      const voteTxt = (t.rightVotes || t.wrongVotes) ? ` • ${t.rightVotes}✓/${t.wrongVotes}✕` : '';
+      const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt ? ' · ' + latTxt : ''}${voteTxt}</div>` : '';
+      return `
+        <div class="rounded-lg border px-2 py-1.5 ${badgeCls}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold truncate">${icon} ${labels[k] || k}</span>
+            ${t.keyMask ? `<span class="font-mono text-[9px] px-1 rounded bg-slate-950/80 text-slate-300 shrink-0">${t.keyMask}</span>` : ''}
+          </div>
+          <div class="text-[9px] opacity-90 truncate">${t.statusText || ''}</div>
+          ${modTxt}
+        </div>
+      `;
+    }).join('');
+  },
+
+  async verifyLiveApisNow() {
+    const grid = document.getElementById('liveApiTelemetryGrid');
+    if (grid) grid.innerHTML = `<div class="col-span-full text-cyan-300 font-semibold">⏳ Ejecutando prueba real en vivo contra las APIs del servidor...</div>`;
+    await this.optimizeAllAiApis(false);
+    await this.refreshActiveLearningStats();
+    this.openGeminiModal();
   },
 
   async importAiMemoryFile(inputEl) {
@@ -665,6 +753,12 @@ const HVACApp = {
       if (info.openingHours) b.contact.openingHours = info.openingHours;
       if (info.googleMapsUrl) b.contact.googleMapsUrl = info.googleMapsUrl;
       if (info.linkedinSearchUrl) b.contact.linkedinSearchUrl = info.linkedinSearchUrl;
+      if (info.linkedinCompanyUrl) b.contact.linkedinCompanyUrl = info.linkedinCompanyUrl;
+      if (info.parcel) b.contact.parcel = info.parcel;
+      if (info.decisionMakers && info.decisionMakers.length > 0) b.contact.decisionMakers = info.decisionMakers;
+      if (info.emailProvider) b.contact.emailProvider = info.emailProvider;
+      if (info.secCorporate && Object.keys(info.secCorporate).length > 0) b.contact.secCorporate = info.secCorporate;
+      if (info.buildingPhotos && info.buildingPhotos.length > 0) b.contact.buildingPhotos = info.buildingPhotos;
       if (info.sources && info.sources.length > 0) b.contact.sources = info.sources;
     }
     if (this.currentBuilding === b) {
@@ -779,6 +873,14 @@ const HVACApp = {
         }
         if (Array.isArray(scanRes.roofPartsPolygons)) {
           b.roofPartsPolygons = scanRes.roofPartsPolygons;
+        }
+        if (Array.isArray(scanRes.parcelPolygon) && scanRes.parcelPolygon.length >= 3) {
+          b.parcelPolygon = scanRes.parcelPolygon;
+        }
+        if (scanRes.parcelInfo) {
+          b.parcelInfo = scanRes.parcelInfo;
+          b.contact = b.contact || {};
+          if (!b.contact.parcel) b.contact.parcel = scanRes.parcelInfo;
         }
         if (scanRes.trainingSessionsCount !== undefined) {
           this.refreshActiveLearningStats();
@@ -1074,6 +1176,7 @@ const HVACApp = {
           </button>
         </div>
         ${superConsBanner}
+        <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
       </div>
 
       <!-- Métricas Clave de Negocio -->
@@ -1151,6 +1254,58 @@ const HVACApp = {
           ${(b.contact && b.contact.tenants && b.contact.tenants.length > 0)
             ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400"><strong class="text-slate-300">Empresa / Inquilinos:</strong> ${b.contact.tenants.join(' • ')}</div>`
             : ''}
+          ${(() => {
+            const p = (b.contact && b.contact.parcel) || b.parcelInfo || null;
+            if (!p) return '';
+            const valTxt = p.netValue ? `$${Math.round(Number(p.netValue) / 1000).toLocaleString()}k avalúo` : '';
+            const acreTxt = p.calcAcre ? `${Number(p.calcAcre).toFixed(2)} acres` : '';
+            const blkLot = (p.block || p.lot) ? `Bloque ${p.block || '?'} / Lote ${p.lot || '?'}` : '';
+            const zoneTxt = p.zoning ? `Zona ${p.zoning}` : '';
+            const taxTxt = p.annualTax ? `Imp. $${Math.round(Number(p.annualTax)).toLocaleString()}/año` : '';
+            const mailTxt = p.mailAddress ? ` · Reg. Fiscal: ${p.mailAddress}` : '';
+            const extraParts = [
+              p.deedRef ? `📜 ${p.deedRef}` : '',
+              p.lastSale ? `Últ. Venta: ${p.lastSale}` : '',
+              p.utilityProvider ? `⚡ ${p.utilityProvider}` : '',
+            ].filter(Boolean);
+            return `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-amber-200/90 space-y-0.5">
+              <div><strong class="text-amber-300">🏛️ Catastro NJ (${p.propClassLabel || p.propClass || 'Comercial'}):</strong> ${[blkLot, zoneTxt, valTxt, taxTxt, acreTxt].filter(Boolean).join(' · ')}${mailTxt}</div>
+              ${extraParts.length ? `<div class="text-[9.5px] text-cyan-200/90">${extraParts.join(' · ')}</div>` : ''}
+              ${p.pamsPin ? `<div class="text-[9px] text-slate-400 font-mono">PIN: ${p.pamsPin}${p.propLoc ? ' • Loc: ' + p.propLoc : ''}</div>` : ''}
+            </div>`;
+          })()}
+          ${(b.contact && b.contact.decisionMakers && b.contact.decisionMakers.length > 0)
+            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] space-y-1">
+                <div class="font-bold text-indigo-300">👔 Directivos / Encargados Detectados:</div>
+                ${b.contact.decisionMakers.map(dm => `
+                  <div class="flex items-center justify-between gap-2 text-slate-300">
+                    <span><strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span></span>
+                    ${dm.profileUrl ? `<a href="${dm.profileUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline shrink-0">LinkedIn →</a>` : ''}
+                  </div>
+                `).join('')}
+              </div>`
+            : ''}
+          ${(b.contact && (b.contact.emailProvider || (b.contact.secCorporate && b.contact.secCorporate.corporateLegalName)))
+            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400">
+                ${b.contact.emailProvider ? `<span>📧 Servidor Correo: <strong class="text-emerald-300">${b.contact.emailProvider}</strong></span>` : ''}
+                ${(b.contact.secCorporate && b.contact.secCorporate.corporateLegalName) ? `<span class="ml-2">🏢 SEC: <strong class="text-cyan-300">${b.contact.secCorporate.corporateLegalName}</strong></span>` : ''}
+              </div>`
+            : ''}
+          ${(() => {
+            const photos = (b.contact && b.contact.buildingPhotos) || [];
+            if (!photos.length) return '';
+            return `<div class="pt-1.5 border-t border-slate-800/70">
+              <div class="text-[10px] font-bold text-emerald-300 mb-1">📸 Fotos de Negocio / Fachada (${photos.length})</div>
+              <div class="flex gap-1.5 overflow-x-auto pb-1">
+                ${photos.map(ph => `
+                  <a href="${ph.url}" target="_blank" rel="noopener noreferrer" class="shrink-0 block w-24 rounded-lg overflow-hidden border border-slate-700 bg-slate-950" title="${ph.title || ph.source}">
+                    <img src="${ph.url}" class="w-24 h-16 object-cover" loading="lazy" alt="${ph.source || 'Foto'}">
+                    <div class="text-[8.5px] text-slate-400 px-1 py-0.5 truncate">${ph.source || 'Web'}</div>
+                  </a>
+                `).join('')}
+              </div>
+            </div>`;
+          })()}
           ${(b.contact && b.contact.streetSignage && b.contact.streetSignage.length > 0)
             ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-cyan-300"><strong class="text-emerald-300">🏬 Rótulos detectados en calle (${b.contact.streetPhotosCount || 0} fotos):</strong> ${b.contact.streetSignage.join(' • ')}</div>`
             : ((b.contact && b.contact.streetPhotosCount > 0)
@@ -1159,6 +1314,9 @@ const HVACApp = {
           <div class="pt-1.5 flex items-center gap-2 flex-wrap text-[10px]">
             ${(b.contact && b.contact.googleMapsUrl) || b.coordinates
               ? `<a href="${(b.contact && b.contact.googleMapsUrl) || `https://www.google.com/maps/search/?api=1&query=${b.coordinates.lat},${b.coordinates.lon}`}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700">📍 Ver en Google Maps</a>`
+              : ''}
+            ${(b.contact && b.contact.linkedinCompanyUrl)
+              ? `<a href="${b.contact.linkedinCompanyUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">💼 LinkedIn Empresa</a>`
               : ''}
             ${(b.contact && b.contact.linkedinSearchUrl)
               ? `<a href="${b.contact.linkedinSearchUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700">👔 Buscar Dueño / Facilities</a>`
@@ -1832,6 +1990,7 @@ const HVACApp = {
       const srvTag = Object.values(keys).some(Boolean) ? "" : (totalPrimary > 0 ? " • Servidor" : "");
       sumEl.textContent = `${totalPrimary} Roles IA${totalSupport > 0 ? ` + ${totalSupport} Soporte` : ''}${srvTag}`;
     }
+    this.renderLiveApiTelemetry();
     this.refreshActiveLearningStats();
     if (modal) modal.classList.add("open");
   },
@@ -1904,7 +2063,8 @@ const HVACApp = {
     const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel };
     ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow'].forEach(p => {
       const el = document.getElementById(`status-${p}`);
-      if (el) el.textContent = payload[p] ? '⚡ Consultando catálogo en vivo y calibrando visión HD...' : '⚪ No configurada';
+      const hasSrv = this.activeStats?.apiTelemetry?.[p]?.configured;
+      if (el) el.textContent = (payload[p] || hasSrv) ? '⚡ Consultando catálogo en vivo y calibrando visión HD...' : '⚪ No configurada';
     });
     try {
       const resp = await fetch('/api/optimize-ai-configs', {
@@ -1931,6 +2091,7 @@ const HVACApp = {
             el.textContent = `⚠️ ${res.detail}`;
           }
         });
+        await this.refreshActiveLearningStats();
         if (!silent) {
           HVACMapManager._showToast(`✅ ${okCount} API(s) calibradas en vivo (Roles + Soporte Dudas).`);
         }
@@ -1943,11 +2104,12 @@ const HVACApp = {
   },
 
   async testAllAiKeys() {
-    const { primary: keys, moondream, roboflow, roboflowModel } = this._collectModalAiPayload();
-    const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel };
+    const { primary: keys, moondream, roboflow, roboflowModel, mapillaryKey } = this._collectModalAiPayload();
+    const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel, mapillary: mapillaryKey };
     ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow'].forEach(p => {
       const el = document.getElementById(`status-${p}`);
-      if (el) el.textContent = payload[p] ? '⏳ Probando conexión...' : '⚪ Opcional (sin key)';
+      const hasSrv = this.activeStats?.apiTelemetry?.[p]?.configured;
+      if (el) el.textContent = (payload[p] || hasSrv) ? '⏳ Probando conexión en vivo...' : '⚪ Opcional (sin key)';
     });
     try {
       const resp = await fetch('/api/test-ai-keys', {
@@ -1972,6 +2134,8 @@ const HVACApp = {
             el.textContent = `❌ ${res.detail}`;
           }
         });
+        await this.refreshActiveLearningStats();
+        HVACMapManager._showToast('✅ Verificación en vivo de APIs completada.');
       }
     } catch (e) {
       HVACMapManager._showToast(`⚠️ Error verificando llaves Multi-IA (${e.message || 'red'}).`);

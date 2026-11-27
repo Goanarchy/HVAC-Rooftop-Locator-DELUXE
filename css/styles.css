@@ -848,8 +848,12 @@ body {
     font-size: 11px;
     text-align: center;
   }
-  .modal-card {
+  .modal-overlay {
+    padding: 8px;
+  }
+  .modal-card, .modal-content {
     width: 97vw;
+    max-width: 97vw;
     max-height: 92vh;
   }
   .modal-header {
@@ -857,6 +861,30 @@ body {
   }
   .modal-body {
     padding: 12px;
+  }
+  .caliper-banner {
+    position: fixed;
+    bottom: 58px;
+    left: 6px;
+    right: 6px;
+    top: auto;
+    transform: none;
+    max-width: none;
+    width: auto;
+    padding: 6px 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+    border-radius: 10px;
+    z-index: 1180;
+    justify-content: space-between;
+  }
+  .caliper-banner .banner-subtext,
+  #caliperInstructionText {
+    display: none;
+  }
+  .caliper-banner .cls-pill {
+    padding: 4px 7px;
+    font-size: 10.5px;
   }
 }
 
