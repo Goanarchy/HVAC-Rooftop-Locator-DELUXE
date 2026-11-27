@@ -7095,8 +7095,11 @@ def _pick_diverse_unseen_buildings(n_picks=4):
     return picks
 
 
+_CAPTCHA_MINE_LOCK = threading.Lock()
+
+
 def _prewarm_captcha_pool_async():
-    """Pre-mina edificios en segundo plano si _CAPTCHA_TILE_POOL está vacío o corto."""
+    """Pre-mina edificios en segundo plano manteniendo >=36 muestras listas para múltiples usuarios concurrentes."""
     global _CAPTCHA_WARMING
     if not OSM_BUILDINGS:
         return
@@ -7104,10 +7107,10 @@ def _prewarm_captcha_pool_async():
         if _CAPTCHA_WARMING:
             return
         with _MEMORY_LOCK:
-            if len(_CAPTCHA_TILE_POOL) >= 12:
+            if len(_CAPTCHA_TILE_POOL) >= 36:
                 return
             seen_snap = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
-            fresh_b = _pick_diverse_unseen_buildings(4)
+            fresh_b = _pick_diverse_unseen_buildings(8)
         if not fresh_b:
             return
         _CAPTCHA_WARMING = True
@@ -7115,7 +7118,7 @@ def _prewarm_captcha_pool_async():
     def _bg_worker():
         global _CAPTCHA_WARMING
         try:
-            with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(fresh_b))) as pool:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(fresh_b))) as pool:
                 res_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), fresh_b))
             with _MEMORY_LOCK:
                 _ensure_bank_schema(ACTIVE_BANK)
@@ -7407,7 +7410,7 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
 
 
 def generate_captcha_round(focus_mode="rtu_vs_all", round_size=9, ai_keys=None, use_ai_precheck=False):
-    """Genera una cuadrícula Captcha 3x3 real en Zoom 21 sin ciclos cortos, cubriendo todo Somerset NJ."""
+    """Genera una cuadrícula Captcha 3x3 real en Zoom 21 segura y rápida para múltiples usuarios simultáneos."""
     global _CAPTCHA_TILE_POOL
     with _MEMORY_LOCK:
         _ensure_bank_schema(ACTIVE_BANK)
@@ -7416,36 +7419,40 @@ def generate_captcha_round(focus_mode="rtu_vs_all", round_size=9, ai_keys=None, 
             t for t in _CAPTCHA_TILE_POOL
             if not _is_captcha_coord_seen(t["lat"], t["lon"], seen_snapshot=seen_snap)
         ]
-        fresh_buildings = _pick_diverse_unseen_buildings(4)
+        pool_count_now = len(_CAPTCHA_TILE_POOL)
 
-    # Minar 3-4 edificios nuevos en paralelo
-    if fresh_buildings:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-            res_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), fresh_buildings))
-        with _MEMORY_LOCK:
-            for b, lst in zip(fresh_buildings, res_lists):
-                bid = str(b.get("osm_id") or "")
-                if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
-                    ACTIVE_BANK["seen_captcha_buildings"].append(bid)
-                for item in lst:
-                    if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
-                        _CAPTCHA_TILE_POOL.append(item)
+    if pool_count_now < round_size:
+        with _CAPTCHA_MINE_LOCK:
+            with _MEMORY_LOCK:
+                seen_snap = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+                need_mine = len(_CAPTCHA_TILE_POOL) < round_size
+                fresh_buildings = _pick_diverse_unseen_buildings(6) if need_mine else []
+            if fresh_buildings:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(fresh_buildings))) as pool:
+                    res_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), fresh_buildings))
+                with _MEMORY_LOCK:
+                    for b, lst in zip(fresh_buildings, res_lists):
+                        bid = str(b.get("osm_id") or "")
+                        if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
+                            ACTIVE_BANK["seen_captcha_buildings"].append(bid)
+                        for item in lst:
+                            if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
+                                _CAPTCHA_TILE_POOL.append(item)
 
-    with _MEMORY_LOCK:
-        need_fallback = len(_CAPTCHA_TILE_POOL) < round_size
-        extra_b = _pick_diverse_unseen_buildings(4) if need_fallback else []
-
-    if extra_b:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(extra_b))) as pool:
-            extra_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), extra_b))
-        with _MEMORY_LOCK:
-            for b, lst in zip(extra_b, extra_lists):
-                bid = str(b.get("osm_id") or "")
-                if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
-                    ACTIVE_BANK["seen_captcha_buildings"].append(bid)
-                for item in lst:
-                    if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
-                        _CAPTCHA_TILE_POOL.append(item)
+            with _MEMORY_LOCK:
+                need_fallback = len(_CAPTCHA_TILE_POOL) < round_size
+                extra_b = _pick_diverse_unseen_buildings(5) if need_fallback else []
+            if extra_b:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(extra_b))) as pool:
+                    extra_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), extra_b))
+                with _MEMORY_LOCK:
+                    for b, lst in zip(extra_b, extra_lists):
+                        bid = str(b.get("osm_id") or "")
+                        if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
+                            ACTIVE_BANK["seen_captcha_buildings"].append(bid)
+                        for item in lst:
+                            if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
+                                _CAPTCHA_TILE_POOL.append(item)
 
     with _MEMORY_LOCK:
         pool_snap = list(_CAPTCHA_TILE_POOL)
@@ -7500,9 +7507,9 @@ def generate_captcha_round(focus_mode="rtu_vs_all", round_size=9, ai_keys=None, 
         ACTIVE_BANK["seen_captcha_coords"] = ACTIVE_BANK["seen_captcha_coords"][-4000:]
         ACTIVE_BANK["seen_captcha_buildings"] = ACTIVE_BANK["seen_captcha_buildings"][-2000:]
         pool_rem = len(_CAPTCHA_TILE_POOL)
+        _DIRTY_STATE["bank"] = True
 
-    save_active_bank()
-    if pool_rem < round_size:
+    if pool_rem < 24:
         _prewarm_captcha_pool_async()
 
     def _render_captcha_tile(arg):
