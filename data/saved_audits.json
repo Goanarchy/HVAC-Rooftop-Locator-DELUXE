@@ -22973,5 +22973,708 @@
     "pendingCount": 0,
     "auditStatus": "saved",
     "updatedAt": 1795822727
+  },
+  "osm-204460889": {
+    "buildingId": "osm-204460889",
+    "osm_id": 204460889,
+    "name": "Foley Machinery Heliport",
+    "badge": "Comercial / Retail",
+    "address": "Centennial Avenue",
+    "coordinates": {
+      "lat": 40.549903,
+      "lon": -74.487454
+    },
+    "roofPolygon": [
+      [
+        40.549677,
+        -74.487937
+      ],
+      [
+        40.549962,
+        -74.487431
+      ],
+      [
+        40.550454,
+        -74.487912
+      ],
+      [
+        40.550646,
+        -74.487572
+      ],
+      [
+        40.550199,
+        -74.487136
+      ],
+      [
+        40.550291,
+        -74.486974
+      ],
+      [
+        40.549852,
+        -74.486544
+      ],
+      [
+        40.54936,
+        -74.487416
+      ],
+      [
+        40.549446,
+        -74.487501
+      ],
+      [
+        40.549369,
+        -74.487636
+      ],
+      [
+        40.549677,
+        -74.487937
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.549677,
+          -74.487937
+        ],
+        [
+          40.549962,
+          -74.487431
+        ],
+        [
+          40.550454,
+          -74.487912
+        ],
+        [
+          40.550646,
+          -74.487572
+        ],
+        [
+          40.550199,
+          -74.487136
+        ],
+        [
+          40.550291,
+          -74.486974
+        ],
+        [
+          40.549852,
+          -74.486544
+        ],
+        [
+          40.54936,
+          -74.487416
+        ],
+        [
+          40.549446,
+          -74.487501
+        ],
+        [
+          40.549369,
+          -74.487636
+        ],
+        [
+          40.549677,
+          -74.487937
+        ]
+      ]
+    ],
+    "innerPolygons": [],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "altPhone": "N/D",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "propertyManager": "Administrador de Planta / Facilities",
+      "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "leasingCompany": "Comercial / Retail",
+      "sources": [
+        "OSM Building",
+        "Overpass POIs",
+        "Nominatim",
+        "KartaView Street",
+        "Visi\u00f3n R\u00f3tulos Calle"
+      ],
+      "tenants": [
+        "Foley Machinery Heliport",
+        "Foley",
+        "Centennial Avenue"
+      ],
+      "streetSignage": [
+        "EXIT 8",
+        "Centennial Ave.",
+        "Highland Park",
+        "Middlesex"
+      ],
+      "streetPhotosCount": 2,
+      "streetPreviewUrls": [
+        "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvNi9sdGgvMTI2MTg0OV82YmM0Y18yNjgzLmpwZw",
+        "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTIub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAxOS84LzEwL2x0aC8xOTM2OTg5XzhiYzc1XzMxMDMuanBn"
+      ],
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.549903,-74.487454",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Foley%20Machinery%20Heliport%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "buildingPhotos": [
+        {
+          "url": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvNi9sdGgvMTI2MTg0OV82YmM0Y18yNjgzLmpwZw",
+          "source": "KartaView Calle",
+          "title": "Foley Machinery Heliport"
+        },
+        {
+          "url": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTIub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAxOS84LzEwL2x0aC8xOTM2OTg5XzhiYzc1XzMxMDMuanBn",
+          "source": "KartaView Calle",
+          "title": "Foley Machinery Heliport"
+        }
+      ]
+    },
+    "buildingMetrics": {
+      "yearBuilt": 2002,
+      "totalSqFt": 101102,
+      "roofSqFt": 87915,
+      "roofMembrane": "Cubierta Comercial Identificada",
+      "stories": 1,
+      "roofAreaSqFt": 87915
+    },
+    "hvacSummary": {
+      "totalUnits": 12,
+      "totalTonnage": 212,
+      "estimatedPipelineValue": 461000,
+      "annualMaintenanceContractEst": 17551,
+      "pendingCVScan": false
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 3.7,
+      "blurScore": 3379.2,
+      "dynamicRange": 139,
+      "correctionApplied": false,
+      "roofMaterial": "TPO_WHITE",
+      "roofAxesDeg": [
+        52
+      ],
+      "solarDsmActive": false,
+      "dsmSource": null,
+      "roofHardNegativesFiltered": 0
+    },
+    "confirmedUnits": [
+      {
+        "id": "RTU-04",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-04 (10.3' \u00d7 6.5', 2F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.3,
+          "widthFt": 6.5,
+          "heightFt": 4.5,
+          "areaSqFt": 67
+        },
+        "circleRadiusFt": 6.7,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.54987,
+          "lon": -74.487024
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 95,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 15.6,
+        "shadowVecMatch": false,
+        "mlProbPct": 71.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.54987,
+          "lon": -74.487024
+        }
+      },
+      {
+        "id": "RTU-09",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-09 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.549714,
+          "lon": -74.486818
+        },
+        "_trainedCoords": {
+          "lat": 40.549714,
+          "lon": -74.486818
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-10",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-10 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.549947,
+          "lon": -74.487232
+        },
+        "_trainedCoords": {
+          "lat": 40.549947,
+          "lon": -74.487232
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.549906,
+          "lon": -74.487305
+        },
+        "_trainedCoords": {
+          "lat": 40.549906,
+          "lon": -74.487305
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.549883,
+          "lon": -74.487343
+        },
+        "_trainedCoords": {
+          "lat": 40.549883,
+          "lon": -74.487343
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-13",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-13 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.54984,
+          "lon": -74.487275
+        },
+        "_trainedCoords": {
+          "lat": 40.54984,
+          "lon": -74.487275
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-14",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-14 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.550082,
+          "lon": -74.487087
+        },
+        "_trainedCoords": {
+          "lat": 40.550082,
+          "lon": -74.487087
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      }
+    ],
+    "pendingUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-01 (10.7' \u00d7 9.2', 5F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.7,
+          "widthFt": 9.2,
+          "heightFt": 4.5,
+          "areaSqFt": 98.6
+        },
+        "circleRadiusFt": 7.8,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.549922,
+          "lon": -74.486899
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 38,
+        "shadowVecMatch": true,
+        "mlProbPct": 62.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 85
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-02 (7' \u00d7 7', 2F)",
+        "brand": "Lennox",
+        "modelSeries": "Landmark KG",
+        "estimatedTonnage": 8.5,
+        "dimensions": {
+          "lengthFt": 7,
+          "widthFt": 7,
+          "heightFt": 4.5,
+          "areaSqFt": 48.8
+        },
+        "circleRadiusFt": 5.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Carcasa gris claro metalica con 2 orificios circulares longitudinales y compuertas laterales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.549798,
+          "lon": -74.486797
+        },
+        "estReplacementCost": 19500,
+        "annualPmValue": 638,
+        "externalRefScore": 93,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 38,
+        "shadowVecMatch": true,
+        "mlProbPct": 59.3,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-03 (11.4' \u00d7 9.2', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.4,
+          "widthFt": 9.2,
+          "heightFt": 4.5,
+          "areaSqFt": 105.5
+        },
+        "circleRadiusFt": 8.1,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.550155,
+          "lon": -74.486902
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 90,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 38,
+        "shadowVecMatch": false,
+        "mlProbPct": 59.9,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-06 (8.7' \u00d7 6', 1F)",
+        "brand": "Lennox",
+        "modelSeries": "Landmark KG",
+        "estimatedTonnage": 8.5,
+        "dimensions": {
+          "lengthFt": 8.7,
+          "widthFt": 6,
+          "heightFt": 4.5,
+          "areaSqFt": 52.4
+        },
+        "circleRadiusFt": 5.8,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Carcasa gris claro metalica con 2 orificios circulares longitudinales y compuertas laterales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5499631,
+          "lon": -74.4868769
+        },
+        "estReplacementCost": 19500,
+        "annualPmValue": 638,
+        "externalRefScore": 96,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 0.3,
+        "shadowVecMatch": false,
+        "mlProbPct": 60.9,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91
+      },
+      {
+        "id": "RTU-08",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-08 (18.1' \u00d7 10.7', 7F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 18.1,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 194.3
+        },
+        "circleRadiusFt": 11.6,
+        "fanCount": 7,
+        "fansDetectedVisually": 7,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.54986,
+          "lon": -74.486666
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 89,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 38,
+        "shadowVecMatch": false,
+        "mlProbPct": 35.3,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82
+      }
+    ],
+    "trainingMarkers": [],
+    "aiHitCount": 7,
+    "manualAddedCount": 0,
+    "rejectedCount": 2,
+    "pendingCount": 5,
+    "auditStatus": "saved",
+    "updatedAt": 1795823272
   }
 }
