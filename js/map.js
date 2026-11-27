@@ -407,7 +407,9 @@ const HVACMapManager = {
         headers['X-Roboflow-Model'] = keys.roboflowModel || keys.roboflow_model;
       }
       const mKey = (localStorage.getItem('hvac_maps_api_key') || '').trim();
+      const mplKey = (localStorage.getItem('hvac_mapillary_api_key') || '').trim();
       if (mKey) headers['X-Maps-Key'] = mKey;
+      if (mplKey) headers['X-Mapillary-Key'] = mplKey;
       const activeCount = [gKey, keys.groq, keys.openrouter, keys.mistral].filter(Boolean).length;
 
       this._showToast(

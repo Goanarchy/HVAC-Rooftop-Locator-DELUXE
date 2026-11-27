@@ -30,9 +30,10 @@ const HVACApp = {
     const storedKeys = this.getStoredAiKeys();
     const storedSupport = this.getStoredSupportKeys();
     const storedMapsKey = this.getStoredMapsKey();
+    const storedMapillaryKey = this.getStoredMapillaryKey();
     const hasAnyStoredKey = (
       Object.values(storedKeys).some(Boolean)
-      || Boolean(storedSupport.moondream || storedSupport.roboflow || storedMapsKey)
+      || Boolean(storedSupport.moondream || storedSupport.roboflow || storedMapsKey || storedMapillaryKey)
     );
     const syncKeysPromise = hasAnyStoredKey
       ? fetch('/api/sync-ai-keys', {
@@ -43,6 +44,7 @@ const HVACApp = {
             moondream: storedSupport.moondream,
             roboflow: storedSupport.roboflow,
             roboflow_model: storedSupport.roboflowModel,
+            mapillary: storedMapillaryKey,
             maps: storedMapsKey
           })
         }).catch(() => {})
@@ -713,6 +715,7 @@ const HVACApp = {
     try {
       const keys = this.getStoredAiKeys();
       const mapsKey = this.getStoredMapsKey();
+      const mapillaryKey = this.getStoredMapillaryKey();
       const activeAiCnt = Object.values(keys).filter(Boolean).length;
       HVACMapManager._showToast(
         activeAiCnt >= 2
@@ -725,6 +728,7 @@ const HVACApp = {
       if (keys.groq) lookupHeaders['X-Groq-Key'] = keys.groq;
       if (keys.openrouter) lookupHeaders['X-OpenRouter-Key'] = keys.openrouter;
       if (keys.mistral) lookupHeaders['X-Mistral-Key'] = keys.mistral;
+      if (mapillaryKey) lookupHeaders['X-Mapillary-Key'] = mapillaryKey;
       if (mapsKey) lookupHeaders['X-Maps-Key'] = mapsKey;
 
       const osmParam = (b && b.osm_id) ? `&osm_id=${encodeURIComponent(b.osm_id)}` : '';
@@ -1033,6 +1037,9 @@ const HVACApp = {
     const multiPartBadge = partsCount > 1
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-600/40 font-bold" title="Edificio compuesto detectado y aislado con sus ${partsCount} secciones conectadas">🧩 ${partsCount} Partes</span>`
       : '';
+    const dsmBadge = (tel && tel.solarDsmActive)
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-600/40 font-bold" title="Elevación real de unidades medida sobre la losa (${tel.dsmSource || 'USGS 3DEP LiDAR 3D'})">📐 ${tel.dsmSource && tel.dsmSource.includes('Google') ? 'Solar 3D' : 'LiDAR 3D Gratis'}</span>`
+      : '';
 
     const contactStatusBadge = b._isLookingUpContact
       ? `<span class="text-cyan-300 text-[10px]">⏳ Buscando en línea...</span>`
@@ -1046,6 +1053,7 @@ const HVACApp = {
             <span class="brand-badge">${b.badge || 'COMERCIAL'}</span>
             ${auditBadge}
             ${multiPartBadge}
+            ${dsmBadge}
             ${imgBadge}
           </div>
           <button onclick="HVACMapManager.openGoogle3DView()" class="text-xs bg-slate-800 hover:bg-slate-700 text-cyan-400 font-semibold px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 transition-colors">
@@ -1294,7 +1302,7 @@ const HVACApp = {
         <div class="text-[11px] text-slate-400 mt-1 flex items-center justify-between gap-2 flex-wrap">
           <span>${u.label || u.id}</span>
           <div class="flex items-center gap-1 flex-wrap justify-end">
-            ${u.solarDsmHeightFt != null ? `<span class="text-[9px] px-1 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-semibold" title="Altura 3D real medida por Google Solar 0.1m DSM">3D ${u.solarDsmHeightFt}ft</span>` : ''}
+            ${u.solarDsmHeightFt != null ? `<span class="text-[9px] px-1 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-semibold" title="Altura 3D real medida por ${u.dsmSource || 'USGS 3DEP LiDAR 3D'}">📐 3D ${u.solarDsmHeightFt}ft</span>` : ''}
             ${u.multiDateScore != null ? `<span class="text-[9px] px-1 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-700/40 font-semibold" title="Persistencia registrada multi-fecha (Esri + NJGIN 2020 + Wayback)">Multi-Fecha ${Math.round(u.multiDateScore * 100)}%</span>` : ''}
             ${u.rowCollinear ? `<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/40 font-semibold" title="Alineado en fila estructural de la azotea">En Fila</span>` : ''}
             ${u.aiConsensus ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-700/40 font-semibold">${u.aiConsensus}</span>` : ''}
@@ -1747,6 +1755,10 @@ const HVACApp = {
     return (localStorage.getItem('hvac_maps_api_key') || '').trim();
   },
 
+  getStoredMapillaryKey() {
+    return (localStorage.getItem('hvac_mapillary_api_key') || '').trim();
+  },
+
   _collectModalAiPayload() {
     const primary = {
       gemini: (document.getElementById("geminiApiKeyInput")?.value || '').trim(),
@@ -1757,8 +1769,9 @@ const HVACApp = {
     const moondream = (document.getElementById("moondreamApiKeyInput")?.value || '').trim();
     const roboflow = (document.getElementById("roboflowApiKeyInput")?.value || '').trim();
     const roboflowModel = (document.getElementById("roboflowModelInput")?.value || '').trim() || 'hvac-detection/1';
+    const mapillaryKey = (document.getElementById("mapillaryApiKeyInput")?.value || '').trim();
     const mapsKey = (document.getElementById("mapsApiKeyInput")?.value || '').trim();
-    return { primary, moondream, roboflow, roboflowModel, mapsKey };
+    return { primary, moondream, roboflow, roboflowModel, mapillaryKey, mapsKey };
   },
 
   openGeminiModal() {
@@ -1791,8 +1804,17 @@ const HVACApp = {
         stEl.textContent = "✅ Activa en Bóveda del Servidor (lista para móvil)";
       }
     });
+    const mplEl = document.getElementById("mapillaryApiKeyInput");
     const mpEl = document.getElementById("mapsApiKeyInput");
     const rfmEl = document.getElementById("roboflowModelInput");
+    if (mplEl) {
+      if (!mplEl.dataset.origPlaceholder) mplEl.dataset.origPlaceholder = mplEl.placeholder || "";
+      const localMpl = this.getStoredMapillaryKey();
+      mplEl.value = localMpl;
+      mplEl.placeholder = (!localMpl && this.activeStats?.hasServerMapillaryKey)
+        ? "🔒 Activa en servidor (compartida con móvil)"
+        : mplEl.dataset.origPlaceholder;
+    }
     if (mpEl) mpEl.value = this.getStoredMapsKey();
     if (rfmEl) rfmEl.value = sup.roboflowModel;
 
@@ -1821,10 +1843,10 @@ const HVACApp = {
 
   async saveAllAiKeys() {
     if (this._isSavingKeys) return;
-    const { primary: keys, moondream, roboflow, roboflowModel, mapsKey } = this._collectModalAiPayload();
+    const { primary: keys, moondream, roboflow, roboflowModel, mapillaryKey, mapsKey } = this._collectModalAiPayload();
     const activeCount = Object.values(keys).filter(Boolean).length;
     const supportCount = (moondream ? 1 : 0) + (roboflow ? 1 : 0);
-    if (activeCount === 0 && supportCount === 0 && !mapsKey) {
+    if (activeCount === 0 && supportCount === 0 && !mapsKey && !mapillaryKey) {
       alert("Ingrese al menos una API Key gratuita o pulse Limpiar para usar solo Visión CV Local.");
       return;
     }
@@ -1833,6 +1855,8 @@ const HVACApp = {
     try {
       const storedBundle = { ...keys, moondream, roboflow, roboflowModel };
       localStorage.setItem('hvac_ai_keys', JSON.stringify(storedBundle));
+      if (mapillaryKey) localStorage.setItem('hvac_mapillary_api_key', mapillaryKey);
+      else localStorage.removeItem('hvac_mapillary_api_key');
       if (mapsKey) localStorage.setItem('hvac_maps_api_key', mapsKey);
       else localStorage.removeItem('hvac_maps_api_key');
       if (keys.gemini) localStorage.setItem('hvac_gemini_api_key', keys.gemini);
@@ -1852,6 +1876,7 @@ const HVACApp = {
             moondream,
             roboflow,
             roboflow_model: roboflowModel,
+            mapillary: mapillaryKey,
             maps: mapsKey,
             replace: false
           })
@@ -1994,12 +2019,13 @@ const HVACApp = {
     localStorage.removeItem('hvac_gemini_api_key');
     localStorage.removeItem('hvac_ai_keys');
     localStorage.removeItem('hvac_maps_api_key');
+    localStorage.removeItem('hvac_mapillary_api_key');
     fetch('/api/sync-ai-keys', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ replace: true })
     }).catch(() => {});
-    ['geminiApiKeyInput', 'groqApiKeyInput', 'openrouterApiKeyInput', 'mistralApiKeyInput', 'mapsApiKeyInput', 'moondreamApiKeyInput', 'roboflowApiKeyInput'].forEach(id => {
+    ['geminiApiKeyInput', 'groqApiKeyInput', 'openrouterApiKeyInput', 'mistralApiKeyInput', 'mapillaryApiKeyInput', 'mapsApiKeyInput', 'moondreamApiKeyInput', 'roboflowApiKeyInput'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });

@@ -443,15 +443,31 @@
             <div id="status-mistral" class="text-[10px] text-slate-400"></div>
           </div>
 
-          <!-- 5. Google Street View / Maps Key (Opcional para OCR de Rótulos en Fachada) -->
-          <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-cyan-200">5. Google Street View Key (Opcional — Fachadas HD)</span>
-              <span class="text-[10px] text-emerald-400 font-semibold">KartaView Público ya activo sin key</span>
+          <!-- 5. Motor 3D + Fotos de Calle Gratis (Sin Tarjeta) -->
+          <div class="bg-emerald-950/35 border border-emerald-700/40 rounded-lg p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-bold text-emerald-300">✅ Fuentes 3D &amp; Calles Activas Gratis ($0 / Sin Tarjeta)</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">USGS LiDAR 3D + KartaView</span>
             </div>
-            <input type="password" id="mapsApiKeyInput" placeholder="Opcional: Google Maps / Street View API Key (AIza...)"
-              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
-            <div class="text-[10px] text-slate-400">Si agregas tu key de Google Maps, las IAs leerán rótulos y letreros también desde Google Street View HD.</div>
+            <div class="text-[10px] text-slate-300 leading-relaxed">
+              La altura 3D real de cada equipo en techo (<strong>USGS 3DEP / NJ LiDAR</strong>) y las fotos de fachada de <strong>KartaView</strong> ya funcionan automáticamente sin crear cuentas ni ingresar tarjeta.
+            </div>
+            <div class="pt-1 border-t border-slate-800/80 space-y-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-bold text-cyan-200">5. Mapillary Street View (100% Gratis, Sin Tarjeta)</span>
+                <a href="https://www.mapillary.com/developer" target="_blank" rel="noopener noreferrer"
+                  class="text-[11px] text-cyan-400 underline">Obtener Client Token Gratis →</a>
+              </div>
+              <input type="password" id="mapillaryApiKeyInput" placeholder="Opcional gratis: Pegar Mapillary Client Token (MLY|...)"
+                class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
+            </div>
+            <details class="pt-1 text-[10px] text-slate-400">
+              <summary class="cursor-pointer hover:text-slate-200 font-semibold">🗺️ Google Street View / Solar (Opcional — requiere facturación Google)</summary>
+              <div class="mt-1.5 space-y-1">
+                <input type="password" id="mapsApiKeyInput" placeholder="Opcional (requiere billing Google): Google Maps API Key (AIza...)"
+                  class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
+              </div>
+            </details>
           </div>
 
           <!-- SOPORTE AUTOMÁTICO ANTE DUDAS (2 APIs Gratis Especializadas en Visión) -->

@@ -1309,6 +1309,230 @@ def _wgs84_to_utm(lat_deg, lon_deg, zone=None, south=None):
     return easting, northing, zone, south
 
 
+try:
+    import laspy  # type: ignore
+    _HAS_LASPY = True
+except Exception:
+    laspy = None
+    _HAS_LASPY = False
+
+_USGS_EPT_BASE = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/NJ_NW6Co_2017"
+_USGS_EPT_LOCK = threading.Lock()
+_USGS_EPT_META = None
+_USGS_EPT_HIER = {}
+
+
+def _wgs84_to_3857(lat_deg, lon_deg):
+    earth_m = 20037508.342789244
+    lat_c = max(-85.05112878, min(85.05112878, float(lat_deg)))
+    x = float(lon_deg) * earth_m / 180.0
+    y = math.log(math.tan((90.0 + lat_c) * math.pi / 360.0)) * earth_m / math.pi
+    return x, y
+
+
+def _get_usgs_ept_meta():
+    global _USGS_EPT_META
+    if _USGS_EPT_META is not None:
+        return _USGS_EPT_META
+    cache_p = os.path.join(TILE_CACHE_DIR, "usgs_ept_nj2017.json")
+    if os.path.exists(cache_p):
+        try:
+            data = json.loads(open(cache_p, "r", encoding="utf-8").read())
+            if isinstance(data, dict) and data.get("bounds"):
+                with _USGS_EPT_LOCK:
+                    _USGS_EPT_META = data
+                return data
+        except Exception:
+            pass
+    r = requests.get(f"{_USGS_EPT_BASE}/ept.json", timeout=8)
+    if r.status_code != 200:
+        return None
+    data = r.json()
+    try:
+        _atomic_write_json(cache_p, data)
+    except Exception:
+        pass
+    with _USGS_EPT_LOCK:
+        _USGS_EPT_META = data
+    return data
+
+
+def _get_usgs_ept_hier(key):
+    with _USGS_EPT_LOCK:
+        if key in _USGS_EPT_HIER:
+            return _USGS_EPT_HIER[key]
+    cache_p = os.path.join(TILE_CACHE_DIR, f"usgs_ept_h_{key}.json")
+    if os.path.exists(cache_p):
+        try:
+            data = json.loads(open(cache_p, "r", encoding="utf-8").read())
+            if isinstance(data, dict):
+                with _USGS_EPT_LOCK:
+                    _USGS_EPT_HIER[key] = data
+                return data
+        except Exception:
+            pass
+    r = requests.get(f"{_USGS_EPT_BASE}/ept-hierarchy/{key}.json", timeout=8)
+    if r.status_code != 200:
+        return {}
+    data = r.json()
+    try:
+        _atomic_write_json(cache_p, data)
+    except Exception:
+        pass
+    with _USGS_EPT_LOCK:
+        if len(_USGS_EPT_HIER) > 96:
+            _USGS_EPT_HIER.clear()
+        _USGS_EPT_HIER[key] = data
+    return data
+
+
+def _rasterize_lidar_points_3857(pts_x, pts_y, pts_z, qminx, qminy, qmaxx, qmaxy, c_lat, res_m=0.40):
+    """Rasteriza nube 3D LiDAR a grilla DSM Float32 de resolución submétrica con relleno local de huecos."""
+    cos_lat = max(0.25, math.cos(math.radians(float(c_lat))))
+    step = float(res_m) / cos_lat
+    gw = max(16, int(math.ceil((qmaxx - qminx) / step)))
+    gh = max(16, int(math.ceil((qmaxy - qminy) / step)))
+    if gw > 1200 or gh > 1200:
+        return None
+
+    hi_clip = float(np.percentile(pts_z, 99.6)) + 3.0
+    valid = np.isfinite(pts_z) & (pts_z <= hi_clip)
+    pts_x, pts_y, pts_z = pts_x[valid], pts_y[valid], pts_z[valid]
+    if pts_z.size < 40:
+        return None
+
+    ix = np.clip(((pts_x - qminx) / step).astype(np.int32), 0, gw - 1)
+    iy = np.clip(((qmaxy - pts_y) / step).astype(np.int32), 0, gh - 1)
+    grid = np.full((gh, gw), -1e9, dtype=np.float32)
+    np.maximum.at(grid, (iy, ix), pts_z.astype(np.float32))
+    grid[grid < -1e8] = np.nan
+
+    # Rellenar 1-px de huecos intersticiales con mediana 3x3 sin suavizar bordes elevados
+    missing = ~np.isfinite(grid)
+    if np.any(missing):
+        pad = np.pad(grid, 1, mode="edge")
+        neigh = np.stack([
+            pad[0:gh, 0:gw], pad[0:gh, 1:gw+1], pad[0:gh, 2:gw+2],
+            pad[1:gh+1, 0:gw], pad[1:gh+1, 2:gw+2],
+            pad[2:gh+2, 0:gw], pad[2:gh+2, 1:gw+1], pad[2:gh+2, 2:gw+2],
+        ], axis=0)
+        valid_n = np.isfinite(neigh)
+        cnt_n = np.sum(valid_n, axis=0)
+        with np.errstate(all="ignore"):
+            med_n = np.nanmedian(neigh, axis=0)
+        fill_mask = missing & (cnt_n >= 2) & np.isfinite(med_n)
+        grid[fill_mask] = med_n[fill_mask]
+
+    return {
+        "grid": grid,
+        "sx": float(step),
+        "sy": float(step),
+        "tie_i": 0.0,
+        "tie_j": 0.0,
+        "tie_x": float(qminx),
+        "tie_y": float(qmaxy),
+        "crs": "3857",
+        "px_per_m": 1.0 / float(res_m),
+        "zone": None,
+        "south": None,
+        "source": "USGS 3DEP LiDAR 3D (Gratis)",
+    }
+
+
+def _fetch_usgs_lidar_dsm_for_roof(c_lat, c_lon, radius_m=75.0):
+    """[B1-Free] Descarga puntos reales 3D LiDAR de USGS/NJ (NJ_NW6Co_2017) sin API key ni tarjeta."""
+    if not _HAS_LASPY:
+        return None
+    try:
+        meta = _get_usgs_ept_meta()
+        if not meta or not meta.get("bounds"):
+            return None
+        rb = meta["bounds"]
+        cx, cy = _wgs84_to_3857(c_lat, c_lon)
+        if not (rb[0] <= cx <= rb[3] and rb[1] <= cy <= rb[4]):
+            return None
+        cos_lat = max(0.25, math.cos(math.radians(float(c_lat))))
+        r_3857 = float(radius_m) / cos_lat
+        qminx, qminy, qmaxx, qmaxy = cx - r_3857, cy - r_3857, cx + r_3857, cy + r_3857
+
+        root_h = _get_usgs_ept_hier("0-0-0-0")
+        if not root_h:
+            return None
+
+        deep_nodes = []
+        queue = [("0-0-0-0", 0, 0, 0, 0, root_h)]
+        span = float(rb[3] - rb[0])
+        while queue:
+            key, d, x, y, z, hmap = queue.pop(0)
+            val = hmap.get(key, 0)
+            if val == -1:
+                hmap = _get_usgs_ept_hier(key)
+                val = hmap.get(key, 0)
+            w_n = span / float(1 << d)
+            nx0, ny0 = rb[0] + x * w_n, rb[1] + y * w_n
+            if nx0 + w_n < qminx or nx0 > qmaxx or ny0 + w_n < qminy or ny0 > qmaxy:
+                continue
+            has_child = False
+            if d < 14:
+                for dz in (0, 1):
+                    for dy in (0, 1):
+                        for dx in (0, 1):
+                            ck = f"{d+1}-{x*2+dx}-{y*2+dy}-{z*2+dz}"
+                            if ck in hmap:
+                                nx_c, ny_c = rb[0] + (x * 2 + dx) * (w_n * 0.5), rb[1] + (y * 2 + dy) * (w_n * 0.5)
+                                if not (nx_c + w_n * 0.5 < qminx or nx_c > qmaxx or ny_c + w_n * 0.5 < qminy or ny_c > qmaxy):
+                                    has_child = True
+                                    queue.append((ck, d + 1, x * 2 + dx, y * 2 + dy, z * 2 + dz, hmap))
+            if val > 0 and ((not has_child and d >= 8) or d >= 11):
+                deep_nodes.append((d, val, key))
+
+        if not deep_nodes:
+            return None
+        deep_nodes.sort(key=lambda t: (t[0], t[1]), reverse=True)
+        chosen_keys = [t[2] for t in deep_nodes[:6]]
+
+        def _dl_laz(nk):
+            laz_p = os.path.join(TILE_CACHE_DIR, f"usgs_ept_{nk}.laz")
+            raw = None
+            if os.path.exists(laz_p):
+                try:
+                    raw = open(laz_p, "rb").read()
+                except Exception:
+                    raw = None
+            if raw is None:
+                resp = requests.get(f"{_USGS_EPT_BASE}/ept-data/{nk}.laz", timeout=10)
+                if resp.status_code != 200 or len(resp.content) < 64:
+                    return None
+                raw = resp.content
+                try:
+                    with open(laz_p, "wb") as lf:
+                        lf.write(raw)
+                except Exception:
+                    pass
+            las = laspy.read(io.BytesIO(raw))
+            lx, ly, lz = np.asarray(las.x), np.asarray(las.y), np.asarray(las.z)
+            m = (lx >= qminx) & (lx <= qmaxx) & (ly >= qminy) & (ly <= qmaxy)
+            if hasattr(las, "classification"):
+                m = m & (np.asarray(las.classification) != 7)
+            if not np.any(m):
+                return None
+            return lx[m], ly[m], lz[m]
+
+        xs, ys, zs = [], [], []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(chosen_keys))) as pool:
+            for item in pool.map(_dl_laz, chosen_keys):
+                if item is not None:
+                    xs.append(item[0]); ys.append(item[1]); zs.append(item[2])
+        if not zs:
+            return None
+        return _rasterize_lidar_points_3857(
+            np.concatenate(xs), np.concatenate(ys), np.concatenate(zs),
+            qminx, qminy, qmaxx, qmaxy, c_lat, res_m=0.40
+        )
+    except Exception:
+        return None
+
+
 def parse_dsm_geotiff_bytes(raw_bytes):
     """[B1] Decodifica GeoTIFF float32 de Google Solar DSM (0.1 m/px) vía PIL + TIFF tags."""
     with Image.open(io.BytesIO(raw_bytes)) as im:
@@ -1347,12 +1571,44 @@ def parse_dsm_geotiff_bytes(raw_bytes):
 
 
 def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
-    """[B1] Obtiene y cachea Google Solar API DSM 0.1m GeoTIFF para calcular altura 3D ΔZ sobre azotea."""
+    """[B1] Obtiene altura 3D DSM gratis vía USGS 3DEP LiDAR (NJ_NW6Co_2017) y opcional Google Solar GeoTIFF."""
     key_id = f"{round(float(c_lat), 4)}_{round(float(c_lon), 4)}"
     with _SOLAR_DSM_LOCK:
         if key_id in _SOLAR_DSM_CACHE:
             _SOLAR_DSM_CACHE.move_to_end(key_id)
             return _SOLAR_DSM_CACHE[key_id]
+
+    def _remember_dsm(bundle):
+        if bundle is None:
+            return None
+        with _SOLAR_DSM_LOCK:
+            _SOLAR_DSM_CACHE[key_id] = bundle
+            if len(_SOLAR_DSM_CACHE) > 24:
+                _SOLAR_DSM_CACHE.popitem(last=False)
+        return bundle
+
+    # 1. Cache en disco rápido (.npz LiDAR gratis o .tif Solar)
+    npz_cache = os.path.join(TILE_CACHE_DIR, f"lidar_dsm_{key_id}.npz")
+    if os.path.exists(npz_cache):
+        try:
+            zdata = np.load(npz_cache, allow_pickle=False)
+            parsed = {
+                "grid": np.array(zdata["grid"], dtype=np.float32),
+                "sx": float(zdata["sx"]),
+                "sy": float(zdata["sy"]),
+                "tie_i": float(zdata["tie_i"]),
+                "tie_j": float(zdata["tie_j"]),
+                "tie_x": float(zdata["tie_x"]),
+                "tie_y": float(zdata["tie_y"]),
+                "crs": str(zdata["crs"]),
+                "px_per_m": float(zdata["px_per_m"]),
+                "zone": None,
+                "south": None,
+                "source": str(zdata["source"]),
+            }
+            return _remember_dsm(parsed)
+        except Exception:
+            pass
 
     tif_cache = os.path.join(TILE_CACHE_DIR, f"solar_dsm_{key_id}.tif")
     if os.path.exists(tif_cache):
@@ -1360,14 +1616,33 @@ def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
             with open(tif_cache, "rb") as tf:
                 parsed = parse_dsm_geotiff_bytes(tf.read())
             if parsed is not None:
-                with _SOLAR_DSM_LOCK:
-                    _SOLAR_DSM_CACHE[key_id] = parsed
-                    if len(_SOLAR_DSM_CACHE) > 24:
-                        _SOLAR_DSM_CACHE.popitem(last=False)
-                return parsed
+                parsed["source"] = "Google Solar DSM 0.1m"
+                return _remember_dsm(parsed)
         except Exception:
             pass
 
+    # 2. Fuente Principal Gratuita (0 llaves, 0 facturación): USGS 3DEP / NJ LiDAR Público
+    lidar_parsed = _fetch_usgs_lidar_dsm_for_roof(c_lat, c_lon, radius_m=75.0)
+    if lidar_parsed is not None:
+        try:
+            np.savez_compressed(
+                npz_cache,
+                grid=lidar_parsed["grid"],
+                sx=lidar_parsed["sx"],
+                sy=lidar_parsed["sy"],
+                tie_i=lidar_parsed["tie_i"],
+                tie_j=lidar_parsed["tie_j"],
+                tie_x=lidar_parsed["tie_x"],
+                tie_y=lidar_parsed["tie_y"],
+                crs=lidar_parsed["crs"],
+                px_per_m=lidar_parsed["px_per_m"],
+                source=lidar_parsed["source"],
+            )
+        except Exception:
+            pass
+        return _remember_dsm(lidar_parsed)
+
+    # 3. Respaldo opcional si el usuario configuró Google Maps/Solar con billing
     maps_key = (maps_key or "").strip()
     if not maps_key:
         return None
@@ -1391,16 +1666,13 @@ def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
         parsed = parse_dsm_geotiff_bytes(r_tif.content)
         if parsed is None:
             return None
+        parsed["source"] = "Google Solar DSM 0.1m"
         try:
             with open(tif_cache, "wb") as tf:
                 tf.write(r_tif.content)
         except Exception:
             pass
-        with _SOLAR_DSM_LOCK:
-            _SOLAR_DSM_CACHE[key_id] = parsed
-            if len(_SOLAR_DSM_CACHE) > 24:
-                _SOLAR_DSM_CACHE.popitem(last=False)
-        return parsed
+        return _remember_dsm(parsed)
     except Exception:
         return None
 
@@ -1411,16 +1683,20 @@ def query_dsm_height_at(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
         return None, None
     grid = dsm_bundle["grid"]
     gh, gw = grid.shape
-    east, north, _, _ = _wgs84_to_utm(lat, lon, zone=dsm_bundle.get("zone"), south=dsm_bundle.get("south"))
+    if dsm_bundle.get("crs") == "3857":
+        east, north = _wgs84_to_3857(lat, lon)
+        px_per_m = float(dsm_bundle.get("px_per_m") or (1.0 / max(0.05, dsm_bundle["sx"] * math.cos(math.radians(float(lat))))))
+    else:
+        east, north, _, _ = _wgs84_to_utm(lat, lon, zone=dsm_bundle.get("zone"), south=dsm_bundle.get("south"))
+        px_per_m = 1.0 / max(0.05, dsm_bundle["sx"])
     px = (east - dsm_bundle["tie_x"]) / max(1e-6, dsm_bundle["sx"]) + dsm_bundle["tie_i"]
     py = (dsm_bundle["tie_y"] - north) / max(1e-6, dsm_bundle["sy"]) + dsm_bundle["tie_j"]
     if not (2.0 <= px < gw - 2.0 and 2.0 <= py < gh - 2.0):
         return None, None
 
-    px_per_m = 1.0 / max(0.05, dsm_bundle["sx"])
-    r_core = max(2, int(round(0.32 * min(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
-    r_in = max(r_core + 3, int(round(0.72 * max(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
-    r_out = r_in + max(6, int(round(2.4 * px_per_m)))
+    r_core = max(2, int(round(0.35 * min(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
+    r_in = max(r_core + 2, int(round(0.75 * max(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
+    r_out = r_in + max(5, int(round(2.8 * px_per_m)))
 
     x1, x2 = max(0, int(round(px)) - r_out), min(gw, int(round(px)) + r_out + 1)
     y1, y2 = max(0, int(round(py)) - r_out), min(gh, int(round(py)) + r_out + 1)
@@ -2866,14 +3142,15 @@ def verify_candidate_z21(lat, lon, l_ft, w_ft, return_crop=False, area_sqft=None
             res = (False, 0, unit_roi, "weak_small_vent", telemetry)
             return (*res, crop) if return_crop else res
 
-    # [B1] Altura 3D real mediante Google Solar API 0.1m DSM (cuando está disponible)
+    # [B1] Altura 3D real mediante USGS 3DEP LiDAR público (gratis) o Google Solar 0.1m DSM
     if dsm_bundle is not None:
         dz_m, dz_ft = query_dsm_height_at(dsm_bundle, lat, lon, l_ft=l_ft, w_ft=w_ft)
         if dz_m is not None:
             if cand_dict is not None:
                 cand_dict["_solar_dsm_height_m"] = dz_m
                 cand_dict["_solar_dsm_height_ft"] = dz_ft
-            if z21_fans == 0 and dz_m < 0.15 and ml_prob < 0.65 and al_delta < 14.0:
+                cand_dict["_dsm_source"] = dsm_bundle.get("source") or "LiDAR 3D"
+            if z21_fans == 0 and dz_m < 0.14 and ml_prob < 0.72 and al_delta < 14.0:
                 res = (False, 0, unit_roi, "flat_zero_dsm_height", telemetry)
                 return (*res, crop) if return_crop else res
 
@@ -2945,7 +3222,7 @@ _GEMINI_BBOX_SCHEMA = {
 
 PRIMARY_AI_PROVIDERS = ("gemini", "groq", "openrouter", "mistral")
 SUPPORT_AI_PROVIDERS = ("moondream", "roboflow")
-VAULT_KEY_FIELDS = ("gemini", "groq", "openrouter", "mistral", "maps", "moondream", "roboflow", "roboflow_model")
+VAULT_KEY_FIELDS = ("gemini", "groq", "openrouter", "mistral", "mapillary", "maps", "moondream", "roboflow", "roboflow_model")
 
 
 def load_vault_ai_keys():
@@ -2995,6 +3272,7 @@ def extract_ai_keys(headers=None, body=None, fallback_gemini=None, include_maps=
         if keys["roboflow"] or rf_model != "hvac-detection/1":
             keys["roboflow_model"] = rf_model
     if include_maps:
+        keys["mapillary"] = (body.get("mapillary") or body.get("mapillary_key") or headers.get("X-Mapillary-Key") or os.environ.get("MAPILLARY_API_KEY") or vault.get("mapillary", "")).strip()
         keys["maps"] = (body.get("maps") or body.get("maps_key") or headers.get("X-Maps-Key") or os.environ.get("GOOGLE_MAPS_API_KEY") or vault.get("maps", "")).strip()
     return {k: v for k, v in keys.items() if v}
 
@@ -3545,7 +3823,9 @@ def _format_cand_telemetry_extras(cand, learned_area=68.0):
     elif cand.get("_shadow_asym") is not None:
         parts.append(f"SunAsym={cand.get('_shadow_asym')}")
     if cand.get("_solar_dsm_height_ft") is not None:
-        parts.append(f"Solar3D={cand['_solar_dsm_height_ft']}ft({cand.get('_solar_dsm_height_m', 0)}m)")
+        dz_f = float(cand["_solar_dsm_height_ft"])
+        dz_m = float(cand.get("_solar_dsm_height_m", 0))
+        parts.append(f"LiDAR3D={dz_f:+.1f}ft({dz_m:+.2f}m)")
     if cand.get("_multi_date_score") is not None:
         hits = cand.get("_multi_date_hits", 1)
         srcs = cand.get("_multi_date_sources", 1)
@@ -4014,9 +4294,9 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
             p_shadow = (
                 "ROLE A — 3D ELEVATION, CAST SHADOW & ALIGNMENT SPECIALIST:\n"
                 "Inspect ONLY candidate tiles #1..#N (LEFT: natural RGB Zoom-21, RIGHT: radiometric+Canny relief).\n"
-                "Evaluate physical 3D cues (Solar3D DSM height when available, SunVec solar shadow asymmetry, AlignErr to roof walls):\n"
-                "1) TRUE RTU: Solid opaque metal cabinet (parallel to building axes, low AlignErr) with directional sun shadow (SunVec=MATCH or high Shadow) and/or fan grilles / positive Solar3D height.\n"
-                "2) REJECT: Flat membrane seams, painted markings, translucent specular glare skylights without solid curb height, or bare standalone shadows without raised steel box.\n"
+                "Evaluate physical 3D cues (LiDAR3D official USGS elevation ΔZ above roof plane when available, SunVec solar shadow asymmetry, AlignErr to roof walls):\n"
+                "1) TRUE RTU: Solid opaque metal cabinet (parallel to building axes, low AlignErr) with directional sun shadow (SunVec=MATCH or high Shadow) and/or fan grilles / positive LiDAR3D height (>= +1.3ft/+0.4m).\n"
+                "2) REJECT: Flat membrane seams, painted markings, translucent specular glare skylights without solid curb height (LiDAR3D ~0.0ft), or bare standalone shadows without raised steel box.\n"
                 "Telemetry:\n" + "\n".join(tel_lines) + "\n"
                 'Return JSON array: [{"id": 1, "is_rtu": true, "has_3d_curb_shadow": true, "cabinet_separated_from_shadow": true, "flat_feature_type": "none"|"seam"|"skylight"|"bare_shadow"|"exhaust_fan", "fan_count": 2, "confidence": 92, "reason": "raised steel cabinet with consistent sun shadow"}]'
             )
@@ -5083,8 +5363,10 @@ def test_ai_providers(ai_keys):
         ("moondream", "https://api.moondream.ai/v1/query", lambda k: {"X-Moondream-Auth": k}, md_payload),
         ("roboflow", lambda k: f"https://api.roboflow.com/?api_key={urllib.parse.quote(k)}", None, None),
     ]
+    if (ai_keys or {}).get("mapillary"):
+        specs.append(("mapillary", lambda k: f"https://graph.mapillary.com/images?access_token={urllib.parse.quote(k)}&fields=id&bbox=-74.53,40.53,-74.52,40.54&limit=1", None, None))
     out = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(specs)) as pool:
         futs = [
             pool.submit(_probe_single_ai_provider, name, (ai_keys or {}).get(name, ""), ufn, xhdr, payload)
             for name, ufn, xhdr, payload in specs
@@ -5688,6 +5970,7 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
     roof_telemetry["roofMaterial"] = roof_ctx.get("roof_material")
     roof_telemetry["roofAxesDeg"] = roof_ctx.get("axes_deg")
     roof_telemetry["solarDsmActive"] = bool(solar_dsm is not None)
+    roof_telemetry["dsmSource"] = solar_dsm.get("source") if solar_dsm else None
     top_pass1 = nms_pass1[:40]
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, max(1, len(top_pass1)))) as pool:
         z21_results = list(pool.map(
@@ -5748,7 +6031,7 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
         if r.get("_shadow_vec_match") and float(r.get("_shadow_asym", 0.0)) >= 14.0:
             score += 6.0
         if r.get("_solar_dsm_height_m") is not None and float(r["_solar_dsm_height_m"]) >= 0.45:
-            score += 8.0
+            score += 10.0
         if int(r.get("_multi_src_cnt", 1)) >= 2:
             score += min(6.0, 2.5 * float(int(r["_multi_src_cnt"]) - 1))
         ml_prob_v = float(r.get("_ml_prob", 50.0)) / 100.0
@@ -5879,6 +6162,7 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             "axisAlignErr": r_obj.get("_align_err"),
             "shadowVecMatch": r_obj.get("_shadow_vec_match"),
             "solarDsmHeightFt": r_obj.get("_solar_dsm_height_ft"),
+            "dsmSource": r_obj.get("_dsm_source"),
             "multiDateScore": r_obj.get("_multi_date_score"),
             "rowCollinear": bool(r_obj.get("_row_collinear", False)),
             "multiSrcCount": int(r_obj.get("_multi_src_cnt", 1)),
@@ -6380,7 +6664,8 @@ def analyze_street_imagery_and_signage(lat, lon, building_name="", ai_keys=None,
         "streetPreviewUrls": []
     }
     ai_keys = ai_keys or {}
-    sv_key = (maps_key or "").strip() or (ai_keys.get("gemini") or "").strip()
+    sv_key = (maps_key or "").strip()
+    mpl_key = (ai_keys.get("mapillary") or "").strip()
     candidate_fetches = []  # list of (label, url, public_preview_url)
 
     def _fetch_google_sv():
@@ -6453,13 +6738,52 @@ def analyze_street_imagery_and_signage(lat, lon, building_name="", ai_keys=None,
         except Exception:
             return []
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-        f_sv = pool.submit(_fetch_google_sv)
+    def _fetch_mapillary():
+        if not mpl_key:
+            return []
+        try:
+            dlon_b = 0.0024
+            dlat_b = 0.0018
+            bbox_s = f"{lon - dlon_b:.5f},{lat - dlat_b:.5f},{lon + dlon_b:.5f},{lat + dlat_b:.5f}"
+            m_url = (
+                "https://graph.mapillary.com/images"
+                f"?access_token={urllib.parse.quote(mpl_key)}"
+                f"&fields=id,thumb_1024_url,compass_angle,geometry&bbox={bbox_s}&limit=8"
+            )
+            req = urllib.request.Request(m_url, headers={"User-Agent": "HVAC-Locator/6.0"})
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            items = data.get("data") or []
+            ranked = []
+            for it in items:
+                img_u = it.get("thumb_1024_url") or ""
+                coords = ((it.get("geometry") or {}).get("coordinates")) or []
+                if not img_u or len(coords) < 2:
+                    continue
+                plon, plat = float(coords[0]), float(coords[1])
+                d_m = math.hypot((plat - lat) * 111132.0, (plon - lon) * 84600.0)
+                if d_m > 260.0:
+                    continue
+                pub_u = f"https://www.mapillary.com/app/?pKey={it.get('id', '')}"
+                ranked.append((d_m, img_u, pub_u))
+            ranked.sort(key=lambda x: x[0])
+            return [(f"MPL-{i + 1}", iu, pu) for i, (_, iu, pu) in enumerate(ranked[:3])]
+        except Exception:
+            return []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_sv = pool.submit(_fetch_google_sv) if sv_key else None
+        f_mpl = pool.submit(_fetch_mapillary) if mpl_key else None
         f_kv = pool.submit(_fetch_kartaview)
-        sv_hits = f_sv.result(timeout=3.5) if sv_key else []
+        sv_hits = f_sv.result(timeout=3.5) if f_sv else []
+        mpl_hits = f_mpl.result(timeout=4.5) if f_mpl else []
         kv_hits = f_kv.result(timeout=4.5)
 
     candidate_fetches.extend(sv_hits)
+    for item in mpl_hits:
+        if len(candidate_fetches) >= 4:
+            break
+        candidate_fetches.append(item)
     for item in kv_hits:
         if len(candidate_fetches) >= 4:
             break
@@ -6494,6 +6818,8 @@ def analyze_street_imagery_and_signage(lat, lon, building_name="", ai_keys=None,
     out["streetPhotosCount"] = len(downloaded)
     if any(lbl.startswith("GSV") for lbl, _, _ in downloaded):
         out["sources"].append("Google Street View")
+    if any(lbl.startswith("MPL") for lbl, _, _ in downloaded):
+        out["sources"].append("Mapillary Street")
     if any(lbl.startswith("KV") for lbl, _, _ in downloaded):
         out["sources"].append("KartaView Street")
     out["streetPreviewUrls"] = [pu for _, _, pu in downloaded if pu][:3]
@@ -8819,7 +9145,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/active-learn/stats":
             _get_al_matrices_and_meta()
-            srv_keys = extract_ai_keys()
+            srv_keys = extract_ai_keys(include_maps=True)
             primary_srv = sorted(k for k in PRIMARY_AI_PROVIDERS if srv_keys.get(k))
             support_srv = sorted(k for k in SUPPORT_AI_PROVIDERS if srv_keys.get(k))
             with _MEMORY_LOCK:
@@ -8847,6 +9173,10 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "serverAiProviders": primary_srv,
                     "supportProviders": support_srv,
                     "hasSupportAi": bool(support_srv),
+                    "hasServerMapillaryKey": bool(srv_keys.get("mapillary")),
+                    "hasServerMapsKey": bool(srv_keys.get("maps")),
+                    "hasFreeUsgsLidar": bool(_HAS_LASPY),
+                    "dsmEngine": "USGS 3DEP LiDAR 3D (Gratis)" if _HAS_LASPY else "CV 2D",
                     "roboflowModel": srv_keys.get("roboflow_model", "hvac-detection/1"),
                 }
             self._send_json(200, stats_payload)
