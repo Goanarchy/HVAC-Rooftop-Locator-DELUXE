@@ -17300,10 +17300,10 @@
       "roofAreaSqFt": 116450
     },
     "hvacSummary": {
-      "totalUnits": 16,
-      "totalTonnage": 375,
-      "estimatedPipelineValue": 841000,
-      "annualMaintenanceContractEst": 29775,
+      "totalUnits": 19,
+      "totalTonnage": 420,
+      "estimatedPipelineValue": 941500,
+      "annualMaintenanceContractEst": 33975,
       "pendingCVScan": false
     },
     "imageTelemetry": {
@@ -17324,6 +17324,108 @@
       "roofHardNegativesFiltered": 0
     },
     "confirmedUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-01 (10.6' \u00d7 9.3', 3F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 9.3,
+          "heightFt": 4.5,
+          "areaSqFt": 98.3
+        },
+        "circleRadiusFt": 7.8,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5383272,
+          "lon": -74.5515529
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 84,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 2.3,
+        "shadowVecMatch": false,
+        "mlProbPct": 73,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": false,
+        "confidence": 84,
+        "_trainedCoords": {
+          "lat": 40.5383272,
+          "lon": -74.5515529
+        }
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (12.4' \u00d7 11.4', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 12.4,
+          "widthFt": 11.4,
+          "heightFt": 4.5,
+          "areaSqFt": 141.1
+        },
+        "circleRadiusFt": 9.3,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5391503,
+          "lon": -74.5513529
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 81,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 68.2,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": false,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5391503,
+          "lon": -74.5513529
+        }
+      },
       {
         "id": "RTU-04",
         "equipmentClass": "rtu_package",
@@ -17369,7 +17471,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": false,
-        "confidence": 82
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5389392,
+          "lon": -74.5513827
+        }
       },
       {
         "id": "RTU-05",
@@ -17952,110 +18058,126 @@
         "estReplacementCost": 33500,
         "annualPmValue": 1400,
         "confidence": 99
-      }
-    ],
-    "pendingUnits": [
+      },
       {
-        "id": "RTU-01",
+        "id": "RTU-17",
         "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-01 (10.6' \u00d7 9.3', 3F)",
+        "confirmed": true,
+        "label": "RTU-17 (C\u00edrculo Confirmado Manual)",
         "brand": "Carrier",
         "modelSeries": "WeatherMaster 48HC",
         "estimatedTonnage": 15,
         "dimensions": {
-          "lengthFt": 10.6,
-          "widthFt": 9.3,
-          "heightFt": 4.5,
-          "areaSqFt": 98.3
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
         },
-        "circleRadiusFt": 7.8,
-        "fanCount": 3,
-        "fansDetectedVisually": 3,
-        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.5383272,
-          "lon": -74.5515529
-        },
-        "estReplacementCost": 33000,
-        "annualPmValue": 1125,
-        "externalRefScore": 84,
-        "esriPersistence": true,
-        "solarDsmHeightFt": 0.1,
-        "multiDateScore": 1,
-        "rowCollinear": false,
-        "axisAlignErr": 2.3,
-        "shadowVecMatch": false,
-        "mlProbPct": 73,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [
-          "Rol C (Internet+Local)"
-        ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": false,
-        "confidence": 84
-      },
-      {
-        "id": "RTU-02",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-02 (12.4' \u00d7 11.4', 2F)",
-        "brand": "Trane",
-        "modelSeries": "Voyager Commercial",
-        "estimatedTonnage": 25,
-        "dimensions": {
-          "lengthFt": 12.4,
-          "widthFt": 11.4,
-          "heightFt": 4.5,
-          "areaSqFt": 141.1
-        },
-        "circleRadiusFt": 9.3,
+        "circleRadiusFt": 6.5,
         "fanCount": 2,
         "fansDetectedVisually": 2,
-        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "fanLayout": "2 Ventiladores axiales longitudinales",
         "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
         "replacementUrgency": "Alta",
         "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
         ],
         "coordinates": {
-          "lat": 40.5391503,
-          "lon": -74.5513529
+          "lat": 40.538995,
+          "lon": -74.550811
         },
-        "estReplacementCost": 48000,
-        "annualPmValue": 1875,
-        "externalRefScore": 81,
-        "esriPersistence": true,
-        "solarDsmHeightFt": 0.2,
-        "multiDateScore": 1,
-        "rowCollinear": false,
-        "axisAlignErr": 0,
-        "shadowVecMatch": false,
-        "mlProbPct": 68.2,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [
-          "Rol C (Internet+Local)"
+        "_trainedCoords": {
+          "lat": 40.538995,
+          "lon": -74.550811
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-18",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-18 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
         ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": false,
-        "confidence": 82
+        "coordinates": {
+          "lat": 40.538348,
+          "lon": -74.5515
+        },
+        "_trainedCoords": {
+          "lat": 40.538348,
+          "lon": -74.5515
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-19",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-19 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.538308,
+          "lon": -74.551483
+        },
+        "_trainedCoords": {
+          "lat": 40.538308,
+          "lon": -74.551483
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
       }
     ],
+    "pendingUnits": [],
     "trainingMarkers": [],
-    "aiHitCount": 14,
+    "aiHitCount": 19,
     "manualAddedCount": 0,
     "rejectedCount": 2,
-    "pendingCount": 2,
+    "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795821335
+    "updatedAt": 1795821409
   }
 }
