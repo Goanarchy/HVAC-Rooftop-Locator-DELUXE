@@ -1,0 +1,48 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Compile Python sources
+        run: |
+          python -m py_compile server.py
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/app.js
+          node --check js/map.js
+          node --check js/captcha_trainer.js
+          node --check js/tonnage_engine.js
+          node --check js/rtu_visual_guide.js
+          node --check js/lead_exporter.js
+      - name: Verify required files exist
+        shell: pwsh
+        run: |
+          $required = @(
+            'index.html', 'css/styles.css', 'server.py',
+            'js/app.js', 'js/map.js', 'js/captcha_trainer.js',
+            'data/somerset_osm_buildings.json', 'data/somerset_zones.json',
+            'data/active_learning_bank.json', 'data/saved_audits.json',
+            'data/models/mobilenetv2-7.onnx',
+            'README.md', 'PROJECT_CONTEXT.md', 'RELEASE_NOTES.md',
+            'NEXT_VERSION_ROADMAP.md', 'START_HERE_USER_GUIDE.md',
+            'LICENSE', 'VERSION', 'requirements.txt', 'Dockerfile', 'render.yaml'
+          )
+          $missing = @($required | Where-Object { -not (Test-Path $_) })
+          if ($missing.Count -gt 0) {
+            throw "Missing required files: $($missing -join ', ')"
+          }
+          "ALL_REQUIRED_FILES_PRESENT"

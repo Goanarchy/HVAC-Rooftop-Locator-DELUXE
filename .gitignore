@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Tile cache & temporary artifacts
+.tile_cache/
+scratch/
+*.log
+*.tmp
+logs/
+
+# Ephemeral tunnel links and debug captures
+URL_Online.txt
+screenshot_test.png
+screenshot_verified.png
+davidson_300_stitched.jpg
+davidson_grid.jpg
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+ai_keys.json

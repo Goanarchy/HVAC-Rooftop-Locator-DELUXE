@@ -1,0 +1,340 @@
+/**
+ * Motor de Cálculo Fotogramétrico y Estimación de Tonelaje de RTUs
+ * Mapea medidas reales en pies y metros (o dimensiones extraídas de satélite)
+ * al rango térmico (BTU/h y Toneladas de Refrigeración), marcas probables y costos asociados.
+ */
+
+const RTUTonnageEngine = {
+  /**
+   * Tabla maestra de escalones de huella (footprint) vs capacidad térmica nominal
+   * Derivada de RTU_MASTER_CATALOG y datos de ingeniería de Carrier, Trane, Lennox, York, Daikin, AAON.
+   */
+  TONNAGE_BRACKETS: [
+    {
+      tonnage: 3.0,
+      btu: 36000,
+      minSqFt: 18.0,
+      maxSqFt: 25.0,
+      typicalL_ft: 6.2,
+      typicalW_ft: 3.6,
+      fans: 1,
+      costRangeInstalled: [8500, 11500],
+      annualPmCost: 350
+    },
+    {
+      tonnage: 5.0,
+      btu: 60000,
+      minSqFt: 24.0,
+      maxSqFt: 33.0,
+      typicalL_ft: 6.8,
+      typicalW_ft: 4.2,
+      fans: 1,
+      costRangeInstalled: [11000, 14500],
+      annualPmCost: 450
+    },
+    {
+      tonnage: 7.5,
+      btu: 90000,
+      minSqFt: 32.0,
+      maxSqFt: 43.0,
+      typicalL_ft: 7.5,
+      typicalW_ft: 4.8,
+      fans: 1, // o 2 pequeños
+      costRangeInstalled: [15500, 19500],
+      annualPmCost: 650
+    },
+    {
+      tonnage: 10.0,
+      btu: 120000,
+      minSqFt: 40.0,
+      maxSqFt: 53.0,
+      typicalL_ft: 8.2,
+      typicalW_ft: 5.2,
+      fans: 2,
+      costRangeInstalled: [20000, 26000],
+      annualPmCost: 850
+    },
+    {
+      tonnage: 12.5,
+      btu: 150000,
+      minSqFt: 50.0,
+      maxSqFt: 64.0,
+      typicalL_ft: 9.8,
+      typicalW_ft: 5.6,
+      fans: 2,
+      costRangeInstalled: [25000, 32000],
+      annualPmCost: 1100
+    },
+    {
+      tonnage: 15.0,
+      btu: 180000,
+      minSqFt: 58.0,
+      maxSqFt: 74.0,
+      typicalL_ft: 10.6,
+      typicalW_ft: 6.0,
+      fans: 2, // o 3
+      costRangeInstalled: [30000, 39000],
+      annualPmCost: 1350
+    },
+    {
+      tonnage: 20.0,
+      btu: 240000,
+      minSqFt: 72.0,
+      maxSqFt: 88.0,
+      typicalL_ft: 12.4,
+      typicalW_ft: 6.5,
+      fans: 3, // o 4
+      costRangeInstalled: [38000, 48000],
+      annualPmCost: 1650
+    },
+    {
+      tonnage: 25.0,
+      btu: 300000,
+      minSqFt: 84.0,
+      maxSqFt: 105.0,
+      typicalL_ft: 13.8,
+      typicalW_ft: 7.0,
+      fans: 4,
+      costRangeInstalled: [46000, 58000],
+      annualPmCost: 1950
+    },
+    {
+      tonnage: 30.0,
+      btu: 360000,
+      minSqFt: 100.0,
+      maxSqFt: 130.0,
+      typicalL_ft: 15.5,
+      typicalW_ft: 7.6,
+      fans: 4,
+      costRangeInstalled: [58000, 72000],
+      annualPmCost: 2400
+    },
+    {
+      tonnage: 40.0,
+      btu: 480000,
+      minSqFt: 125.0,
+      maxSqFt: 160.0,
+      typicalL_ft: 18.0,
+      typicalW_ft: 8.0,
+      fans: 4, // o 6
+      costRangeInstalled: [75000, 96000],
+      annualPmCost: 3200
+    },
+    {
+      tonnage: 50.0,
+      btu: 600000,
+      minSqFt: 150.0,
+      maxSqFt: 200.0,
+      typicalL_ft: 20.5,
+      typicalW_ft: 8.4,
+      fans: 6,
+      costRangeInstalled: [92000, 125000],
+      annualPmCost: 4200
+    }
+  ],
+
+  /**
+   * Estima el tonelaje a partir de dimensiones físicas medidas en pies o metros
+   * @param {number} length Medida de longitud
+   * @param {number} width Medida de ancho
+   * @param {string} unit 'ft' o 'm'
+   */
+  estimateCapacityFromDimensions(length, width, unit = 'ft') {
+    let l_ft = unit === 'm' ? length * 3.28084 : length;
+    let w_ft = unit === 'm' ? width * 3.28084 : width;
+
+    // Asegurar que longitud sea la mayor dimensión
+    if (w_ft > l_ft) {
+      const temp = l_ft;
+      l_ft = w_ft;
+      w_ft = temp;
+    }
+
+    const areaSqFt = l_ft * w_ft;
+    const areaM2 = areaSqFt * 0.092903;
+    const aspectRatio = l_ft / (w_ft || 1);
+
+    // Buscar el corchete de tonelaje más cercano por área
+    let bestMatch = this.TONNAGE_BRACKETS[0];
+    let minDiff = 999999;
+
+    for (const b of this.TONNAGE_BRACKETS) {
+      const avgSqFt = (b.minSqFt + b.maxSqFt) / 2;
+      const diff = Math.abs(areaSqFt - avgSqFt);
+      if (diff < minDiff) {
+        minDiff = diff;
+        bestMatch = b;
+      }
+    }
+
+    // Identificar marcas candidatas según aspect ratio y dimensiones
+    const candidateBrands = this._inferCandidateBrands(l_ft, w_ft, bestMatch.tonnage);
+
+    return {
+      estimatedTonnage: bestMatch.tonnage,
+      btuRating: bestMatch.btu,
+      measuredFootprint: {
+        lengthFt: parseFloat(l_ft.toFixed(1)),
+        widthFt: parseFloat(w_ft.toFixed(1)),
+        areaSqFt: parseFloat(areaSqFt.toFixed(1)),
+        lengthM: parseFloat((l_ft * 0.3048).toFixed(2)),
+        widthM: parseFloat((w_ft * 0.3048).toFixed(2)),
+        areaM2: parseFloat(areaM2.toFixed(1)),
+        aspectRatio: parseFloat(aspectRatio.toFixed(2))
+      },
+      probableFans: bestMatch.fans,
+      candidateBrands: candidateBrands,
+      estimatedCostRange: bestMatch.costRangeInstalled,
+      annualPmEstimate: bestMatch.annualPmCost
+    };
+  },
+
+  /**
+   * Infiere qué marcas son más plausibles dadas las dimensiones
+   */
+  _inferCandidateBrands(l_ft, w_ft, tonnage) {
+    const candidates = [];
+
+    // AAON tiene gabinetes notablemente más anchos (w > 7.5 ft incluso en tonelajes medianos)
+    if (w_ft >= 7.2 && tonnage >= 15) {
+      candidates.push({ brand: "AAON", series: "RN Series", confidence: 85, reason: "Ancho de gabinete extendido con pasillo de servicio interior" });
+    }
+
+    // Trane Voyager y Precedent
+    if (tonnage >= 12.5 && tonnage <= 25) {
+      candidates.push({ brand: "Trane", series: "Voyager Commercial", confidence: 90, reason: "Relación de aspecto 1.8-2.0x estándar de curb Voyager" });
+      candidates.push({ brand: "Carrier", series: "WeatherMaster 48HC", confidence: 88, reason: "Huella clásica WeatherMaster de 2 a 4 ventiladores" });
+    } else if (tonnage <= 10) {
+      candidates.push({ brand: "Trane", series: "Precedent", confidence: 92, reason: "Huella compacta de 1 a 2 ventiladores en línea" });
+      candidates.push({ brand: "Lennox", series: "Landmark KG", confidence: 86, reason: "Chasis liviano de alta compacidad" });
+      candidates.push({ brand: "Carrier", series: "WeatherMaker 48TC", confidence: 85, reason: "Bordillo de reemplazo directo de 3 a 10 toneladas" });
+    }
+
+    // York Predator
+    if (tonnage >= 7.5 && tonnage <= 25) {
+      candidates.push({ brand: "York (JCI)", series: "Predator ZF/ZR", confidence: 82, reason: "Gabinete perimetral con compatibilidad directa Sunline" });
+    }
+
+    // Daikin
+    if (tonnage >= 15 && tonnage <= 30) {
+      candidates.push({ brand: "Daikin", series: "Rebel / Maverick II", confidence: 80, reason: "Plataforma de alta eficiencia inverter" });
+    }
+
+    return candidates.sort((a, b) => b.confidence - a.confidence);
+  },
+
+  /**
+   * Calcula la resolución de suelo (metros por píxel y pies por píxel) a una latitud dada y nivel de zoom Leaflet
+   */
+  getMetersPerPixel(latitude, zoomLevel) {
+    // Escala estándar de proyección esférica de Mercator (EPSG:3857)
+    // C = 40075016.686 metros en el ecuador
+    const equatorCircumference = 40075016.686;
+    const latRad = latitude * (Math.PI / 180);
+    const metersPerPixel = (equatorCircumference * Math.cos(latRad)) / Math.pow(2, zoomLevel + 8);
+    const feetPerPixel = metersPerPixel * 3.28084;
+    return { metersPerPixel, feetPerPixel };
+  },
+
+  /**
+   * Calcula distancia geodésica entre dos coordenadas (Haversine)
+   */
+  calculateGeodesicDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Radio de la Tierra en metros
+    const dLat = (lat2 - lat1) * (Math.PI / 180);
+    const dLon = (lon2 - lon1) * (Math.PI / 180);
+    const a = 
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * 
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distanceMeters = R * c;
+    const distanceFeet = distanceMeters * 3.28084;
+    return { distanceMeters, distanceFeet };
+  },
+
+  /**
+   * Evalúa la vulnerabilidad regulatoria ante el EPA AIM Act (transición 2025/2026 de refrigerantes)
+   */
+  evaluateRefrigerantRisk(refrigerantType, ageYears) {
+    const ref = (refrigerantType || "").toUpperCase();
+    if (ref.includes("R-22")) {
+      return {
+        level: "CRÍTICA",
+        badgeColor: "bg-red-500/20 text-red-400 border-red-500/40",
+        summary: "Refrigerante HCFC R-22 totalmente prohibido para producción e importación virgen.",
+        recommendation: "Reemplazo mandatorio inmediato. Las recargas dependen de gas reciclado a más de $150/lb.",
+        annualRefillRiskCost: 3500
+      };
+    } else if (ref.includes("R-410A")) {
+      if (ageYears >= 12) {
+        return {
+          level: "ALTA",
+          badgeColor: "bg-amber-500/20 text-amber-400 border-amber-500/40",
+          summary: "EPA AIM Act: Prohibición de fabricación en 2025/2026. La producción virgen de R-410A se reduce en 70% para 2029.",
+          recommendation: "Planificar sustitución proactiva a R-454B o R-32 (A2L) antes de que se dispare el costo de mantenimiento.",
+          annualRefillRiskCost: 1800
+        };
+      } else {
+        return {
+          level: "MODERADA",
+          badgeColor: "bg-blue-500/20 text-blue-400 border-blue-500/40",
+          summary: "Unidad operativa con R-410A en vida media. Requiere monitoreo estricto de fugas.",
+          recommendation: "Mantener programa de mantenimiento preventivo para evitar fugas de refrigerante.",
+          annualRefillRiskCost: 650
+        };
+      }
+    } else {
+      return {
+        level: "CONFORME",
+        badgeColor: "bg-emerald-500/20 text-emerald-400 border-emerald-500/40",
+        summary: "Refrigerante A2L de nueva generación (R-454B / R-32) con bajo GWP (<700).",
+        recommendation: "Cumple 100% con las normativas federales de descarbonización EPA 2025-2035.",
+        annualRefillRiskCost: 0
+      };
+    }
+  },
+
+  /**
+   * Calcula el Ahorro Energético Anual estimado y ROI de sustitución de un RTU
+   */
+  calculateEnergySavingsAndROI(tonnage, currentAgeYears, utilityRatePerKwh = 0.17) {
+    // Unidades de más de 14 años típicamente operan a un IEER/SEER real degradado de 9.0 a 10.5
+    // Unidades nuevas modernas operan a IEER de 15.0 a 19.5 (inverter)
+    const annualEquivalentFullLoadHours = 1400; // Somerset, NJ (Clima Zona 4A / 5A)
+    const oldEer = Math.max(8.5, 12.0 - (currentAgeYears * 0.2));
+    const newIeer = 16.5;
+
+    // Consumo anual en kWh = (Tons * 12,000 BTU / EER) * Hours / 1,000
+    const oldKwh = (tonnage * 12000 / oldEer) * annualEquivalentFullLoadHours / 1000;
+    const newKwh = (tonnage * 12000 / newIeer) * annualEquivalentFullLoadHours / 1000;
+    const savedKwh = Math.max(0, oldKwh - newKwh);
+    const annualDollarSavings = savedKwh * utilityRatePerKwh;
+
+    // Estimación de CapEx instalado
+    const bracket = this.TONNAGE_BRACKETS.find(b => b.tonnage === tonnage) || this.TONNAGE_BRACKETS[4];
+    const avgInstalledCost = (bracket.costRangeInstalled[0] + bracket.costRangeInstalled[1]) / 2;
+
+    // Deducción fiscal inmediata IRS Sección 179 (valor fiscal recuperado en el año 1 al 21% corp tax)
+    const taxDeductionYear1 = avgInstalledCost * 0.21;
+    const netInvestment = avgInstalledCost - taxDeductionYear1;
+    const simplePaybackYears = annualDollarSavings > 0 ? (netInvestment / annualDollarSavings) : 8.0;
+
+    return {
+      oldEerEstimated: parseFloat(oldEer.toFixed(1)),
+      newIeerStandard: newIeer,
+      savedKwhAnnual: Math.round(savedKwh),
+      annualDollarSavings: Math.round(annualDollarSavings),
+      fiveYearSavings: Math.round(annualDollarSavings * 5),
+      installedCostAvg: Math.round(avgInstalledCost),
+      taxDeductionYear1: Math.round(taxDeductionYear1),
+      netInvestment: Math.round(netInvestment),
+      simplePaybackYears: parseFloat(simplePaybackYears.toFixed(1))
+    };
+  }
+};
+
+// Exportación global
+if (typeof window !== "undefined") {
+  window.RTUTonnageEngine = RTUTonnageEngine;
+}

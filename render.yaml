@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: hvac-rooftop-locator-deluxe
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8089"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: HVAC_PERSISTENT_DIR
+        value: "/opt/render/project/src/persistent_vault"
+      - key: HVAC_GITHUB_SYNC_REPO
+        value: "Goanarchy/HVAC-Rooftop-Locator-DELUXE"
+      - key: HVAC_GITHUB_SYNC_BRANCH
+        value: "training-state"
+      - key: HVAC_GITHUB_SYNC_TOKEN
+        sync: false

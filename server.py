@@ -1,0 +1,8848 @@
+#!/usr/bin/env python3
+"""
+Servidor HTTP y Motor Híbrido Z20->Z21 + Comparación Externa + IA Activa Multi-Clase + Gemini 2.5 Flash
+Provee:
+1. /api/buildings: Polígonos arquitectónicos de edificios en Somerset NJ (con patios interiores).
+2. /api/zones: Polígonos explícitos de Parqueaderos (amenity=parking) y Patios / Áreas Verdes.
+3. /api/detect-rtus (GET / POST):
+   - Etapa 1: Delimitación exacta de azotea excluyendo patios, vegetación y parqueos.
+   - Etapa 2 (Barrido Zoom-21): Detección en Zoom 20 + Barrido de verificación detallada en Zoom 21 (0.185 ft/px),
+              rechazo de tragaluces en X/tiras/ventiladores pequeños, comparación externa con Atlas ASHRAE + Esri World Imagery,
+              y verificación multimodal opcional con Gemini 2.5 Flash Vision.
+4. /api/active-learn (POST) & /api/active-learn/stats (GET):
+   - IA Activa Multi-Clase: aprende de Unidades Tipo Paquete (rtu_package) confirmadas,
+     Falsos Positivos descartados, y clases auxiliares (exhaust_fan, condenser, skylight).
+5. /api/lookup-business: Enriquecimiento de dirección vía Nominatim.
+"""
+
+import http.server
+import socketserver
+import atexit
+import urllib.request
+import urllib.parse
+import urllib.error
+import requests
+import json
+import math
+import os
+import io
+import base64
+import time
+import re
+import threading
+import uuid
+import gzip
+import copy
+from collections import OrderedDict
+import concurrent.futures
+import cv2
+import numpy as np
+from PIL import Image
+
+try:
+    import urllib3
+    _TILE_HTTP_POOL = urllib3.PoolManager(
+        num_pools=8,
+        maxsize=24,
+        headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+        retries=urllib3.Retry(total=1, backoff_factor=0.1, status_forcelist=[500, 502, 503, 504]),
+    )
+except Exception:
+    _TILE_HTTP_POOL = None
+
+APP_NAME = "HVAC Rooftop Locator DELUXE"
+APP_VERSION = "1.0.0"
+PORT = int(os.environ.get("PORT", 8089))
+BIND_HOST = os.environ.get("HOST", "0.0.0.0")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+OSM_CACHE_FILE = os.path.join(DATA_DIR, "somerset_osm_buildings.json")
+ZONES_CACHE_FILE = os.path.join(DATA_DIR, "somerset_zones.json")
+ATLAS_FILE = os.path.join(DATA_DIR, "rtu_reference_atlas.json")
+ACTIVE_LEARN_FILE = os.path.join(DATA_DIR, "active_learning_bank.json")
+AUDITS_FILE = os.path.join(DATA_DIR, "saved_audits.json")
+TILE_CACHE_DIR = os.path.join(BASE_DIR, ".tile_cache")
+os.makedirs(TILE_CACHE_DIR, exist_ok=True)
+
+# Bóveda persistente configurable (HVAC_PERSISTENT_DIR en nube o AppData/Home en local)
+PERSISTENT_VAULT_DIR = os.path.abspath(
+    os.environ.get("HVAC_PERSISTENT_DIR")
+    or os.path.join(
+        os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
+        "HVAC_Somerset_AI_Memory"
+    )
+)
+os.makedirs(PERSISTENT_VAULT_DIR, exist_ok=True)
+VAULT_LEARN_FILE = os.path.join(PERSISTENT_VAULT_DIR, "active_learning_bank.json")
+VAULT_AUDITS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "saved_audits.json")
+VAULT_ATLAS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "captcha_golden_atlas.jpg")
+VAULT_KEYS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "ai_keys.json")
+GOLDEN_ATLAS_FILE = os.path.join(DATA_DIR, "captcha_golden_atlas.jpg")
+
+
+class NumpyEncoder(json.JSONEncoder):
+    def default(self, obj):
+        if isinstance(obj, (np.integer, np.int32, np.int64)):
+            return int(obj)
+        elif isinstance(obj, (np.floating, np.float32, np.float64)):
+            return float(obj)
+        elif isinstance(obj, np.ndarray):
+            return obj.tolist()
+        return super().default(obj)
+
+
+OSM_BUILDINGS = []
+OSM_BY_ID = {}
+if os.path.exists(OSM_CACHE_FILE):
+    try:
+        with open(OSM_CACHE_FILE, "r", encoding="utf-8") as f:
+            _loaded = json.load(f)
+            OSM_BUILDINGS = _loaded.get("buildings", [])
+            OSM_BY_ID = {str(b["osm_id"]): b for b in OSM_BUILDINGS}
+        print(f"Cargados {len(OSM_BUILDINGS)} edificios arquitectónicos de Somerset, NJ.")
+    except Exception as e:
+        print(f"Advertencia cargando OSM buildings: {e}")
+
+ZONES_DATA = {"parking": [], "patios": []}
+if os.path.exists(ZONES_CACHE_FILE):
+    try:
+        with open(ZONES_CACHE_FILE, "r", encoding="utf-8") as f:
+            ZONES_DATA = json.load(f)
+        print(f"Cargadas {len(ZONES_DATA.get('parking', []))} zonas de parqueo y {len(ZONES_DATA.get('patios', []))} patios/jardines.")
+    except Exception as e:
+        print(f"Advertencia cargando zones: {e}")
+
+REFERENCE_PROFILES = []
+if os.path.exists(ATLAS_FILE):
+    try:
+        with open(ATLAS_FILE, "r", encoding="utf-8") as f:
+            REFERENCE_PROFILES = json.load(f).get("manufacturerProfiles", [])
+    except Exception:
+        REFERENCE_PROFILES = []
+
+_MEMORY_LOCK = threading.RLock()
+_TILE_RAM_CACHE = OrderedDict()
+_TILE_RAM_MAX = 512
+_TILE_RAM_LOCK = threading.Lock()
+_TILE_DL_LOCKS_GUARD = threading.Lock()
+_TILE_DL_LOCKS = {}
+
+_AL_CACHE = {
+    "valid": False,
+    "pos_mat": None,
+    "neg_mat": None,
+    "neg_meta": [],
+    "v2_pos_mat": None,
+    "v2_neg_mat": None,
+    "v2_neg_meta": [],
+    "v2_w": None,
+    "v2_b": 0.0,
+    "v2_platt_a": 1.0,
+    "v2_platt_b": 0.0,
+    "v2_landmarks": None,
+    "spot_lats": None,
+    "spot_lons": None,
+    "spot_classes": [],
+    "aw": {},
+    "pos_count": 0,
+    "ml_w": None,
+    "ml_b": 0.0,
+    "platt_a": 1.0,
+    "platt_b": 0.0,
+    "ml_area_med": 68.0,
+    "ml_area_iqr": 32.0,
+    "trained_meta": {},
+}
+_GOLDEN_STRIP_CACHE = {}
+_GOLDEN_STRIP_LOCK = threading.Lock()
+_LOOKUP_CACHE = {}
+_LOOKUP_CACHE_LOCK = threading.Lock()
+_LOOKUP_TTL_SEC = 900
+_API_CACHE = {}
+_API_CACHE_LOCK = threading.Lock()
+_STATIC_GZ_CACHE = {}
+_STATIC_GZ_LOCK = threading.Lock()
+_CAPTCHA_WARM_LOCK = threading.Lock()
+_CAPTCHA_WARMING = False
+_ONNX_LOCK = threading.Lock()
+_ONNX_INFER_LOCK = threading.Lock()
+_ONNX_NET = None
+_ONNX_JL_PROJ = None
+_ONNX_FAILED = False
+_TLS = threading.local()
+
+
+def _invalidate_al_cache():
+    with _MEMORY_LOCK:
+        _AL_CACHE["valid"] = False
+        _AL_CACHE["pos_mat"] = None
+        _AL_CACHE["neg_mat"] = None
+        _AL_CACHE["neg_meta"] = []
+        _AL_CACHE["v2_pos_mat"] = None
+        _AL_CACHE["v2_neg_mat"] = None
+        _AL_CACHE["v2_neg_meta"] = []
+        _AL_CACHE["v2_w"] = None
+        _AL_CACHE["v2_b"] = 0.0
+        _AL_CACHE["v2_platt_a"] = 1.0
+        _AL_CACHE["v2_platt_b"] = 0.0
+        _AL_CACHE["v2_landmarks"] = None
+        _AL_CACHE["spot_lats"] = None
+        _AL_CACHE["spot_lons"] = None
+        _AL_CACHE["spot_classes"] = []
+        _AL_CACHE["aw"] = {}
+        _AL_CACHE["pos_count"] = 0
+        _AL_CACHE["ml_w"] = None
+        _AL_CACHE["ml_b"] = 0.0
+        _AL_CACHE["platt_a"] = 1.0
+        _AL_CACHE["platt_b"] = 0.0
+        _AL_CACHE["ml_area_med"] = 68.0
+        _AL_CACHE["ml_area_iqr"] = 32.0
+        _AL_CACHE["trained_meta"] = {}
+
+
+def _invalidate_api_cache(*prefixes):
+    with _API_CACHE_LOCK:
+        if not prefixes:
+            _API_CACHE.clear()
+        else:
+            for k in list(_API_CACHE.keys()):
+                if k[0] in prefixes:
+                    _API_CACHE.pop(k, None)
+
+
+def _get_clahe(clip_limit=2.0, tile_grid=(4, 4)):
+    cache = getattr(_TLS, "clahe_map", None)
+    if cache is None:
+        cache = {}
+        _TLS.clahe_map = cache
+    key = (float(clip_limit), tuple(tile_grid))
+    obj = cache.get(key)
+    if obj is None:
+        obj = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid)
+        cache[key] = obj
+    return obj
+
+
+def _default_adaptive_weights():
+    return {
+        "fan_weight": 1.0,
+        "shadow_weight": 1.0,
+        "rect_weight": 1.0,
+        "contrast_weight": 1.0,
+        "al_similarity_gain": 1.0,
+        "score_threshold_offset": 0.0,
+        "min_similarity_neg": 0.72,
+        "learned_area_mean": 68.0,
+        "learned_area_std": 42.0,
+        "ai_provider_reliability": {
+            "Gemini": {"right": 0, "wrong": 0, "weight": 1.0},
+            "Groq": {"right": 0, "wrong": 0, "weight": 1.0},
+            "OpenRouter": {"right": 0, "wrong": 0, "weight": 1.0},
+            "Mistral": {"right": 0, "wrong": 0, "weight": 1.0},
+        },
+    }
+
+
+def _default_self_evolution():
+    return {
+        "generation": 1,
+        "maturityPct": 0.0,
+        "estimatedAccuracyPct": 74.0,
+        "selfTunedCycles": 0,
+        "lastTunedAt": 0,
+        "trapWarnings": [],
+        "evolutionLog": [],
+    }
+
+
+def _ensure_bank_schema_with_flag(bank):
+    migrated = False
+    if not isinstance(bank, dict):
+        bank = {}
+        migrated = True
+
+    for key_req, default_val in (
+        ("positive_samples", []),
+        ("negative_samples", []),
+        ("negative_spots", []),
+        ("captcha_stats", {"rounds": 0, "tilesSolved": 0, "aiAgreements": 0, "hardCorrections": 0}),
+        ("golden_examples", {"positive": [], "negative": []}),
+        ("seen_captcha_coords", []),
+        ("seen_captcha_buildings", []),
+    ):
+        if key_req not in bank:
+            bank[key_req] = default_val
+            migrated = True
+
+    if "positive" not in bank["golden_examples"]:
+        bank["golden_examples"]["positive"] = []
+        migrated = True
+    if "negative" not in bank["golden_examples"]:
+        bank["golden_examples"]["negative"] = []
+        migrated = True
+
+    aw_def = _default_adaptive_weights()
+    if "adaptive_weights" not in bank:
+        bank["adaptive_weights"] = aw_def
+        migrated = True
+    aw = bank["adaptive_weights"]
+    for k, v in aw_def.items():
+        if k == "ai_provider_reliability":
+            if k not in aw:
+                aw[k] = {}
+                migrated = True
+            pr = aw[k]
+            for pk, pv in v.items():
+                if pk not in pr:
+                    pr[pk] = dict(pv)
+                    migrated = True
+        elif k not in aw:
+            aw[k] = v
+            migrated = True
+
+    ev_def = _default_self_evolution()
+    if "self_evolution" not in bank:
+        bank["self_evolution"] = ev_def
+        migrated = True
+    ev = bank["self_evolution"]
+    for k, v in ev_def.items():
+        if k not in ev:
+            ev[k] = v if not isinstance(v, list) else list(v)
+            migrated = True
+
+    rounds = int(bank["captcha_stats"].get("rounds", 0))
+    baseline_train = rounds + len(bank["positive_samples"]) + (len(bank["negative_samples"]) // 3)
+    if "training_sessions_count" not in bank:
+        bank["training_sessions_count"] = max(rounds, min(baseline_train, rounds + 15) if rounds else len(bank["positive_samples"]))
+        migrated = True
+    if "total_annotations_count" not in bank:
+        bank["total_annotations_count"] = len(bank["positive_samples"]) + len(bank["negative_samples"]) + int(bank["captcha_stats"].get("tilesSolved", 0))
+        migrated = True
+
+    # Compactar firmas float32 heredadas (~20 dígitos por número -> 3 decimales)
+    for list_k in ("positive_samples", "negative_samples"):
+        for s in bank.get(list_k, []):
+            sig = s.get("sig") if isinstance(s, dict) else None
+            if sig and any(isinstance(x, float) and x != round(x, 3) for x in sig[:8]):
+                s["sig"] = [round(float(x), 3) for x in sig]
+                migrated = True
+
+    return bank, migrated
+
+
+def _ensure_bank_schema(bank):
+    return _ensure_bank_schema_with_flag(bank)[0]
+
+
+def _merge_coord_entries(list_a, list_b, max_keep=25000):
+    merged = []
+    for item in (list_a or []) + (list_b or []):
+        if not isinstance(item, dict) or item.get("lat") is None or item.get("lon") is None:
+            continue
+        ilat, ilon = float(item["lat"]), float(item["lon"])
+        its = int(item.get("ts") or 0)
+        replaced = False
+        for i, ex in enumerate(merged):
+            if math.hypot((ilat - float(ex["lat"])) * 111132.0, (ilon - float(ex["lon"])) * 84600.0) * 3.28084 < 6.0:
+                if its >= int(ex.get("ts") or 0):
+                    merged[i] = item
+                replaced = True
+                break
+        if not replaced:
+            merged.append(item)
+    return merged[-max_keep:]
+
+
+def _load_json_safe(path):
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _atomic_write_json(path, obj, indent=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, cls=NumpyEncoder, indent=indent)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except Exception:
+                pass
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except Exception:
+            pass
+        raise
+
+
+def _merge_banks_with_flag(local_b, vault_b):
+    if not local_b and not vault_b:
+        return _ensure_bank_schema_with_flag({})
+    if not vault_b:
+        return _ensure_bank_schema_with_flag(local_b)
+    if not local_b:
+        return _ensure_bank_schema_with_flag(vault_b)
+
+    lb, m_l = _ensure_bank_schema_with_flag(local_b)
+    vb, m_v = _ensure_bank_schema_with_flag(vault_b)
+    primary, secondary = (vb, lb) if (
+        int(vb.get("training_sessions_count", 0)) >= int(lb.get("training_sessions_count", 0))
+    ) else (lb, vb)
+
+    merged = _ensure_bank_schema(dict(primary))
+    merged["positive_samples"] = _merge_coord_entries(primary["positive_samples"], secondary["positive_samples"], 500)
+    merged["negative_samples"] = _merge_coord_entries(primary["negative_samples"], secondary["negative_samples"], 600)
+    merged["negative_spots"] = _merge_coord_entries(primary["negative_spots"], secondary["negative_spots"], 800)
+    merged["golden_examples"]["positive"] = _merge_coord_entries(
+        primary["golden_examples"]["positive"], secondary["golden_examples"]["positive"], 24
+    )
+    merged["golden_examples"]["negative"] = _merge_coord_entries(
+        primary["golden_examples"]["negative"], secondary["golden_examples"]["negative"], 24
+    )
+    merged["seen_captcha_coords"] = _merge_coord_entries(
+        primary.get("seen_captcha_coords"), secondary.get("seen_captcha_coords"), 4500
+    )
+    merged["seen_captcha_buildings"] = list(dict.fromkeys(
+        (primary.get("seen_captcha_buildings") or []) + (secondary.get("seen_captcha_buildings") or [])
+    ))[-2000:]
+    for ck in ("rounds", "tilesSolved", "aiAgreements", "hardCorrections"):
+        merged["captcha_stats"][ck] = max(
+            int(primary["captcha_stats"].get(ck, 0)),
+            int(secondary["captcha_stats"].get(ck, 0))
+        )
+    merged["training_sessions_count"] = max(
+        int(primary.get("training_sessions_count", 0)),
+        int(secondary.get("training_sessions_count", 0))
+    )
+    merged["total_annotations_count"] = max(
+        int(primary.get("total_annotations_count", 0)),
+        int(secondary.get("total_annotations_count", 0))
+    )
+    final_b, m_f = _ensure_bank_schema_with_flag(merged)
+    return final_b, bool(m_l or m_v or m_f)
+
+
+def _merge_banks(local_b, vault_b):
+    return _merge_banks_with_flag(local_b, vault_b)[0]
+
+
+_LOCAL_BANK_RAW = _load_json_safe(ACTIVE_LEARN_FILE)
+_VAULT_BANK_RAW = _load_json_safe(VAULT_LEARN_FILE)
+ACTIVE_BANK, _BANK_SCHEMA_MIGRATED = _merge_banks_with_flag(_LOCAL_BANK_RAW, _VAULT_BANK_RAW)
+
+_LOCAL_AUDITS_RAW = _load_json_safe(AUDITS_FILE)
+_VAULT_AUDITS_RAW = _load_json_safe(VAULT_AUDITS_FILE)
+SAVED_AUDITS = {}
+_AUDITS_MIGRATED = False
+for _aud_src in (_LOCAL_AUDITS_RAW, _VAULT_AUDITS_RAW):
+    if isinstance(_aud_src, dict):
+        for _bid, _rec in _aud_src.items():
+            prev = SAVED_AUDITS.get(_bid)
+            if not prev or int(_rec.get("updatedAt", 0)) >= int(prev.get("updatedAt", 0)):
+                if prev != _rec and _aud_src is _VAULT_AUDITS_RAW:
+                    _AUDITS_MIGRATED = True
+                SAVED_AUDITS[_bid] = _rec
+
+
+_DIRTY_STATE = {"bank": False, "audits": False, "lastSavedAt": int(time.time()), "lastRemoteSyncAt": 0, "lastRemoteError": ""}
+_REMOTE_SYNC_LOCK = threading.Lock()
+_REMOTE_SYNC_TIMER = None
+
+
+def _get_github_sync_cfg():
+    tok = (os.environ.get("HVAC_GITHUB_SYNC_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+    repo = (os.environ.get("HVAC_GITHUB_SYNC_REPO") or "Goanarchy/HVAC-Rooftop-Locator-DELUXE").strip()
+    branch = (os.environ.get("HVAC_GITHUB_SYNC_BRANCH") or "training-state").strip()
+    return tok, repo, branch
+
+
+def _ensure_github_sync_branch(tok, repo, branch):
+    hdrs = {"Authorization": f"token {tok}", "Accept": "application/vnd.github+json", "User-Agent": "HVAC-Locator-DELUXE/1.0"}
+    r = requests.get(f"https://api.github.com/repos/{repo}/git/ref/heads/{branch}", headers=hdrs, timeout=8)
+    if r.status_code == 200:
+        return True
+    rm = requests.get(f"https://api.github.com/repos/{repo}/git/ref/heads/main", headers=hdrs, timeout=8)
+    if rm.status_code != 200:
+        return False
+    sha_main = (rm.json().get("object") or {}).get("sha")
+    if not sha_main:
+        return False
+    rc = requests.post(
+        f"https://api.github.com/repos/{repo}/git/refs",
+        headers=hdrs, json={"ref": f"refs/heads/{branch}", "sha": sha_main}, timeout=8
+    )
+    return rc.status_code in (200, 201, 422)
+
+
+def _push_github_file(tok, repo, branch, rel_path, content_bytes, message):
+    hdrs = {"Authorization": f"token {tok}", "Accept": "application/vnd.github+json", "User-Agent": "HVAC-Locator-DELUXE/1.0"}
+    url = f"https://api.github.com/repos/{repo}/contents/{rel_path}"
+    sha_cur = None
+    rg = requests.get(f"{url}?ref={urllib.parse.quote(branch)}", headers=hdrs, timeout=10)
+    if rg.status_code == 200:
+        sha_cur = rg.json().get("sha")
+    payload = {
+        "message": message,
+        "content": base64.b64encode(content_bytes).decode("ascii"),
+        "branch": branch,
+    }
+    if sha_cur:
+        payload["sha"] = sha_cur
+    rp = requests.put(url, headers=hdrs, json=payload, timeout=25)
+    return rp.status_code in (200, 201), rp.status_code
+
+
+def _sync_training_to_github_now():
+    tok, repo, branch = _get_github_sync_cfg()
+    if not tok or not repo:
+        return False
+    with _REMOTE_SYNC_LOCK:
+        try:
+            _ensure_github_sync_branch(tok, repo, branch)
+            with _MEMORY_LOCK:
+                bank_bytes = json.dumps(ACTIVE_BANK, cls=NumpyEncoder, separators=(",", ":")).encode("utf-8")
+                audits_bytes = json.dumps(SAVED_AUDITS, cls=NumpyEncoder, indent=2).encode("utf-8")
+                pos_c = len(ACTIVE_BANK.get("positive_samples", []))
+                neg_c = len(ACTIVE_BANK.get("negative_samples", []))
+                aud_c = len(SAVED_AUDITS)
+            ok1, _ = _push_github_file(
+                tok, repo, branch, "data/active_learning_bank.json", bank_bytes,
+                f"auto-sync: +bank ({pos_c} pos, {neg_c} neg)"
+            )
+            ok2, _ = _push_github_file(
+                tok, repo, branch, "data/saved_audits.json", audits_bytes,
+                f"auto-sync: {aud_c} saved audits"
+            )
+            if ok1 or ok2:
+                _DIRTY_STATE["lastRemoteSyncAt"] = int(time.time())
+                _DIRTY_STATE["lastRemoteError"] = ""
+            return bool(ok1 and ok2)
+        except Exception as e:
+            _DIRTY_STATE["lastRemoteError"] = str(e)[:100]
+            return False
+
+
+def _schedule_github_sync():
+    global _REMOTE_SYNC_TIMER
+    tok, _, _ = _get_github_sync_cfg()
+    if not tok:
+        return
+    with _REMOTE_SYNC_LOCK:
+        if _REMOTE_SYNC_TIMER is not None:
+            try:
+                _REMOTE_SYNC_TIMER.cancel()
+            except Exception:
+                pass
+        _REMOTE_SYNC_TIMER = threading.Timer(5.0, _sync_training_to_github_now)
+        _REMOTE_SYNC_TIMER.daemon = True
+        _REMOTE_SYNC_TIMER.start()
+
+
+def _pull_remote_training_state_once():
+    """Al iniciar, fusiona estado remoto desde rama GitHub training-state si existe HVAC_GITHUB_SYNC_TOKEN."""
+    tok, repo, branch = _get_github_sync_cfg()
+    if not tok or not repo:
+        return
+    try:
+        hdrs = {"Authorization": f"token {tok}", "Accept": "application/vnd.github.raw", "User-Agent": "HVAC-Locator-DELUXE/1.0"}
+        rb = requests.get(f"https://api.github.com/repos/{repo}/contents/data/active_learning_bank.json?ref={urllib.parse.quote(branch)}", headers=hdrs, timeout=12)
+        changed_b = False
+        if rb.status_code == 200:
+            remote_bank = json.loads(rb.content.decode("utf-8"))
+            if isinstance(remote_bank, dict):
+                with _MEMORY_LOCK:
+                    merged = _merge_banks(ACTIVE_BANK, remote_bank)
+                    ACTIVE_BANK.clear()
+                    ACTIVE_BANK.update(merged)
+                    _invalidate_al_cache()
+                changed_b = True
+        ra = requests.get(f"https://api.github.com/repos/{repo}/contents/data/saved_audits.json?ref={urllib.parse.quote(branch)}", headers=hdrs, timeout=12)
+        changed_a = False
+        if ra.status_code == 200:
+            remote_aud = json.loads(ra.content.decode("utf-8"))
+            if isinstance(remote_aud, dict):
+                with _MEMORY_LOCK:
+                    for bid, rec in remote_aud.items():
+                        prev = SAVED_AUDITS.get(bid)
+                        if not prev or int(rec.get("updatedAt", 0)) >= int(prev.get("updatedAt", 0)):
+                            SAVED_AUDITS[bid] = rec
+                            changed_a = True
+        if changed_b:
+            save_active_bank()
+        if changed_a:
+            save_saved_audits()
+        if changed_b or changed_a:
+            print("[Cloud Sync] Estado remoto de entrenamiento fusionado al arranque.")
+    except Exception as e:
+        print("[Cloud Sync] Aviso en arranque:", e)
+
+
+def save_active_bank():
+    with _MEMORY_LOCK:
+        for target_path in (ACTIVE_LEARN_FILE, VAULT_LEARN_FILE):
+            try:
+                _atomic_write_json(target_path, ACTIVE_BANK)
+            except Exception as e:
+                print(f"Error guardando Active Learning Bank ({target_path}):", e)
+        _DIRTY_STATE["bank"] = False
+        _DIRTY_STATE["lastSavedAt"] = int(time.time())
+    _schedule_github_sync()
+
+
+def save_saved_audits():
+    with _MEMORY_LOCK:
+        _invalidate_api_cache("saved_audits", "buildings")
+        for target_path in (AUDITS_FILE, VAULT_AUDITS_FILE):
+            try:
+                _atomic_write_json(target_path, SAVED_AUDITS, indent=2)
+            except Exception as e:
+                print(f"Error guardando auditorías ({target_path}):", e)
+        _DIRTY_STATE["audits"] = False
+        _DIRTY_STATE["lastSavedAt"] = int(time.time())
+    _schedule_github_sync()
+
+
+def _flush_pending_training_state():
+    """Garantiza guardado completo en disco (y cloud si activo) ante cambios pendientes o cierre del servidor."""
+    with _MEMORY_LOCK:
+        dirty_b = bool(_DIRTY_STATE.get("bank"))
+        dirty_a = bool(_DIRTY_STATE.get("audits"))
+    if dirty_b:
+        save_active_bank()
+    if dirty_a:
+        save_saved_audits()
+
+
+def _continuous_persistence_loop():
+    while True:
+        time.sleep(60.0)
+        try:
+            _flush_pending_training_state()
+        except Exception:
+            pass
+
+
+atexit.register(_flush_pending_training_state)
+
+
+if _BANK_SCHEMA_MIGRATED or (_VAULT_BANK_RAW is not None and _LOCAL_BANK_RAW is None) or (not os.path.exists(ACTIVE_LEARN_FILE)):
+    save_active_bank()
+if _AUDITS_MIGRATED or (_VAULT_AUDITS_RAW is not None and _LOCAL_AUDITS_RAW is None):
+    save_saved_audits()
+
+
+def deg2num(lat_deg, lon_deg, zoom):
+    lat_rad = math.radians(lat_deg)
+    n = 2.0 ** zoom
+    xtile = int((lon_deg + 180.0) / 360.0 * n)
+    ytile = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
+    return (xtile, ytile)
+
+
+def latlon_to_tile_float(lat_deg, lon_deg, zoom):
+    lat_rad = math.radians(lat_deg)
+    n = 2.0 ** zoom
+    xt = (lon_deg + 180.0) / 360.0 * n
+    yt = (1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n
+    return xt, yt
+
+
+def pixel_to_latlon_grid(x0, y0, px_x, px_y, zoom):
+    tile_float_x = float(x0) + (float(px_x) / 256.0)
+    tile_float_y = float(y0) + (float(px_y) / 256.0)
+    n = 2.0 ** zoom
+    u_lon = tile_float_x / n * 360.0 - 180.0
+    u_lat = math.degrees(math.atan(math.sinh(math.pi * (1.0 - 2.0 * tile_float_y / n))))
+    return float(round(u_lat, 6)), float(round(u_lon, 6))
+
+
+def point_in_poly(lat, lon, poly):
+    inside = False
+    n = len(poly)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        yi, xi = poly[i]
+        yj, xj = poly[j]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def poly_area_sqft(pts):
+    if len(pts) < 3:
+        return 0.0
+    lat0 = pts[0][0]
+    m_per_lat = 111132.92
+    m_per_lon = 111412.84 * math.cos(math.radians(lat0))
+    xy = [((p[1] - pts[0][1]) * m_per_lon, (p[0] - pts[0][0]) * m_per_lat) for p in pts]
+    area_m2 = 0.5 * abs(sum(xy[i][0] * xy[(i + 1) % len(xy)][1] - xy[(i + 1) % len(xy)][0] * xy[i][1] for i in range(len(xy))))
+    return area_m2 * 10.7639
+
+
+def query_live_overpass_building(lat, lon):
+    delta_lat = 0.0012
+    delta_lon = 0.0015
+    bbox = f"{lat - delta_lat},{lon - delta_lon},{lat + delta_lat},{lon + delta_lon}"
+    query = f'[out:json][timeout:10];(way["building"]({bbox});relation["building"]({bbox}););out body geom;'
+    try:
+        req = urllib.request.Request(
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            data=query.encode("utf-8"),
+            headers={"User-Agent": "HVAC-Locator/4.0"}
+        )
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = []
+        for el in data.get("elements", []):
+            geom = el.get("geometry")
+            inners = []
+            if not geom:
+                for m in el.get("members", []):
+                    if m.get("role") == "outer" and m.get("geometry"):
+                        geom = m["geometry"]
+                    elif m.get("role") == "inner" and m.get("geometry") and len(m["geometry"]) >= 3:
+                        inners.append([[round(pt["lat"], 6), round(pt["lon"], 6)] for pt in m["geometry"]])
+            if not geom or len(geom) < 3:
+                continue
+            pts = [[round(pt["lat"], 6), round(pt["lon"], 6)] for pt in geom]
+            area = poly_area_sqft(pts) - sum(poly_area_sqft(ip) for ip in inners)
+            if area < 1500:
+                continue
+            lats = [p[0] for p in pts]
+            lons = [p[1] for p in pts]
+            c_lat, c_lon = sum(lats) / len(lats), sum(lons) / len(lons)
+            tags = el.get("tags", {})
+            d = math.hypot((c_lat - lat) * 111132.0, (c_lon - lon) * 84600.0)
+            inside = point_in_poly(lat, lon, pts) and not any(point_in_poly(lat, lon, ip) for ip in inners)
+            candidates.append((inside, -d, {
+                "osm_id": el["id"],
+                "name": tags.get("name") or f"Inmueble Detectado ({tags.get('addr:street', 'Zona Auditada')})",
+                "category": tags.get("building", "commercial"),
+                "address": f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip(),
+                "phone": tags.get("phone") or tags.get("contact:phone") or "",
+                "website": tags.get("website") or tags.get("contact:website") or "",
+                "email": tags.get("email") or tags.get("contact:email") or "",
+                "area_sqft": round(area),
+                "center": [round(c_lat, 6), round(c_lon, 6)],
+                "polygon": pts,
+                "inner_polygons": inners
+            }))
+        if candidates:
+            candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            chosen = candidates[0][2]
+            OSM_BY_ID[str(chosen["osm_id"])] = chosen
+            return chosen
+    except Exception:
+        pass
+    return None
+
+
+def find_building_for_coords(lat, lon, osm_id=None):
+    if osm_id and str(osm_id) in OSM_BY_ID:
+        return OSM_BY_ID[str(osm_id)], "osm_id"
+
+    for b in OSM_BUILDINGS:
+        if point_in_poly(lat, lon, b["polygon"]):
+            if not any(point_in_poly(lat, lon, ip) for ip in b.get("inner_polygons", [])):
+                return b, "osm_pip"
+
+    best = None
+    best_dist = 45.0
+    for b in OSM_BUILDINGS:
+        c_lat, c_lon = b["center"]
+        d = math.hypot((c_lat - lat) * 111132.0, (c_lon - lon) * 84600.0)
+        if d < best_dist:
+            best_dist = d
+            best = b
+    if best:
+        return best, "osm_nearest"
+
+    live_b = query_live_overpass_building(lat, lon)
+    if live_b:
+        return live_b, "overpass_live"
+
+    return None, "cv_fallback"
+
+
+def _get_tile_dl_lock(tile_key):
+    with _TILE_DL_LOCKS_GUARD:
+        lk = _TILE_DL_LOCKS.get(tile_key)
+        if lk is None:
+            if len(_TILE_DL_LOCKS) > 4096:
+                for k_old in [k for k, v in list(_TILE_DL_LOCKS.items()) if not v.locked()][:2048]:
+                    _TILE_DL_LOCKS.pop(k_old, None)
+            lk = threading.Lock()
+            _TILE_DL_LOCKS[tile_key] = lk
+        return lk
+
+
+def _download_tile_bytes(url, timeout_sec=8.0):
+    if _TILE_HTTP_POOL is not None:
+        resp = _TILE_HTTP_POOL.request("GET", url, timeout=timeout_sec, preload_content=True)
+        if resp.status >= 400:
+            raise RuntimeError(f"HTTP {resp.status} fetching {url}")
+        return resp.data
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+    with urllib.request.urlopen(req, timeout=timeout_sec) as r:
+        return r.read()
+
+
+def _ram_cache_put_tile(tile_key, bgr):
+    with _TILE_RAM_LOCK:
+        _TILE_RAM_CACHE[tile_key] = bgr
+        _TILE_RAM_CACHE.move_to_end(tile_key)
+        while len(_TILE_RAM_CACHE) > _TILE_RAM_MAX:
+            _TILE_RAM_CACHE.popitem(last=False)
+
+
+def _fetch_tile_bgr(tx, ty, zoom, source="google", custom_url=None):
+    tx, ty, zoom = int(tx), int(ty), int(zoom)
+    tile_key = (source, zoom, tx, ty)
+    with _TILE_RAM_LOCK:
+        cached = _TILE_RAM_CACHE.get(tile_key)
+        if cached is not None:
+            _TILE_RAM_CACHE.move_to_end(tile_key)
+            return cached
+
+    prefix_map = {"google": "g", "esri": "esri", "njgin": "njgin"}
+    prefix = prefix_map.get(source, re.sub(r"[^a-zA-Z0-9_]", "_", str(source))[:12])
+    cache_file = os.path.join(TILE_CACHE_DIR, f"{prefix}_{zoom}_{tx}_{ty}.jpg")
+    with _get_tile_dl_lock(tile_key):
+        with _TILE_RAM_LOCK:
+            cached = _TILE_RAM_CACHE.get(tile_key)
+            if cached is not None:
+                _TILE_RAM_CACHE.move_to_end(tile_key)
+                return cached
+
+        if os.path.exists(cache_file):
+            try:
+                with open(cache_file, "rb") as cf:
+                    raw_disk = cf.read()
+                if raw_disk:
+                    bgr = cv2.imdecode(np.frombuffer(raw_disk, dtype=np.uint8), cv2.IMREAD_COLOR)
+                    if bgr is not None and bgr.size > 0:
+                        _ram_cache_put_tile(tile_key, bgr)
+                        return bgr
+            except Exception:
+                pass
+
+        if custom_url:
+            url = custom_url
+        elif source == "google":
+            url = f"https://mt1.google.com/vt/lyrs=s&x={tx}&y={ty}&z={zoom}"
+        elif source == "njgin":
+            url = f"https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/WMTS/tile/1.0.0/Basemap_Orthos_Natural_2020_NJ_WM/default/default028mm/{zoom}/{ty}/{tx}"
+        else:
+            url = f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{zoom}/{ty}/{tx}"
+
+        raw_bytes = _download_tile_bytes(url, timeout_sec=8.0)
+        bgr = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if bgr is None or bgr.size == 0:
+            raise ValueError(f"Invalid image bytes for tile {tile_key}")
+
+        tmp_tile = f"{cache_file}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp"
+        try:
+            with open(tmp_tile, "wb") as cf:
+                cf.write(raw_bytes)
+            os.replace(tmp_tile, cache_file)
+        except Exception:
+            try:
+                if os.path.exists(tmp_tile):
+                    os.remove(tmp_tile)
+            except Exception:
+                pass
+
+        _ram_cache_put_tile(tile_key, bgr)
+        return bgr
+
+
+def fetch_tile_cached(tx, ty, zoom, source="google"):
+    bgr = _fetch_tile_bgr(tx, ty, zoom, source=source)
+    return Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+
+
+def _poly_min_vertex_dist_m(poly1, poly2):
+    if not poly1 or not poly2:
+        return 1e9
+    la = poly1[0][0]
+    mlat = 111132.0
+    mlon = 111412.0 * math.cos(math.radians(la))
+    return min(math.hypot((a[0] - b[0]) * mlat, (a[1] - b[1]) * mlon) for a in poly1 for b in poly2)
+
+
+def find_multipart_building_group(primary_b):
+    """
+    Detecta si el edificio seleccionado está compuesto por múltiples alas/secciones unidas físicamente
+    (paredes compartidas <= 1.2m en OSM) sin arrastrar edificios vecinos separados (> 2m).
+    """
+    if not primary_b or not primary_b.get("polygon"):
+        return [primary_b] if primary_b else [], [], [], 0, [0.0, 0.0]
+
+    parts = [primary_b]
+    seen_ids = {str(primary_b.get("osm_id") or id(primary_b))}
+    p_name = (primary_b.get("name") or "").strip()
+    is_generic = not p_name or p_name.startswith(("Edificio", "Inmueble", "Área"))
+
+    queue = [primary_b]
+    while queue and len(parts) < 6:
+        cur = queue.pop(0)
+        c_lat, c_lon = cur["center"]
+        c_poly = cur["polygon"]
+        for cand in OSM_BUILDINGS:
+            cid = str(cand.get("osm_id"))
+            if cid in seen_ids or not cand.get("polygon"):
+                continue
+            if abs(cand["center"][0] - c_lat) > 0.0022 or abs(cand["center"][1] - c_lon) > 0.0028:
+                continue
+            cand_name = (cand.get("name") or "").strip()
+            cand_generic = not cand_name or cand_name.startswith(("Edificio", "Inmueble", "Área"))
+            # Si ambos tienen nombres comerciales claramente diferentes, NO fusionarlos aunque rocen
+            if (not is_generic) and (not cand_generic) and cand_name.lower() != p_name.lower():
+                continue
+            if _poly_min_vertex_dist_m(c_poly, cand["polygon"]) <= 1.2:
+                seen_ids.add(cid)
+                parts.append(cand)
+                queue.append(cand)
+
+    parts_polys = [p["polygon"] for p in parts if p.get("polygon")]
+    merged_inners = []
+    for p in parts:
+        merged_inners.extend(p.get("inner_polygons") or [])
+    total_area = sum(float(p.get("area_sqft") or 0) for p in parts)
+    u_lat = sum(p["center"][0] for p in parts) / len(parts)
+    u_lon = sum(p["center"][1] for p in parts) / len(parts)
+    return parts, parts_polys, merged_inners, total_area, [round(u_lat, 6), round(u_lon, 6)]
+
+
+def fetch_roof_mosaic(polygon, inner_polygons=None, zoom=20, extra_polygons=None):
+    all_outers = [polygon] + [ep for ep in (extra_polygons or []) if ep and len(ep) >= 3]
+    all_pts = [pt for poly in all_outers for pt in poly]
+    lats = [p[0] for p in all_pts]
+    lons = [p[1] for p in all_pts]
+    min_lat, max_lat = min(lats), max(lats)
+    min_lon, max_lon = min(lons), max(lons)
+
+    tx_min_f, ty_min_f = latlon_to_tile_float(max_lat, min_lon, zoom)
+    tx_max_f, ty_max_f = latlon_to_tile_float(min_lat, max_lon, zoom)
+    x0, y0 = int(math.floor(tx_min_f)), int(math.floor(ty_min_f))
+    x1, y1 = int(math.floor(tx_max_f)), int(math.floor(ty_max_f))
+
+    cols, rows = x1 - x0 + 1, y1 - y0 + 1
+    while cols * rows > 64 and zoom > 19:
+        zoom -= 1
+        tx_min_f, ty_min_f = latlon_to_tile_float(max_lat, min_lon, zoom)
+        tx_max_f, ty_max_f = latlon_to_tile_float(min_lat, max_lon, zoom)
+        x0, y0 = int(math.floor(tx_min_f)), int(math.floor(ty_min_f))
+        x1, y1 = int(math.floor(tx_max_f)), int(math.floor(ty_max_f))
+        cols, rows = x1 - x0 + 1, y1 - y0 + 1
+
+    img = np.zeros((rows * 256, cols * 256, 3), dtype=np.uint8)
+    coords_tiles = [(dx, dy) for dx in range(cols) for dy in range(rows)]
+    if len(coords_tiles) > 1:
+        def _dl(xy):
+            dx, dy = xy
+            try:
+                return dx, dy, _fetch_tile_bgr(x0 + dx, y0 + dy, zoom, "google")
+            except Exception:
+                return dx, dy, None
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(coords_tiles))) as pool:
+            for dx, dy, tile_bgr in pool.map(_dl, coords_tiles):
+                if tile_bgr is not None:
+                    th, tw = tile_bgr.shape[:2]
+                    cw_t, ch_t = min(256, tw), min(256, th)
+                    img[dy * 256:dy * 256 + ch_t, dx * 256:dx * 256 + cw_t] = tile_bgr[:ch_t, :cw_t]
+    elif coords_tiles:
+        try:
+            tile_bgr = _fetch_tile_bgr(x0, y0, zoom, "google")
+            th, tw = tile_bgr.shape[:2]
+            cw_t, ch_t = min(256, tw), min(256, th)
+            img[:ch_t, :cw_t] = tile_bgr[:ch_t, :cw_t]
+        except Exception:
+            pass
+
+    def to_px(pts):
+        coords_out = []
+        for p in pts:
+            tfx, tfy = latlon_to_tile_float(p[0], p[1], zoom)
+            coords_out.append([int(round((tfx - x0) * 256.0)), int(round((tfy - y0) * 256.0))])
+        return np.array(coords_out, dtype=np.int32)
+
+    outer_px = to_px(polygon)
+    extra_px_list = [to_px(ep) for ep in (extra_polygons or []) if ep and len(ep) >= 3]
+    inner_px_list = [to_px(ip) for ip in (inner_polygons or [])]
+
+    patio_px_list = []
+    parking_px_list = []
+    for p in ZONES_DATA.get("patios", []):
+        plat, plon = p["center"]
+        if min_lat - 0.002 <= plat <= max_lat + 0.002 and min_lon - 0.002 <= plon <= max_lon + 0.002:
+            patio_px_list.append(to_px(p["polygon"]))
+    for pk in ZONES_DATA.get("parking", []):
+        plat, plon = pk["center"]
+        if min_lat - 0.002 <= plat <= max_lat + 0.002 and min_lon - 0.002 <= plon <= max_lon + 0.002:
+            parking_px_list.append(to_px(pk["polygon"]))
+
+    if extra_polygons is not None:
+        return img, outer_px, extra_px_list, inner_px_list, patio_px_list, parking_px_list, x0, y0, zoom
+    return img, outer_px, inner_px_list, patio_px_list, parking_px_list, x0, y0, zoom
+
+
+def fetch_z21_crop(lat, lon, span_ft=28.0):
+    zoom = 21
+    fx, fy = latlon_to_tile_float(lat, lon, zoom)
+    xc, yc = int(math.floor(fx)), int(math.floor(fy))
+    gx = xc * 256 + int(round((fx - xc) * 256.0))
+    gy = yc * 256 + int(round((fy - yc) * 256.0))
+    meters_per_px = (40075016.686 * math.cos(math.radians(lat))) / (2 ** (zoom + 8))
+    px_per_ft = 1.0 / (meters_per_px * 3.28084)
+    half = int(round((span_ft / 2.0) * px_per_ft))
+
+    gx1 = max((xc - 1) * 256, gx - half)
+    gx2 = min((xc + 2) * 256, gx + half)
+    gy1 = max((yc - 1) * 256, gy - half)
+    gy2 = min((yc + 2) * 256, gy + half)
+    if gx2 <= gx1 or gy2 <= gy1:
+        return np.zeros((0, 0, 3), dtype=np.uint8), px_per_ft
+
+    tx_min, tx_max = gx1 // 256, (gx2 - 1) // 256
+    ty_min, ty_max = gy1 // 256, (gy2 - 1) // 256
+
+    if tx_min == tx_max and ty_min == ty_max:
+        try:
+            tile_bgr = _fetch_tile_bgr(tx_min, ty_min, zoom, "google")
+            ox1, ox2 = gx1 - tx_min * 256, gx2 - tx_min * 256
+            oy1, oy2 = gy1 - ty_min * 256, gy2 - ty_min * 256
+            return tile_bgr[oy1:oy2, ox1:ox2].copy(), px_per_ft
+        except Exception:
+            return np.zeros((gy2 - gy1, gx2 - gx1, 3), dtype=np.uint8), px_per_ft
+
+    out = np.zeros((gy2 - gy1, gx2 - gx1, 3), dtype=np.uint8)
+    for tx in range(tx_min, tx_max + 1):
+        for ty in range(ty_min, ty_max + 1):
+            try:
+                tile_bgr = _fetch_tile_bgr(tx, ty, zoom, "google")
+            except Exception:
+                continue
+            ox1 = max(gx1, tx * 256)
+            ox2 = min(gx2, (tx + 1) * 256)
+            oy1 = max(gy1, ty * 256)
+            oy2 = min(gy2, (ty + 1) * 256)
+            if ox2 > ox1 and oy2 > oy1:
+                out[oy1 - gy1:oy2 - gy1, ox1 - gx1:ox2 - gx1] = tile_bgr[
+                    oy1 - ty * 256:oy2 - ty * 256,
+                    ox1 - tx * 256:ox2 - tx * 256
+                ]
+    return out, px_per_ft
+
+
+_WAYBACK_RELS_LOCK = threading.Lock()
+_WAYBACK_RELS_CACHE = None
+_SOLAR_DSM_LOCK = threading.Lock()
+_SOLAR_DSM_CACHE = OrderedDict()
+
+
+def _get_esri_wayback_releases():
+    """[B2] Descarga/cachea catálogo Esri Wayback y selecciona 2 fechas históricas distintas."""
+    global _WAYBACK_RELS_CACHE
+    if _WAYBACK_RELS_CACHE is not None:
+        return _WAYBACK_RELS_CACHE
+    with _WAYBACK_RELS_LOCK:
+        if _WAYBACK_RELS_CACHE is not None:
+            return _WAYBACK_RELS_CACHE
+        cfg_path = os.path.join(TILE_CACHE_DIR, "wayback_cfg.json")
+        raw_cfg = None
+        try:
+            if os.path.exists(cfg_path) and (time.time() - os.path.getmtime(cfg_path)) < 7 * 86400:
+                with open(cfg_path, "r", encoding="utf-8") as cf:
+                    raw_cfg = json.load(cf)
+        except Exception:
+            raw_cfg = None
+        if raw_cfg is None:
+            try:
+                raw_bytes = _download_tile_bytes("https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json", timeout_sec=6.0)
+                raw_cfg = json.loads(raw_bytes.decode("utf-8", errors="ignore"))
+                with open(cfg_path, "w", encoding="utf-8") as cf:
+                    json.dump(raw_cfg, cf)
+            except Exception:
+                raw_cfg = {}
+
+        picks = []
+        seen_years = set()
+        if isinstance(raw_cfg, dict):
+            for k in sorted(raw_cfg.keys(), key=lambda x: int(x) if str(x).isdigit() else 0, reverse=True):
+                meta_w = raw_cfg[k] if isinstance(raw_cfg[k], dict) else {}
+                tmpl = str(meta_w.get("itemURL") or "")
+                title = str(meta_w.get("itemTitle") or "")
+                if not tmpl or "{level}" not in tmpl:
+                    continue
+                m_yr = re.search(r"(20\d{2})", title)
+                yr = m_yr.group(1) if m_yr else str(k)
+                if yr not in seen_years:
+                    seen_years.add(yr)
+                    picks.append((f"wb_{k}", tmpl))
+                    if len(picks) >= 3:
+                        break
+        # Usar releases históricas distintas (saltar la más reciente para asegurar separación temporal)
+        chosen = picks[1:3] if len(picks) >= 3 else picks[:2]
+        _WAYBACK_RELS_CACHE = chosen
+        return _WAYBACK_RELS_CACHE
+
+
+def _prefetch_esri_z19_tiles(coords_list, include_multidate=True):
+    """[B2] Pre-carga en paralelo tiles Z19 de Google + Esri + NJGIN 2020 leaf-off + Esri Wayback histórico."""
+    unique_tiles = sorted({deg2num(float(lat), float(lon), 19) for lat, lon in coords_list})
+    if not unique_tiles:
+        return {}
+    wb_rels = _get_esri_wayback_releases() if include_multidate else []
+    jobs = []
+    for tx, ty in unique_tiles:
+        jobs.append(("esri", tx, ty, None))
+        if include_multidate:
+            jobs.append(("google", tx, ty, None))
+            jobs.append(("njgin", tx, ty, None))
+            for wb_id, tmpl in wb_rels:
+                wb_url = tmpl.replace("{level}", "19").replace("{row}", str(ty)).replace("{col}", str(tx))
+                jobs.append((wb_id, tx, ty, wb_url))
+
+    ext_cache = {}
+    def _dl_ext(job):
+        src, tx, ty, curl = job
+        try:
+            return src, tx, ty, _fetch_tile_bgr(tx, ty, 19, src, custom_url=curl)
+        except Exception:
+            return src, tx, ty, None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, max(1, len(jobs)))) as pool:
+        for src, tx, ty, bgr in pool.map(_dl_ext, jobs):
+            if bgr is not None:
+                ext_cache[(src, tx, ty)] = bgr
+                if src == "esri":
+                    ext_cache[(tx, ty)] = bgr
+    return ext_cache
+
+
+def check_esri_external_persistence(lat, lon, esri_tile_cache=None, cand_dict=None):
+    """[B2] Registro por matchTemplate (dx,dy) + persistencia multi-fecha (Esri + NJGIN 2020 leaf-off + Wayback)."""
+    try:
+        zoom = 19
+        fx, fy = latlon_to_tile_float(lat, lon, zoom)
+        tx, ty = int(math.floor(fx)), int(math.floor(fy))
+        px = int(round((fx - tx) * 256.0))
+        py = int(round((fy - ty) * 256.0))
+
+        # Patch de referencia en Google Z19 para registrar desplazamientos por ortorectificación (dx, dy)
+        ref_gray = None
+        try:
+            g_bgr = esri_tile_cache.get(("google", tx, ty)) if esri_tile_cache is not None else None
+            if g_bgr is None:
+                g_bgr = _fetch_tile_bgr(tx, ty, zoom, "google")
+            gx1, gx2 = max(0, px - 14), min(256, px + 14)
+            gy1, gy2 = max(0, py - 14), min(256, py + 14)
+            if (gx2 - gx1) >= 14 and (gy2 - gy1) >= 14:
+                ref_gray = cv2.cvtColor(g_bgr[gy1:gy2, gx1:gx2], cv2.COLOR_BGR2GRAY)
+        except Exception:
+            ref_gray = None
+
+        src_names = ["esri", "njgin"] + [w[0] for w in _get_esri_wayback_releases()]
+        stds = []
+        nccs = []
+        hits = 0
+        total_eval = 0
+
+        for s_name in src_names:
+            ext_bgr = None
+            if esri_tile_cache is not None:
+                ext_bgr = esri_tile_cache.get((s_name, tx, ty))
+                if ext_bgr is None and s_name == "esri":
+                    ext_bgr = esri_tile_cache.get((tx, ty))
+            if ext_bgr is None and s_name == "esri":
+                try:
+                    ext_bgr = _fetch_tile_bgr(tx, ty, zoom, "esri")
+                except Exception:
+                    ext_bgr = None
+            if ext_bgr is None:
+                continue
+
+            total_eval += 1
+            ax, ay = px, py
+            ncc_val = 0.0
+            if ref_gray is not None and float(np.std(ref_gray)) >= 6.0:
+                rh, rw = ref_gray.shape[:2]
+                wx1, wx2 = max(0, px - (rw // 2 + 10)), min(256, px + (rw // 2 + 10))
+                wy1, wy2 = max(0, py - (rh // 2 + 10)), min(256, py + (rh // 2 + 10))
+                if (wx2 - wx1) >= rw + 4 and (wy2 - wy1) >= rh + 4:
+                    win_g = cv2.cvtColor(ext_bgr[wy1:wy2, wx1:wx2], cv2.COLOR_BGR2GRAY)
+                    res_m = cv2.matchTemplate(win_g, ref_gray, cv2.TM_CCOEFF_NORMED)
+                    _, max_v, _, max_loc = cv2.minMaxLoc(res_m)
+                    ncc_val = float(max_v)
+                    if ncc_val >= 0.22:
+                        ax = wx1 + int(max_loc[0]) + rw // 2
+                        ay = wy1 + int(max_loc[1]) + rh // 2
+
+            patch_bgr = ext_bgr[max(0, ay - 8):min(256, ay + 9), max(0, ax - 8):min(256, ax + 9)]
+            if patch_bgr.size < 45:
+                continue
+            p_std = float(np.std(cv2.cvtColor(patch_bgr, cv2.COLOR_BGR2GRAY)))
+            stds.append(p_std)
+            nccs.append(ncc_val)
+            if p_std >= 7.5 or ncc_val >= 0.42:
+                hits += 1
+
+        if total_eval == 0 or not stds:
+            return True, 0.5
+
+        md_score = round(hits / float(total_eval), 2)
+        best_std = max(stds)
+        persistent = bool(hits >= 1 and best_std >= 7.5)
+        if cand_dict is not None:
+            cand_dict["_multi_date_score"] = md_score
+            cand_dict["_multi_date_hits"] = hits
+            cand_dict["_multi_date_sources"] = total_eval
+        return persistent, max(md_score, round(min(1.0, best_std / 35.0), 2))
+    except Exception:
+        return True, 0.6
+
+
+def _wgs84_to_utm(lat_deg, lon_deg, zone=None, south=None):
+    """Proyección geodésica WGS84 -> UTM (precisión sub-milimétrica, sin dependencias externas)."""
+    a = 6378137.0
+    f = 1.0 / 298.257223563
+    e2 = f * (2.0 - f)
+    ep2 = e2 / (1.0 - e2)
+    k0 = 0.9996
+    if zone is None:
+        zone = int((float(lon_deg) + 180.0) // 6.0) + 1
+    if south is None:
+        south = float(lat_deg) < 0.0
+    lat = math.radians(float(lat_deg))
+    lon = math.radians(float(lon_deg))
+    lon0 = math.radians((zone - 1) * 6 - 180 + 3)
+
+    s_lat, c_lat, t_lat = math.sin(lat), math.cos(lat), math.tan(lat)
+    N = a / math.sqrt(1.0 - e2 * s_lat * s_lat)
+    T = t_lat * t_lat
+    C = ep2 * c_lat * c_lat
+    A = c_lat * (lon - lon0)
+    M = a * (
+        (1.0 - e2 / 4.0 - 3.0 * (e2 ** 2) / 64.0 - 5.0 * (e2 ** 3) / 256.0) * lat
+        - (3.0 * e2 / 8.0 + 3.0 * (e2 ** 2) / 32.0 + 45.0 * (e2 ** 3) / 1024.0) * math.sin(2.0 * lat)
+        + (15.0 * (e2 ** 2) / 256.0 + 45.0 * (e2 ** 3) / 1024.0) * math.sin(4.0 * lat)
+        - (35.0 * (e2 ** 3) / 3072.0) * math.sin(6.0 * lat)
+    )
+    easting = 500000.0 + k0 * N * (
+        A + (1.0 - T + C) * (A ** 3) / 6.0
+        + (5.0 - 18.0 * T + T * T + 72.0 * C - 58.0 * ep2) * (A ** 5) / 120.0
+    )
+    northing = k0 * (
+        M + N * t_lat * (
+            A * A / 2.0 + (5.0 - T + 9.0 * C + 4.0 * C * C) * (A ** 4) / 24.0
+            + (61.0 - 58.0 * T + T * T + 600.0 * C - 330.0 * ep2) * (A ** 6) / 720.0
+        )
+    )
+    if south:
+        northing += 10000000.0
+    return easting, northing, zone, south
+
+
+def parse_dsm_geotiff_bytes(raw_bytes):
+    """[B1] Decodifica GeoTIFF float32 de Google Solar DSM (0.1 m/px) vía PIL + TIFF tags."""
+    with Image.open(io.BytesIO(raw_bytes)) as im:
+        tags = getattr(im, "tag_v2", {}) or {}
+        scale = tags.get(33550)
+        tie = tags.get(33922)
+        if not scale or not tie or len(scale) < 2 or len(tie) < 6:
+            return None
+        arr = np.array(im, dtype=np.float32)
+        if arr.ndim != 2 or arr.size < 100:
+            return None
+        arr = np.where((arr < -150.0) | (arr > 9000.0) | ~np.isfinite(arr), np.nan, arr)
+
+        zone, south = None, None
+        gkeys = tags.get(34735)
+        if gkeys and len(gkeys) >= 4:
+            for val in gkeys:
+                if isinstance(val, int) and 32601 <= val <= 32660:
+                    zone, south = val - 32600, False
+                    break
+                if isinstance(val, int) and 32701 <= val <= 32760:
+                    zone, south = val - 32700, True
+                    break
+
+        return {
+            "grid": arr,
+            "sx": float(scale[0]),
+            "sy": float(scale[1]),
+            "tie_i": float(tie[0]),
+            "tie_j": float(tie[1]),
+            "tie_x": float(tie[3]),
+            "tie_y": float(tie[4]),
+            "zone": zone,
+            "south": south,
+        }
+
+
+def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
+    """[B1] Obtiene y cachea Google Solar API DSM 0.1m GeoTIFF para calcular altura 3D ΔZ sobre azotea."""
+    key_id = f"{round(float(c_lat), 4)}_{round(float(c_lon), 4)}"
+    with _SOLAR_DSM_LOCK:
+        if key_id in _SOLAR_DSM_CACHE:
+            _SOLAR_DSM_CACHE.move_to_end(key_id)
+            return _SOLAR_DSM_CACHE[key_id]
+
+    tif_cache = os.path.join(TILE_CACHE_DIR, f"solar_dsm_{key_id}.tif")
+    if os.path.exists(tif_cache):
+        try:
+            with open(tif_cache, "rb") as tf:
+                parsed = parse_dsm_geotiff_bytes(tf.read())
+            if parsed is not None:
+                with _SOLAR_DSM_LOCK:
+                    _SOLAR_DSM_CACHE[key_id] = parsed
+                    if len(_SOLAR_DSM_CACHE) > 24:
+                        _SOLAR_DSM_CACHE.popitem(last=False)
+                return parsed
+        except Exception:
+            pass
+
+    maps_key = (maps_key or "").strip()
+    if not maps_key:
+        return None
+    try:
+        api_url = (
+            f"https://solar.googleapis.com/v1/dataLayers:get"
+            f"?location.latitude={float(c_lat):.6f}&location.longitude={float(c_lon):.6f}"
+            f"&radiusMeters=75&requiredQuality=HIGH&exactQualityRequired=false&pixelSizeMeters=0.1"
+            f"&key={urllib.parse.quote(maps_key)}"
+        )
+        r = requests.get(api_url, timeout=8)
+        if r.status_code != 200:
+            return None
+        dsm_url = str((r.json() or {}).get("dsmUrl") or "").strip()
+        if not dsm_url:
+            return None
+        sep = "&" if "?" in dsm_url else "?"
+        r_tif = requests.get(f"{dsm_url}{sep}key={urllib.parse.quote(maps_key)}", timeout=12)
+        if r_tif.status_code != 200 or len(r_tif.content) < 512:
+            return None
+        parsed = parse_dsm_geotiff_bytes(r_tif.content)
+        if parsed is None:
+            return None
+        try:
+            with open(tif_cache, "wb") as tf:
+                tf.write(r_tif.content)
+        except Exception:
+            pass
+        with _SOLAR_DSM_LOCK:
+            _SOLAR_DSM_CACHE[key_id] = parsed
+            if len(_SOLAR_DSM_CACHE) > 24:
+                _SOLAR_DSM_CACHE.popitem(last=False)
+        return parsed
+    except Exception:
+        return None
+
+
+def query_dsm_height_at(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
+    """[B1] Calcula ΔZ (metros y pies) del equipo respecto al plano local inmediato del techo."""
+    if not dsm_bundle:
+        return None, None
+    grid = dsm_bundle["grid"]
+    gh, gw = grid.shape
+    east, north, _, _ = _wgs84_to_utm(lat, lon, zone=dsm_bundle.get("zone"), south=dsm_bundle.get("south"))
+    px = (east - dsm_bundle["tie_x"]) / max(1e-6, dsm_bundle["sx"]) + dsm_bundle["tie_i"]
+    py = (dsm_bundle["tie_y"] - north) / max(1e-6, dsm_bundle["sy"]) + dsm_bundle["tie_j"]
+    if not (2.0 <= px < gw - 2.0 and 2.0 <= py < gh - 2.0):
+        return None, None
+
+    px_per_m = 1.0 / max(0.05, dsm_bundle["sx"])
+    r_core = max(2, int(round(0.32 * min(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
+    r_in = max(r_core + 3, int(round(0.72 * max(float(l_ft), float(w_ft)) * 0.3048 * px_per_m)))
+    r_out = r_in + max(6, int(round(2.4 * px_per_m)))
+
+    x1, x2 = max(0, int(round(px)) - r_out), min(gw, int(round(px)) + r_out + 1)
+    y1, y2 = max(0, int(round(py)) - r_out), min(gh, int(round(py)) + r_out + 1)
+    sub = grid[y1:y2, x1:x2]
+    if sub.size < 16:
+        return None, None
+    yy, xx = np.mgrid[y1:y2, x1:x2]
+    dist = np.hypot(xx - px, yy - py)
+    core_vals = sub[(dist <= r_core) & np.isfinite(sub)]
+    ring_vals = sub[(dist >= r_in) & (dist <= r_out) & np.isfinite(sub)]
+    if core_vals.size < 4 or ring_vals.size < 8:
+        return None, None
+
+    z_core = float(np.percentile(core_vals, 80))
+    roof_cand = ring_vals[ring_vals > (z_core - 5.5)]
+    if roof_cand.size < 5:
+        roof_cand = ring_vals
+    z_roof = float(np.percentile(roof_cand, 35))
+    dz_m = round(max(-1.0, min(6.0, z_core - z_roof)), 2)
+    dz_ft = round(dz_m * 3.28084, 1)
+    return dz_m, dz_ft
+
+
+def fallback_cv_roof_polygon(lat, lon, zoom=20):
+    xc, yc = deg2num(lat, lon, zoom)
+    x0, y0 = xc - 1, yc - 1
+    img = np.zeros((768, 768, 3), dtype=np.uint8)
+    coords = [(dx, dy) for dx in range(3) for dy in range(3)]
+    def _dl_fb(xy):
+        dx, dy = xy
+        try:
+            return dx, dy, _fetch_tile_bgr(x0 + dx, y0 + dy, zoom, "google")
+        except Exception:
+            return dx, dy, None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=9) as pool:
+        for dx, dy, tile_bgr in pool.map(_dl_fb, coords):
+            if tile_bgr is not None:
+                th, tw = tile_bgr.shape[:2]
+                cw_t, ch_t = min(256, tw), min(256, th)
+                img[dy * 256:dy * 256 + ch_t, dx * 256:dx * 256 + cw_t] = tile_bgr[:ch_t, :cw_t]
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+
+    bright_roof = cv2.inRange(hsv, (0, 0, 155), (180, 38, 252))
+    k_close = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15))
+    closed = cv2.morphologyEx(bright_roof, cv2.MORPH_CLOSE, k_close)
+    cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+    fx_c, fy_c = latlon_to_tile_float(lat, lon, zoom)
+    cx_target = (fx_c - x0) * 256.0
+    cy_target = (fy_c - y0) * 256.0
+
+    best_cnt = None
+    for c in sorted(cnts, key=cv2.contourArea, reverse=True):
+        if cv2.contourArea(c) < 6000:
+            continue
+        if cv2.pointPolygonTest(c, (cx_target, cy_target), True) >= -45:
+            best_cnt = c
+            break
+
+    poly_latlon = []
+    if best_cnt is not None:
+        eps = 0.012 * cv2.arcLength(best_cnt, True)
+        approx = cv2.approxPolyDP(best_cnt, eps, True)
+        for pt in approx.reshape(-1, 2):
+            poly_latlon.append(list(pixel_to_latlon_grid(x0, y0, pt[0], pt[1], zoom)))
+    else:
+        for px, py in [(192, 192), (576, 192), (576, 576), (192, 576)]:
+            poly_latlon.append(list(pixel_to_latlon_grid(x0, y0, px, py, zoom)))
+    return poly_latlon
+
+
+def classify_against_reference_atlas(l_ft, w_ft, area_sqft, fan_count):
+    """Compara dimensiones y ventiladores contra el Atlas Externo ASHRAE de Fabricantes."""
+    best_prof = None
+    best_dist = 1e9
+    for prof in REFERENCE_PROFILES:
+        l_mid = sum(prof["lengthRangeFt"]) / 2.0
+        w_mid = sum(prof["widthRangeFt"]) / 2.0
+        a_mid = sum(prof["areaRangeSqFt"]) / 2.0
+        d = abs(area_sqft - a_mid) / max(1.0, a_mid) + abs(l_ft - l_mid) / max(1.0, l_mid)
+        if fan_count in prof["typicalFans"]:
+            d *= 0.75
+        if d < best_dist:
+            best_dist = d
+            best_prof = prof
+
+    if best_prof:
+        match_pct = max(65, min(98, int(round((1.0 - min(0.4, best_dist * 0.45)) * 100))))
+        return (
+            float(best_prof["estimatedTonnage"]),
+            best_prof["brand"],
+            best_prof["series"].split(" (")[0],
+            int(best_prof["replacementCost"]),
+            best_prof["visualSignature"],
+            match_pct
+        )
+
+    if area_sqft <= 35.0:
+        return 5.0, "Trane", "Precedent", 13500, "1 Ventilador axial cenital", 85
+    elif area_sqft <= 52.0:
+        return 8.5, "Lennox", "Landmark KG", 19500, "2 Ventiladores axiales longitudinales", 85
+    elif area_sqft <= 78.0:
+        return 15.0, "Carrier", "WeatherMaster 48HC", 33000, "2-3 Ventiladores condensación", 85
+    elif area_sqft <= 125.0:
+        return 25.0, "Trane", "Voyager Commercial", 48000, "Cuadrícula 2x2 de 4 ventiladores", 85
+    else:
+        return 40.0, "AAON", "RN Series", 92000, f"Batería de alta capacidad ({fan_count} ventiladores)", 85
+
+
+def analyze_and_restore_image(bgr, mask=None):
+    """Diagnostica sobreexposición / desenfoque / subexposición y normaliza radiométricamente para CV."""
+    if bgr is None or bgr.size == 0:
+        return bgr, None, {"condition": "Sin Imagen", "isOverexposed": False, "isBlurry": False, "isUnderexposed": False, "overexpPct": 0.0, "blurScore": 0.0}
+
+    gray_raw = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    gh, gw = gray_raw.shape[:2]
+    if mask is not None and cv2.countNonZero(mask) >= 60:
+        x1, y1, bw_m, bh_m = cv2.boundingRect(mask)
+        x2, y2 = x1 + bw_m, y1 + bh_m
+        if bw_m * bh_m > 16000:
+            sub_g = gray_raw[y1:y2:2, x1:x2:2]
+            sub_m = mask[y1:y2:2, x1:x2:2]
+            sample_vals = sub_g[sub_m > 0]
+            if sample_vals.size < 60:
+                sample_vals = gray_raw[y1:y2, x1:x2][mask[y1:y2, x1:x2] > 0]
+        else:
+            sample_vals = gray_raw[y1:y2, x1:x2][mask[y1:y2, x1:x2] > 0]
+        if bw_m > 400 or bh_m > 400:
+            cw_b = min(400, bw_m)
+            ch_b = min(400, bh_m)
+            bx1 = x1 + (bw_m - cw_b) // 2
+            by1 = y1 + (bh_m - ch_b) // 2
+            blur_region = gray_raw[by1:by1 + ch_b, bx1:bx1 + cw_b]
+        else:
+            blur_region = gray_raw[y1:y2, x1:x2]
+    else:
+        sample_vals = gray_raw[::2, ::2].ravel() if (gh >= 8 and gw >= 8) else gray_raw.ravel()
+        if gh >= 32 and gw >= 32:
+            blur_region = gray_raw[gh // 4:(3 * gh) // 4, gw // 4:(3 * gw) // 4]
+        else:
+            blur_region = gray_raw
+
+    overexp_ratio = float(np.mean(sample_vals >= 242))
+    underexp_ratio = float(np.mean(sample_vals <= 28))
+    p10, p50, p95 = [float(x) for x in np.percentile(sample_vals, [10, 50, 95])]
+    blur_var = float(cv2.Laplacian(blur_region, cv2.CV_64F).var()) if blur_region.size >= 25 else 200.0
+
+    dyn_range = p95 - p10
+    is_overexp = ((overexp_ratio > 0.60 and dyn_range < 65.0) or (p50 >= 238.0 and overexp_ratio > 0.45))
+    is_underexp = (underexp_ratio > 0.40) and not is_overexp
+    is_blurry = blur_var < 115.0
+
+    if not (is_overexp or is_underexp or is_blurry):
+        restored_bgr = bgr
+        l_ch = _get_clahe(2.2, (8, 8)).apply(gray_raw) if dyn_range < 80.0 else gray_raw
+    else:
+        lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)
+        l_ch, a_ch, b_ch = cv2.split(lab)
+
+        if is_overexp:
+            gamma = 1.65 if overexp_ratio > 0.42 else 1.35
+            l_norm = np.clip((l_ch.astype(np.float32) / 255.0) ** gamma * 255.0, 0, 255)
+            if dyn_range < 90.0:
+                lo_v, hi_v = [float(x) for x in np.percentile(l_norm[::2, ::2] if l_norm.size > 16000 else l_norm, [2, 98])]
+                if (hi_v - lo_v) >= 6.0:
+                    l_norm = np.clip((l_norm - lo_v) * (215.0 / (hi_v - lo_v)) + 20.0, 0, 255)
+            l_ch = _get_clahe(2.8, (8, 8)).apply(l_norm.astype(np.uint8))
+        elif is_underexp:
+            l_norm = np.clip((l_ch.astype(np.float32) / 255.0) ** 0.70 * 255.0, 0, 255).astype(np.uint8)
+            l_ch = _get_clahe(2.8, (8, 8)).apply(l_norm)
+        elif dyn_range < 80.0:
+            l_ch = _get_clahe(2.2, (8, 8)).apply(l_ch)
+
+        if is_blurry:
+            denoised = cv2.bilateralFilter(l_ch, 5, 20, 20)
+            gauss = cv2.GaussianBlur(denoised, (0, 0), 1.5)
+            l_ch = np.clip(cv2.addWeighted(denoised, 1.85, gauss, -0.85, 0), 0, 255).astype(np.uint8)
+
+        restored_bgr = cv2.cvtColor(cv2.merge([l_ch, a_ch, b_ch]), cv2.COLOR_LAB2BGR)
+
+    if is_overexp and is_blurry:
+        cond = "Sobreexpuesta + Borrosa (Corregida)"
+    elif is_overexp:
+        cond = "Sobreexpuesta (Recuperada)"
+    elif is_blurry:
+        cond = "Borrosa (Realce Nítido)"
+    elif is_underexp:
+        cond = "Subexpuesta / Sombra (Realzada)"
+    else:
+        cond = "Nítida HD"
+
+    return restored_bgr, l_ch, {
+        "condition": cond,
+        "isOverexposed": bool(is_overexp),
+        "isBlurry": bool(is_blurry),
+        "isUnderexposed": bool(is_underexp),
+        "overexpPct": round(overexp_ratio * 100.0, 1),
+        "blurScore": round(blur_var, 1),
+        "dynamicRange": round(dyn_range, 1),
+        "correctionApplied": bool(is_overexp or is_blurry or is_underexp)
+    }
+
+
+_MBV2_URL = "https://github.com/onnx/models/raw/main/validated/vision/classification/mobilenet/model/mobilenetv2-7.onnx"
+_MBV2_FEAT_LAYER = "mobilenetv20_features_pool0_fwd"
+
+
+def _get_onnx_embedder():
+    """Carga MobileNetV2 ONNX vía cv2.dnn usando buffer en memoria y proyección ortogonal fija 1280->128."""
+    global _ONNX_NET, _ONNX_JL_PROJ, _ONNX_FAILED
+    if _ONNX_NET is not None and _ONNX_JL_PROJ is not None:
+        return _ONNX_NET, _ONNX_JL_PROJ
+    if _ONNX_FAILED:
+        return None, None
+    with _ONNX_LOCK:
+        if _ONNX_NET is not None and _ONNX_JL_PROJ is not None:
+            return _ONNX_NET, _ONNX_JL_PROJ
+        if _ONNX_FAILED:
+            return None, None
+        try:
+            cand_paths = [
+                os.path.join(BASE_DIR, "data", "models", "mobilenetv2-7.onnx"),
+                os.path.join(PERSISTENT_VAULT_DIR, "models", "mobilenetv2-7.onnx"),
+            ]
+            onnx_bytes = None
+            for p in cand_paths:
+                if os.path.isfile(p) and os.path.getsize(p) > 1000000:
+                    with open(p, "rb") as mf:
+                        onnx_bytes = mf.read()
+                    break
+            if onnx_bytes is None:
+                resp = requests.get(_MBV2_URL, timeout=25, allow_redirects=True)
+                if resp.status_code == 200 and len(resp.content) > 1000000:
+                    onnx_bytes = resp.content
+                    try:
+                        dst = cand_paths[0]
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        with open(dst, "wb") as wf:
+                            wf.write(onnx_bytes)
+                    except Exception:
+                        pass
+            if not onnx_bytes:
+                _ONNX_FAILED = True
+                return None, None
+            net = cv2.dnn.readNetFromONNX(bytearray(onnx_bytes))
+            rng = np.random.default_rng(20261127)
+            q, _ = np.linalg.qr(rng.standard_normal((1280, 128)).astype(np.float32))
+            _ONNX_JL_PROJ = np.ascontiguousarray(q.astype(np.float32))
+            _ONNX_NET = net
+            return _ONNX_NET, _ONNX_JL_PROJ
+        except Exception as oe:
+            print("[Combo2 ONNX] Error cargando MobileNetV2:", oe)
+            _ONNX_FAILED = True
+            return None, None
+
+
+def extract_onnx_embedding_batch(img_list):
+    """Extrae embeddings MobileNetV2 128-d normalizados en L2 para una lista de recortes BGR o gris."""
+    if not img_list:
+        return np.zeros((0, 128), dtype=np.float32)
+    net, proj = _get_onnx_embedder()
+    if net is None or proj is None:
+        return np.zeros((len(img_list), 128), dtype=np.float32)
+    bgrs = []
+    for im in img_list:
+        if im is None or im.size == 0:
+            bgrs.append(np.zeros((64, 64, 3), dtype=np.uint8))
+        elif len(im.shape) == 2:
+            bgrs.append(cv2.cvtColor(im, cv2.COLOR_GRAY2BGR))
+        else:
+            bgrs.append(im)
+    try:
+        blob = cv2.dnn.blobFromImages(
+            bgrs, scalefactor=1.0 / (255.0 * 0.225), size=(224, 224),
+            mean=(123.675, 116.28, 103.53), swapRB=True, crop=False
+        )
+        with _ONNX_INFER_LOCK:
+            net.setInput(blob)
+            feats = net.forward(_MBV2_FEAT_LAYER)
+        raw_1280 = feats.reshape(len(bgrs), 1280).astype(np.float32)
+        n1280 = raw_1280 / np.maximum(1e-6, np.linalg.norm(raw_1280, axis=1, keepdims=True))
+        emb128 = n1280 @ proj
+        emb128 = emb128 / np.maximum(1e-6, np.linalg.norm(emb128, axis=1, keepdims=True))
+        return np.ascontiguousarray(emb128.astype(np.float32))
+    except Exception:
+        return np.zeros((len(img_list), 128), dtype=np.float32)
+
+
+def extract_physical_feat64(bgr_or_gray, area_sqft=None):
+    """[C2] Descriptor físico 64-d sin dependencias externas: 32 HOG Sobel + 24 HSV material + 8 textura/LBP."""
+    if bgr_or_gray is None or bgr_or_gray.size < 16:
+        return np.zeros(64, dtype=np.float32)
+    if len(bgr_or_gray.shape) == 2:
+        gray_in = bgr_or_gray
+        bgr_in = cv2.cvtColor(bgr_or_gray, cv2.COLOR_GRAY2BGR)
+    else:
+        bgr_in = bgr_or_gray
+        gray_in = cv2.cvtColor(bgr_or_gray, cv2.COLOR_BGR2GRAY)
+
+    # 1. Manual Sobel HOG (32-d: 2x2 celdas espaciales x 8 orientaciones [0..180 deg])
+    g32 = cv2.resize(gray_in, (32, 32), interpolation=cv2.INTER_AREA).astype(np.float32)
+    gx = cv2.Sobel(g32, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(g32, cv2.CV_32F, 0, 1, ksize=3)
+    mag = np.hypot(gx, gy)
+    ang = (np.degrees(np.arctan2(gy, gx)) % 180.0)
+    bins = np.clip((ang / 22.5).astype(np.int32), 0, 7)
+    hog_parts = []
+    for cy0 in (0, 16):
+        for cx0 in (0, 16):
+            sub_b = bins[cy0:cy0 + 16, cx0:cx0 + 16].ravel()
+            sub_m = mag[cy0:cy0 + 16, cx0:cx0 + 16].ravel()
+            h_cell = np.bincount(sub_b, weights=sub_m, minlength=8).astype(np.float32)
+            hog_parts.append(h_cell)
+    hog32 = np.concatenate(hog_parts)
+    hog32 = hog32 / max(1e-6, float(np.linalg.norm(hog32)))
+
+    # 2. HSV Material Histogram (24-d: 12 Hue + 6 Sat + 6 Val)
+    hsv48 = cv2.cvtColor(cv2.resize(bgr_in, (48, 48), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
+    h_h = cv2.calcHist([hsv48], [0], None, [12], [0, 180]).ravel().astype(np.float32)
+    h_s = cv2.calcHist([hsv48], [1], None, [6], [0, 256]).ravel().astype(np.float32)
+    h_v = cv2.calcHist([hsv48], [2], None, [6], [0, 256]).ravel().astype(np.float32)
+    hsv24 = np.concatenate([
+        h_h / max(1.0, float(np.sum(h_h))),
+        h_s / max(1.0, float(np.sum(h_s))),
+        h_v / max(1.0, float(np.sum(h_v))),
+    ])
+    hsv24 = hsv24 / max(1e-6, float(np.linalg.norm(hsv24)))
+
+    # 3. 8-d Textura / Relieve / LBP uniforme / Geometría
+    core = g32[6:26, 6:26]
+    ring_m = np.ones((32, 32), dtype=bool)
+    ring_m[6:26, 6:26] = False
+    surr = g32[ring_m]
+    lap_e = min(1.0, float(np.mean(np.abs(cv2.Laplacian(g32, cv2.CV_32F)))) / 65.0)
+    c_diff = float(np.clip((float(np.mean(core)) - float(np.mean(surr))) / 60.0, -1.0, 1.0))
+    ed_dens = float(np.mean(cv2.Canny(g32.astype(np.uint8), 45, 135) > 0))
+    # 4-neighbor gradient uniformity ratio
+    c0 = g32[1:31, 1:31]
+    lbp_u = float(np.mean(
+        (np.abs(g32[0:30, 1:31] - c0) > 6.0).astype(np.float32) +
+        (np.abs(g32[2:32, 1:31] - c0) > 6.0).astype(np.float32) +
+        (np.abs(g32[1:31, 0:30] - c0) > 6.0).astype(np.float32) +
+        (np.abs(g32[1:31, 2:32] - c0) > 6.0).astype(np.float32)
+    ) / 4.0)
+    p90_g, p10_g = np.percentile(g32, [90, 10])
+    rel_norm = min(1.0, float(p90_g - p10_g) / 140.0)
+    std_norm = min(1.0, float(np.std(g32)) / 65.0)
+    sat_norm = min(1.0, float(np.mean(hsv48[:, :, 1])) / 160.0)
+    area_norm = min(1.0, float(area_sqft or 68.0) / 220.0)
+    tex8 = np.array([lap_e, c_diff, ed_dens, lbp_u, rel_norm, std_norm, sat_norm, area_norm], dtype=np.float32)
+    tex8 = tex8 / max(1e-6, float(np.linalg.norm(tex8)))
+
+    feat64 = np.concatenate([hog32 * 0.65, hsv24 * 0.55, tex8 * 0.50]).astype(np.float32)
+    return feat64 / max(1e-6, float(np.linalg.norm(feat64)))
+
+
+def extract_hybrid_signatures_v2_batch(img_list, area_list=None):
+    """[C2] Extrae vectores híbridos sig_v2 (192-d = 128 ONNX MobileNetV2 + 64 físico) normalizados en L2."""
+    if not img_list:
+        return np.zeros((0, 192), dtype=np.float32)
+    emb128 = extract_onnx_embedding_batch(img_list)
+    out = np.zeros((len(img_list), 192), dtype=np.float32)
+    for i, im in enumerate(img_list):
+        a_i = area_list[i] if (area_list is not None and i < len(area_list)) else None
+        p64 = extract_physical_feat64(im, area_sqft=a_i)
+        e128 = emb128[i]
+        has_e = float(np.linalg.norm(e128)) > 1e-4
+        v = np.concatenate([e128 * (1.28 if has_e else 0.0), p64 * (0.95 if has_e else 1.5)]).astype(np.float32)
+        out[i] = v / max(1e-6, float(np.linalg.norm(v)))
+    return out
+
+
+def extract_hybrid_signature_v2(bgr_or_gray, area_sqft=None):
+    if bgr_or_gray is None or bgr_or_gray.size < 16:
+        return None
+    vec = extract_hybrid_signatures_v2_batch([bgr_or_gray], [area_sqft])[0]
+    if float(np.linalg.norm(vec)) <= 1e-6:
+        return None
+    return [round(float(x), 4) for x in vec]
+
+
+def extract_patch_signature(gray_roi):
+    if gray_roi is None or gray_roi.size < 16:
+        return None
+    eq = _get_clahe(2.0, (4, 4)).apply(gray_roi)
+    patch = cv2.resize(eq, (24, 24), interpolation=cv2.INTER_AREA).astype(np.float32)
+    std = float(np.std(patch))
+    if std < 1e-4:
+        return None
+    norm = (patch - float(np.mean(patch))) / std
+    return [round(float(x), 3) for x in norm.flatten()]
+
+
+def _patch_rotations_and_flip(gray_roi):
+    if gray_roi is None or gray_roi.size < 16:
+        return []
+    eq = _get_clahe(2.0, (4, 4)).apply(gray_roi)
+    p0 = cv2.resize(eq, (24, 24), interpolation=cv2.INTER_AREA).astype(np.float32)
+    std = float(np.std(p0))
+    if std < 1e-4:
+        return []
+    p0_norm = (p0 - float(np.mean(p0))) / std
+    nrm = float(np.linalg.norm(p0_norm))
+    if nrm <= 1e-6:
+        return []
+    p0_unit = (p0_norm / nrm).astype(np.float32)
+    variants = (
+        p0_unit,
+        cv2.rotate(p0_unit, cv2.ROTATE_90_CLOCKWISE),
+        cv2.rotate(p0_unit, cv2.ROTATE_180),
+        cv2.rotate(p0_unit, cv2.ROTATE_90_COUNTERCLOCKWISE),
+        cv2.flip(p0_unit, 1),
+    )
+    return [(v.ravel(), 1.0) for v in variants]
+
+
+def _coord_distance_ft(lat1, lon1, lat2, lon2):
+    dlat_m = (lat1 - lat2) * 111132.9
+    dlon_m = (lon1 - lon2) * (111412.8 * math.cos(math.radians(lat1)))
+    return math.hypot(dlat_m, dlon_m) * 3.28084
+
+
+def _fit_logistic_batch(X, y, sw, epochs=140, lr=4.2, l2_reg=0.0035, mom=0.86):
+    """Entrena regresión logística L2 ponderada con momento Nesterov sobre matriz (N, D)."""
+    w = np.zeros(X.shape[1], dtype=np.float32)
+    b = np.float32(0.0)
+    vw = np.zeros(X.shape[1], dtype=np.float32)
+    vb = np.float32(0.0)
+    lr_f, l2_f, mom_f = np.float32(lr), np.float32(l2_reg), np.float32(mom)
+    for _ in range(epochs):
+        logits = X @ w + b
+        probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -15.0, 15.0)))
+        err = (probs - y) * sw
+        gw = X.T @ err + l2_f * w
+        gb = float(np.sum(err))
+        vw = mom_f * vw + gw
+        vb = mom_f * vb + gb
+        w -= lr_f * vw
+        b -= lr_f * vb
+    return w, float(b)
+
+
+def _train_local_rtu_classifier_unlocked(pos_mat, neg_mat, pos_areas, pos_groups=None, neg_groups=None, pos_weights=None, neg_weights=None):
+    """Entrena clasificador L2 con aumentación rotacional, validación cruzada OOF por edificio (5-Fold) y Platt Scaling."""
+    if len(pos_areas) >= 4:
+        area_med = round(float(np.median(pos_areas)), 1)
+    else:
+        area_med = 68.0
+    if len(pos_areas) >= 6:
+        q75, q25 = np.percentile(pos_areas, [75, 25])
+        area_iqr = round(max(16.0, float(q75 - q25) * 0.85), 1)
+    else:
+        area_iqr = 32.0
+
+    n_pos = 0 if pos_mat is None else int(pos_mat.shape[0])
+    n_neg = 0 if neg_mat is None else int(neg_mat.shape[0])
+    if pos_mat is None or neg_mat is None or n_pos < 4 or n_neg < 4:
+        return None, 0.0, 1.0, 0.0, area_med, area_iqr, {
+            "trained": False, "posSamples": n_pos, "negSamples": n_neg,
+            "learnedAreaMedian": area_med, "learnedAreaIqr": area_iqr
+        }
+
+    dim = int(pos_mat.shape[1])
+    pw = np.ones(n_pos, dtype=np.float32) if pos_weights is None else np.asarray(pos_weights, dtype=np.float32)
+    nw = np.ones(n_neg, dtype=np.float32) if neg_weights is None else np.asarray(neg_weights, dtype=np.float32)
+    rng_tr = np.random.default_rng(42)
+
+    def _augment_pos(mat, w_vec):
+        if dim == 576:
+            p24 = mat.reshape(-1, 24, 24)
+            xp = np.concatenate([
+                p24, np.rot90(p24, 1, (1, 2)), np.rot90(p24, 2, (1, 2)),
+                np.rot90(p24, 3, (1, 2)), p24[:, :, ::-1]
+            ], axis=0).reshape(-1, dim).astype(np.float32)
+            return xp, np.tile(w_vec, 5)
+        return mat.astype(np.float32), w_vec.astype(np.float32)
+
+    def _augment_neg(mat, w_vec):
+        if dim == 576:
+            n24 = mat.reshape(-1, 24, 24)
+            xn = np.concatenate([
+                n24, np.rot90(n24, 1, (1, 2)), np.rot90(n24, 2, (1, 2)),
+                np.rot90(n24, 3, (1, 2))
+            ], axis=0).reshape(-1, dim).astype(np.float32)
+            return xn, np.tile(w_vec, 4)
+        return mat.astype(np.float32), w_vec.astype(np.float32)
+
+    # Determinismo reproducible en cualquier jitter/orden
+    _ = rng_tr.random()
+
+    # 1. Validación OOF agrupada por edificio/celda espacial (evita data leakage de un mismo techo)
+    oof_p_logits = np.zeros(n_pos, dtype=np.float32)
+    oof_n_logits = np.zeros(n_neg, dtype=np.float32)
+    p_grp = pos_groups if (pos_groups is not None and len(pos_groups) == n_pos) else [f"p{i}" for i in range(n_pos)]
+    n_grp = neg_groups if (neg_groups is not None and len(neg_groups) == n_neg) else [f"n{i}" for i in range(n_neg)]
+    p_folds = np.array([hash(g) % 5 for g in p_grp], dtype=np.int32)
+    n_folds = np.array([hash(g) % 5 for g in n_grp], dtype=np.int32)
+    oof_covered = (n_pos >= 10 and n_neg >= 10)
+    if oof_covered:
+        for f_id in range(5):
+            tr_p_m = (p_folds != f_id)
+            va_p_m = ~tr_p_m
+            tr_n_m = (n_folds != f_id)
+            va_n_m = ~tr_n_m
+            if not np.any(va_p_m) and not np.any(va_n_m):
+                continue
+            if int(np.sum(tr_p_m)) < 3 or int(np.sum(tr_n_m)) < 3:
+                oof_covered = False
+                break
+            Xp_f, wp_f = _augment_pos(pos_mat[tr_p_m], pw[tr_p_m])
+            Xn_f, wn_f = _augment_neg(neg_mat[tr_n_m], nw[tr_n_m])
+            X_f = np.vstack([Xp_f, Xn_f])
+            y_f = np.concatenate([np.ones(len(Xp_f), dtype=np.float32), np.zeros(len(Xn_f), dtype=np.float32)])
+            sw_f = np.concatenate([
+                wp_f * (0.46 / max(1e-6, float(np.sum(wp_f)))),
+                wn_f * (0.54 / max(1e-6, float(np.sum(wn_f))))
+            ])
+            wf, bf = _fit_logistic_batch(X_f, y_f, sw_f, epochs=90)
+            if np.any(va_p_m):
+                oof_p_logits[va_p_m] = pos_mat[va_p_m] @ wf + bf
+            if np.any(va_n_m):
+                oof_n_logits[va_n_m] = neg_mat[va_n_m] @ wf + bf
+
+    # 2. Modelo final sobre el 100% del banco
+    Xp, wp_aug = _augment_pos(pos_mat, pw)
+    Xn, wn_aug = _augment_neg(neg_mat, nw)
+    X = np.vstack([Xp, Xn])
+    y = np.concatenate([np.ones(len(Xp), dtype=np.float32), np.zeros(len(Xn), dtype=np.float32)])
+    sw = np.concatenate([
+        wp_aug * (0.46 / max(1e-6, float(np.sum(wp_aug)))),
+        wn_aug * (0.54 / max(1e-6, float(np.sum(wn_aug)))),
+    ])
+    w, b = _fit_logistic_batch(X, y, sw, epochs=140)
+
+    if not oof_covered:
+        oof_p_logits = pos_mat @ w + b
+        oof_n_logits = neg_mat @ w + b
+
+    # 3. Calibración Platt Scaling sobre logits OOF reales
+    platt_a, platt_b = 1.0, 0.0
+    if oof_covered and (n_pos + n_neg) >= 24:
+        all_log = np.concatenate([oof_p_logits, oof_n_logits]).astype(np.float64)
+        all_y = np.concatenate([np.ones(n_pos), np.zeros(n_neg)])
+        pa, pb = 1.0, 0.0
+        for _ in range(60):
+            z = np.clip(pa * all_log + pb, -15.0, 15.0)
+            pr = 1.0 / (1.0 + np.exp(-z))
+            diff = pr - all_y
+            pa -= 0.15 * float(np.mean(diff * all_log))
+            pb -= 0.15 * float(np.mean(diff))
+        platt_a = round(float(max(0.35, min(2.8, pa))), 3)
+        platt_b = round(float(max(-2.5, min(2.5, pb))), 3)
+
+    p_scores = 1.0 / (1.0 + np.exp(-np.clip(platt_a * oof_p_logits + platt_b, -15.0, 15.0)))
+    n_scores = 1.0 / (1.0 + np.exp(-np.clip(platt_a * oof_n_logits + platt_b, -15.0, 15.0)))
+    tp = int(np.sum(p_scores >= 0.50))
+    tn = int(np.sum(n_scores < 0.50))
+    fp = int(n_neg - tn)
+    tpr = tp / max(1.0, float(n_pos))
+    tnr = tn / max(1.0, float(n_neg))
+    bal_acc = round(100.0 * 0.5 * (tpr + tnr), 1)
+    prec = round(100.0 * tp / max(1, tp + fp), 1)
+    meta = {
+        "trained": True,
+        "validationType": "5-fold-spatial-OOF" if oof_covered else "in-sample",
+        "posSamples": n_pos,
+        "negSamples": n_neg,
+        "augmentedTotal": int(len(X)),
+        "accuracyPct": bal_acc,
+        "precisionPct": prec,
+        "negRejectionPct": round(100.0 * tnr, 1),
+        "plattA": platt_a,
+        "plattB": platt_b,
+        "learnedAreaMedian": area_med,
+        "learnedAreaIqr": area_iqr,
+        "trainedAt": int(time.time()),
+    }
+    return np.ascontiguousarray(w.astype(np.float32)), float(b), platt_a, platt_b, area_med, area_iqr, meta
+
+
+def _pick_nystrom_landmarks(pos_tr, neg_tr, max_landmarks=48):
+    k_p = min(len(pos_tr), max(4, max_landmarks // 2))
+    k_n = min(len(neg_tr), max(4, max_landmarks - k_p))
+    ip = np.linspace(0, len(pos_tr) - 1, k_p, dtype=np.int32)
+    ine = np.linspace(0, len(neg_tr) - 1, k_n, dtype=np.int32)
+    return np.ascontiguousarray(np.vstack([pos_tr[ip], neg_tr[ine]]).astype(np.float32))
+
+
+def _nystrom_rbf_expand(X, landmarks, gamma=1.75):
+    if X is None or len(X) == 0 or landmarks is None or len(landmarks) == 0:
+        return X
+    dots = X @ landmarks.T
+    sq = np.maximum(0.0, 2.0 - 2.0 * np.clip(dots, -1.0, 1.0))
+    rbf = np.exp(-np.float32(gamma) * sq).astype(np.float32)
+    return np.ascontiguousarray(np.hstack([X.astype(np.float32), rbf * np.float32(0.45)]))
+
+
+def _train_v2_nonlinear_classifier(v2_pos_mat, v2_neg_mat, pos_groups=None, neg_groups=None, pos_weights=None, neg_weights=None):
+    """[C2] Clasificador no lineal Nyström RBF + L2 Logístico sobre sig_v2 (192-d) con OOF espacial 5-Fold y Platt."""
+    n_pos = 0 if v2_pos_mat is None else int(v2_pos_mat.shape[0])
+    n_neg = 0 if v2_neg_mat is None else int(v2_neg_mat.shape[0])
+    if v2_pos_mat is None or v2_neg_mat is None or n_pos < 6 or n_neg < 6:
+        return None, 0.0, 1.0, 0.0, None, {"v2Trained": False, "v2PosCount": n_pos, "v2NegCount": n_neg}
+
+    pw = np.ones(n_pos, dtype=np.float32) if pos_weights is None else np.asarray(pos_weights, dtype=np.float32)
+    nw = np.ones(n_neg, dtype=np.float32) if neg_weights is None else np.asarray(neg_weights, dtype=np.float32)
+
+    p_grp = pos_groups if (pos_groups is not None and len(pos_groups) == n_pos) else [f"vp{i}" for i in range(n_pos)]
+    n_grp = neg_groups if (neg_groups is not None and len(neg_groups) == n_neg) else [f"vn{i}" for i in range(n_neg)]
+    p_folds = np.array([hash(g) % 5 for g in p_grp], dtype=np.int32)
+    n_folds = np.array([hash(g) % 5 for g in n_grp], dtype=np.int32)
+
+    oof_p = np.zeros(n_pos, dtype=np.float32)
+    oof_n = np.zeros(n_neg, dtype=np.float32)
+    oof_ok = (n_pos >= 12 and n_neg >= 12)
+    if oof_ok:
+        for fid in range(5):
+            tr_p, va_p = (p_folds != fid), (p_folds == fid)
+            tr_n, va_n = (n_folds != fid), (n_folds == fid)
+            if not np.any(va_p) and not np.any(va_n):
+                continue
+            if int(np.sum(tr_p)) < 4 or int(np.sum(tr_n)) < 4:
+                oof_ok = False
+                break
+            lm_f = _pick_nystrom_landmarks(v2_pos_mat[tr_p], v2_neg_mat[tr_n], max_landmarks=44)
+            Xp_f = _nystrom_rbf_expand(v2_pos_mat[tr_p], lm_f)
+            Xn_f = _nystrom_rbf_expand(v2_neg_mat[tr_n], lm_f)
+            X_f = np.vstack([Xp_f, Xn_f])
+            y_f = np.concatenate([np.ones(len(Xp_f), dtype=np.float32), np.zeros(len(Xn_f), dtype=np.float32)])
+            sw_f = np.concatenate([
+                pw[tr_p] * (0.48 / max(1e-6, float(np.sum(pw[tr_p])))),
+                nw[tr_n] * (0.52 / max(1e-6, float(np.sum(nw[tr_n])))),
+            ])
+            wf, bf = _fit_logistic_batch(X_f, y_f, sw_f, epochs=130, lr=4.6, l2_reg=0.0028)
+            if np.any(va_p):
+                oof_p[va_p] = _nystrom_rbf_expand(v2_pos_mat[va_p], lm_f) @ wf + bf
+            if np.any(va_n):
+                oof_n[va_n] = _nystrom_rbf_expand(v2_neg_mat[va_n], lm_f) @ wf + bf
+
+    landmarks = _pick_nystrom_landmarks(v2_pos_mat, v2_neg_mat, max_landmarks=48)
+    Xp = _nystrom_rbf_expand(v2_pos_mat, landmarks)
+    Xn = _nystrom_rbf_expand(v2_neg_mat, landmarks)
+    X_all = np.vstack([Xp, Xn])
+    y_all = np.concatenate([np.ones(len(Xp), dtype=np.float32), np.zeros(len(Xn), dtype=np.float32)])
+    sw_all = np.concatenate([
+        pw * (0.48 / max(1e-6, float(np.sum(pw)))),
+        nw * (0.52 / max(1e-6, float(np.sum(nw)))),
+    ])
+    w, b = _fit_logistic_batch(X_all, y_all, sw_all, epochs=170, lr=4.6, l2_reg=0.0028)
+
+    if not oof_ok:
+        oof_p = Xp @ w + b
+        oof_n = Xn @ w + b
+
+    pa, pb = 1.0, 0.0
+    if oof_ok and (n_pos + n_neg) >= 24:
+        all_log = np.concatenate([oof_p, oof_n]).astype(np.float64)
+        all_y = np.concatenate([np.ones(n_pos), np.zeros(n_neg)])
+        qa, qb = 1.0, 0.0
+        for _ in range(70):
+            z = np.clip(qa * all_log + qb, -15.0, 15.0)
+            pr = 1.0 / (1.0 + np.exp(-z))
+            diff = pr - all_y
+            qa -= 0.16 * float(np.mean(diff * all_log))
+            qb -= 0.16 * float(np.mean(diff))
+        pa = round(float(max(0.35, min(3.2, qa))), 3)
+        pb = round(float(max(-2.5, min(2.5, qb))), 3)
+
+    ps = 1.0 / (1.0 + np.exp(-np.clip(pa * oof_p + pb, -15.0, 15.0)))
+    ns = 1.0 / (1.0 + np.exp(-np.clip(pa * oof_n + pb, -15.0, 15.0)))
+    tp = int(np.sum(ps >= 0.50))
+    tn = int(np.sum(ns < 0.50))
+    fp = int(n_neg - tn)
+    tpr = tp / max(1.0, float(n_pos))
+    tnr = tn / max(1.0, float(n_neg))
+    v2_meta = {
+        "v2Trained": True,
+        "v2ValidationType": "5-fold-spatial-OOF" if oof_ok else "in-sample",
+        "v2PosCount": n_pos,
+        "v2NegCount": n_neg,
+        "v2OofAccuracyPct": round(100.0 * 0.5 * (tpr + tnr), 1),
+        "v2OofPrecisionPct": round(100.0 * tp / max(1, tp + fp), 1),
+        "v2OofNegRejectionPct": round(100.0 * tnr, 1),
+        "v2Platt": [pa, pb],
+        "v2ModelDim": int(X_all.shape[1]),
+    }
+    return np.ascontiguousarray(w.astype(np.float32)), float(b), pa, pb, landmarks, v2_meta
+
+
+def _recalibrate_model_self_evolution(trigger_reason="manual", hard_corr=0, ai_agree=0, miss_rtu=0):
+    """Auto-calibra pesos locales, sesgo anti-falsos positivos y entrena modelo ML real sobre el banco."""
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        aw = ACTIVE_BANK["adaptive_weights"]
+        ev = ACTIVE_BANK["self_evolution"]
+        pos = ACTIVE_BANK.get("positive_samples", [])
+        neg = ACTIVE_BANK.get("negative_samples", [])
+
+        # Perfil dimensional robusto (mediana + IQR para que un techo gigante no infle tolerancia)
+        pos_areas = [float(s["areaSqFt"]) for s in pos if s.get("areaSqFt")]
+        if len(pos_areas) >= 4:
+            aw["learned_area_mean"] = round(float(np.median(pos_areas)), 1)
+            q75, q25 = np.percentile(pos_areas, [75, 25]) if len(pos_areas) >= 6 else (aw["learned_area_mean"] + 20, aw["learned_area_mean"] - 20)
+            aw["learned_area_std"] = round(max(16.0, float(q75 - q25) * 0.85), 1)
+
+        # Balance real positivos vs falsos positivos (evitar que clics normales bajen el umbral)
+        neg_fp = sum(1 for s in neg if s.get("equipmentClass") in ("false_positive", "shadow", "skylight", "roof_seam", "exhaust_fan"))
+        cur_off = float(aw.get("score_threshold_offset", 0.0))
+        if miss_rtu > hard_corr and neg_fp <= len(pos):
+            cur_off = max(-4.5, cur_off - 0.5)
+            aw["fan_weight"] = round(min(1.48, float(aw.get("fan_weight", 1.0)) + 0.02), 3)
+        elif hard_corr > 0:
+            cur_off = min(10.0, max(0.0, cur_off) + 0.45)
+            aw["shadow_weight"] = round(min(1.40, float(aw.get("shadow_weight", 1.0)) + 0.02), 3)
+            aw["contrast_weight"] = round(min(1.40, float(aw.get("contrast_weight", 1.0)) + 0.02), 3)
+        elif len(pos) >= 6 and ai_agree > 0:
+            aw["rect_weight"] = round(min(1.32, float(aw.get("rect_weight", 1.0)) + 0.01), 3)
+
+        # Piso protector: si existen más falsos positivos rechazados que positivos, nunca dejar umbral permisivo (< 0)
+        if neg_fp > len(pos):
+            fp_pressure = min(8.5, 2.0 + (neg_fp - len(pos)) * 0.03)
+            cur_off = max(cur_off, fp_pressure)
+        aw["score_threshold_offset"] = round(min(10.5, max(-4.5, cur_off)), 2)
+
+        # El peso de la similitud aprendida crece con fuerza hasta 2.25x para dominar el puntaje final
+        total_samples = len(pos) + len(neg)
+        sess = int(ACTIVE_BANK.get("training_sessions_count", 0))
+        aw["al_similarity_gain"] = round(min(2.25, 1.15 + 0.028 * len(pos) + 0.008 * sess), 3)
+        if len(neg) >= 15:
+            aw["min_similarity_neg"] = round(max(0.62, 0.71 - min(0.08, len(neg) * 0.0006)), 3)
+
+        # Advertencias dinámicas de trampas más frecuentes
+        neg_cls_counts = {}
+        for s in neg:
+            c = s.get("equipmentClass", "false_positive")
+            neg_cls_counts[c] = neg_cls_counts.get(c, 0) + 1
+        top_traps = sorted(neg_cls_counts.items(), key=lambda kv: kv[1], reverse=True)[:4]
+        ev["trapWarnings"] = [f"{k}:{v}" for k, v in top_traps]
+
+        # Reentrenar clasificador supervisado de verdad e inyectar precisión empírica real
+        _invalidate_al_cache()
+
+    _get_al_matrices_and_meta()
+
+    with _MEMORY_LOCK:
+        aw = ACTIVE_BANK["adaptive_weights"]
+        ev = ACTIVE_BANK["self_evolution"]
+        t_meta = dict(ACTIVE_BANK.get("trained_model_meta") or {})
+        maturity = min(99.5, round(100.0 * (1.0 - math.exp(-(sess * 0.045 + total_samples * 0.012))), 1))
+        ev["maturityPct"] = maturity
+        ev["generation"] = max(1, 1 + (sess // 5))
+        if t_meta.get("trained"):
+            ev["estimatedAccuracyPct"] = round(float(t_meta["accuracyPct"]), 1)
+        else:
+            cs = ACTIVE_BANK.get("captcha_stats", {})
+            ag = int(cs.get("aiAgreements", 0))
+            hc = int(cs.get("hardCorrections", 0))
+            raw_acc = (74.0 + min(22.0, maturity * 0.22)) if (ag + hc) < 6 else min(98.5, max(70.0, 74.0 + (ag / max(1, ag + hc)) * 18.0 + min(8.0, sess * 0.25)))
+            ev["estimatedAccuracyPct"] = round(raw_acc, 1)
+        ev["lastTunedAt"] = int(time.time())
+        if trigger_reason == "auto_consensus":
+            ev["selfTunedCycles"] = int(ev.get("selfTunedCycles", 0)) + 1
+
+        ev["evolutionLog"] = (ev.get("evolutionLog") or [])[-19:] + [{
+            "ts": int(time.time()),
+            "reason": trigger_reason,
+            "sessions": sess,
+            "maturityPct": maturity,
+            "accuracyPct": ev["estimatedAccuracyPct"],
+            "thresholdOffset": aw["score_threshold_offset"]
+        }]
+
+
+def _get_al_matrices_and_meta():
+    with _MEMORY_LOCK:
+        if not _AL_CACHE["valid"]:
+            _ensure_bank_schema(ACTIVE_BANK)
+            aw_live = ACTIVE_BANK["adaptive_weights"]
+            # Cero truncamientos: utilizar el 100% de muestras acumuladas (se eliminan [-240:] / [-300:])
+            pos_list = list(ACTIVE_BANK.get("positive_samples", []))
+            neg_list = list(ACTIVE_BANK.get("negative_samples", []))
+            neg_spots = list(ACTIVE_BANK.get("negative_spots", []))
+
+            # Auto-calibrar umbral protector y peso de similitud según proporción real de falsos positivos
+            neg_fp_all = sum(1 for s in neg_list if s.get("equipmentClass") != "rtu_package")
+            pos_cnt_all = len(pos_list)
+            if neg_fp_all > pos_cnt_all:
+                fp_p = min(8.5, 2.0 + (neg_fp_all - pos_cnt_all) * 0.03)
+                if float(aw_live.get("score_threshold_offset", 0.0)) < fp_p:
+                    aw_live["score_threshold_offset"] = round(fp_p, 2)
+            target_gain = round(min(2.25, 1.15 + 0.028 * pos_cnt_all + 0.008 * int(ACTIVE_BANK.get("training_sessions_count", 0))), 3)
+            if float(aw_live.get("al_similarity_gain", 1.0)) < target_gain:
+                aw_live["al_similarity_gain"] = target_gain
+
+            pos_mat = None
+            pos_groups = []
+            pos_weights = []
+            v2_pos_vecs, v2_pos_grp, v2_pos_w = [], [], []
+            pos_areas = [float(s["areaSqFt"]) for s in pos_list if s.get("areaSqFt")]
+            valid_pos = [s for s in pos_list if s.get("sig")]
+            if valid_pos:
+                refs = np.array([s["sig"] for s in valid_pos], dtype=np.float32)
+                rn = np.linalg.norm(refs, axis=1, keepdims=True)
+                ok_p = np.where(rn[:, 0] > 1e-6)[0]
+                if len(ok_p) > 0:
+                    pos_mat = np.ascontiguousarray((refs[ok_p] / rn[ok_p]).astype(np.float32))
+                    for idx_p in ok_p:
+                        sp = valid_pos[idx_p]
+                        grp_p = f"{round(float(sp.get('lat', 0)) * 800)}:{round(float(sp.get('lon', 0)) * 800)}"
+                        wt_p = 2.0 if (sp.get("hard") or sp.get("repositioned")) else 1.0
+                        pos_groups.append(grp_p)
+                        pos_weights.append(wt_p)
+                        sv2 = sp.get("sig_v2")
+                        if isinstance(sv2, list) and len(sv2) == 192:
+                            v2_pos_vecs.append(sv2)
+                            v2_pos_grp.append(grp_p)
+                            v2_pos_w.append(wt_p)
+
+            neg_mat = None
+            neg_meta = []
+            neg_groups = []
+            neg_weights = []
+            v2_neg_vecs, v2_neg_meta, v2_neg_grp, v2_neg_w = [], [], [], []
+            valid_neg = [s for s in neg_list if s.get("sig")]
+            if valid_neg:
+                refs_n = np.array([s["sig"] for s in valid_neg], dtype=np.float32)
+                rn_n = np.linalg.norm(refs_n, axis=1, keepdims=True)
+                valid_idx = np.where(rn_n[:, 0] > 1e-6)[0]
+                if len(valid_idx) > 0:
+                    neg_mat = np.ascontiguousarray((refs_n[valid_idx] / rn_n[valid_idx]).astype(np.float32))
+                    for j in valid_idx:
+                        sn = valid_neg[j]
+                        cls_n = sn.get("equipmentClass", "false_positive")
+                        grp_n = f"{round(float(sn.get('lat', 0)) * 800)}:{round(float(sn.get('lon', 0)) * 800)}"
+                        wt_n = 2.2 if sn.get("hard") else 1.0
+                        neg_meta.append(cls_n)
+                        neg_groups.append(grp_n)
+                        neg_weights.append(wt_n)
+                        sv2n = sn.get("sig_v2")
+                        if isinstance(sv2n, list) and len(sv2n) == 192:
+                            v2_neg_vecs.append(sv2n)
+                            v2_neg_meta.append(cls_n)
+                            v2_neg_grp.append(grp_n)
+                            v2_neg_w.append(wt_n)
+
+            ml_w, ml_b, platt_a, platt_b, area_med, area_iqr, trained_meta = _train_local_rtu_classifier_unlocked(
+                pos_mat, neg_mat, pos_areas,
+                pos_groups=pos_groups, neg_groups=neg_groups,
+                pos_weights=pos_weights, neg_weights=neg_weights
+            )
+
+            v2_pos_mat = None
+            v2_neg_mat = None
+            v2_w, v2_b, v2_pa, v2_pb, v2_lm = None, 0.0, 1.0, 0.0, None
+            if len(v2_pos_vecs) >= 6 and len(v2_neg_vecs) >= 6:
+                vp_a = np.asarray(v2_pos_vecs, dtype=np.float32)
+                vn_a = np.asarray(v2_neg_vecs, dtype=np.float32)
+                vp_a = vp_a / np.maximum(1e-6, np.linalg.norm(vp_a, axis=1, keepdims=True))
+                vn_a = vn_a / np.maximum(1e-6, np.linalg.norm(vn_a, axis=1, keepdims=True))
+                v2_pos_mat = np.ascontiguousarray(vp_a.astype(np.float32))
+                v2_neg_mat = np.ascontiguousarray(vn_a.astype(np.float32))
+                v2_w, v2_b, v2_pa, v2_pb, v2_lm, v2_meta = _train_v2_nonlinear_classifier(
+                    v2_pos_mat, v2_neg_mat,
+                    pos_groups=v2_pos_grp, neg_groups=v2_neg_grp,
+                    pos_weights=v2_pos_w, neg_weights=v2_neg_w
+                )
+                trained_meta.update(v2_meta)
+                if v2_meta.get("v2Trained") and len(v2_pos_vecs) >= min(24, max(8, len(pos_list) // 3)):
+                    trained_meta["accuracyPct"] = v2_meta["v2OofAccuracyPct"]
+                    trained_meta["precisionPct"] = v2_meta["v2OofPrecisionPct"]
+                    trained_meta["negRejectionPct"] = v2_meta["v2OofNegRejectionPct"]
+                    trained_meta["modelBackbone"] = "MobileNetV2-ONNX + HOG/HSV + Nyström-RBF"
+
+            ACTIVE_BANK["trained_model_meta"] = trained_meta
+            if len(pos_areas) >= 4:
+                aw_live["learned_area_mean"] = area_med
+                aw_live["learned_area_std"] = area_iqr
+
+            if neg_spots:
+                spot_lats = np.array([float(sp["lat"]) for sp in neg_spots], dtype=np.float64)
+                spot_lons = np.array([float(sp["lon"]) for sp in neg_spots], dtype=np.float64)
+                spot_classes = [sp.get("equipmentClass", "false_positive") for sp in neg_spots]
+            else:
+                spot_lats = None
+                spot_lons = None
+                spot_classes = []
+
+            _AL_CACHE["pos_mat"] = pos_mat
+            _AL_CACHE["neg_mat"] = neg_mat
+            _AL_CACHE["neg_meta"] = neg_meta
+            _AL_CACHE["v2_pos_mat"] = v2_pos_mat
+            _AL_CACHE["v2_neg_mat"] = v2_neg_mat
+            _AL_CACHE["v2_neg_meta"] = v2_neg_meta
+            _AL_CACHE["v2_w"] = v2_w
+            _AL_CACHE["v2_b"] = v2_b
+            _AL_CACHE["v2_platt_a"] = v2_pa
+            _AL_CACHE["v2_platt_b"] = v2_pb
+            _AL_CACHE["v2_landmarks"] = v2_lm
+            _AL_CACHE["spot_lats"] = spot_lats
+            _AL_CACHE["spot_lons"] = spot_lons
+            _AL_CACHE["spot_classes"] = spot_classes
+            _AL_CACHE["aw"] = dict(aw_live)
+            _AL_CACHE["pos_count"] = len(pos_list)
+            _AL_CACHE["ml_w"] = ml_w
+            _AL_CACHE["ml_b"] = ml_b
+            _AL_CACHE["platt_a"] = platt_a
+            _AL_CACHE["platt_b"] = platt_b
+            _AL_CACHE["ml_area_med"] = area_med
+            _AL_CACHE["ml_area_iqr"] = area_iqr
+            _AL_CACHE["trained_meta"] = trained_meta
+            _AL_CACHE["valid"] = True
+
+        return (
+            _AL_CACHE["pos_mat"],
+            _AL_CACHE["neg_mat"],
+            _AL_CACHE["neg_meta"],
+            _AL_CACHE["spot_lats"],
+            _AL_CACHE["spot_lons"],
+            _AL_CACHE["spot_classes"],
+            _AL_CACHE["aw"],
+            _AL_CACHE["pos_count"],
+            _AL_CACHE["ml_w"],
+            _AL_CACHE["ml_b"],
+            _AL_CACHE["platt_a"],
+            _AL_CACHE["platt_b"],
+            _AL_CACHE["ml_area_med"],
+            _AL_CACHE["ml_area_iqr"],
+        )
+
+
+def _get_v2_al_bundle():
+    _get_al_matrices_and_meta()
+    with _MEMORY_LOCK:
+        return (
+            _AL_CACHE.get("v2_pos_mat"),
+            _AL_CACHE.get("v2_neg_mat"),
+            _AL_CACHE.get("v2_neg_meta") or [],
+            _AL_CACHE.get("v2_w"),
+            float(_AL_CACHE.get("v2_b", 0.0)),
+            float(_AL_CACHE.get("v2_platt_a", 1.0)),
+            float(_AL_CACHE.get("v2_platt_b", 0.0)),
+            _AL_CACHE.get("v2_landmarks"),
+        )
+
+
+def active_learning_score(gray_roi, lat=None, lon=None, area_sqft=None, return_ml=False, bgr_roi=None):
+    """Puntúa similitud multi-ángulo + ONNX/Físico Nyström-RBF sig_v2 [C2] + rechazo fuerte anti-FP."""
+    pos_mat, neg_mat, neg_meta, spot_lats, spot_lons, spot_classes, aw, pos_count, ml_w, ml_b, platt_a, platt_b, area_med, area_iqr = _get_al_matrices_and_meta()
+
+    # 1. Bloqueo directo por coordenada si el usuario ya marcó esa zona con X (vectorizado)
+    if lat is not None and lon is not None and spot_lats is not None and spot_lats.size > 0:
+        lat_f = float(lat)
+        lon_f = float(lon)
+        dlat_ft = (lat_f - spot_lats) * 364609.2544
+        dlon_ft = (lon_f - spot_lons) * (365527.5596 * math.cos(math.radians(lat_f)))
+        hits = np.flatnonzero((dlat_ft * dlat_ft + dlon_ft * dlon_ft) <= 132.25)
+        if hits.size > 0:
+            lbl = spot_classes[int(hits[0])]
+            return (-100.0, lbl, 0.0) if return_ml else (-100.0, lbl)
+
+    if pos_mat is None and neg_mat is None:
+        return (0.0, "none", 0.5) if return_ml else (0.0, "none")
+
+    # 1B. Rechazar al instante superficies planas / uniformes o grano de asfalto sin relieve macro real
+    if gray_roi is not None and gray_roi.size >= 16:
+        raw_std = float(np.std(gray_roi))
+        p92_r, p08_r = np.percentile(gray_roi, [92, 8])
+        blur5 = cv2.GaussianBlur(gray_roi, (5, 5), 0)
+        p90_m, p10_m = np.percentile(blur5, [90, 10])
+        if raw_std < 7.5 or float(p92_r - p08_r) < 22.0 or float(p90_m - p10_m) < 16.0:
+            return (-65.0, "flat_zero_relief", 0.05) if return_ml else (-65.0, "flat_zero_relief")
+
+    vec_variants = _patch_rotations_and_flip(gray_roi)
+    if not vec_variants:
+        return (0.0, "none", 0.5) if return_ml else (0.0, "none")
+
+    V = np.stack([v for v, _ in vec_variants], axis=0).astype(np.float32)  # (5, 576) pre-normalizado
+
+    best_pos = 0.0
+    top3_pos = 0.0
+    if pos_mat is not None and pos_mat.size > 0:
+        max_p = np.max(pos_mat @ V.T, axis=1)
+        if max_p.size > 0:
+            k_p = min(3, max_p.size)
+            top_p = np.sort(max_p)[::-1][:k_p]
+            best_pos = float(top_p[0])
+            top3_pos = float(np.mean(top_p))
+    eff_pos = best_pos * 0.7 + top3_pos * 0.3
+
+    best_neg = 0.0
+    best_neg_class = "false_positive"
+    top3_neg = 0.0
+    if neg_mat is not None and neg_mat.size > 0:
+        max_n = np.max(neg_mat @ V.T, axis=1)
+        if max_n.size > 0:
+            k_n = min(3, max_n.size)
+            if max_n.size > k_n:
+                cand_idx = np.argpartition(max_n, -k_n)[-k_n:]
+                top_idx = cand_idx[np.argsort(max_n[cand_idx])[::-1]]
+            else:
+                top_idx = np.argsort(max_n)[::-1]
+            best_neg = float(max_n[top_idx[0]])
+            best_neg_class = neg_meta[int(top_idx[0])]
+            top3_neg = float(np.mean(max_n[top_idx]))
+    eff_neg = best_neg * 0.72 + top3_neg * 0.28
+
+    # Probabilidad supervisada v1 (Platt 24x24) + fusión con sig_v2 [C2] (MobileNetV2 ONNX + HOG/HSV + Nyström RBF)
+    margin_prob = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, 5.2 * (eff_pos - eff_neg)))))
+    if ml_w is not None:
+        logits_v = platt_a * (V @ ml_w + ml_b) + platt_b
+        lin_prob = float(np.max(1.0 / (1.0 + np.exp(-np.clip(logits_v, -15.0, 15.0)))))
+        v1_prob = 0.55 * lin_prob + 0.45 * margin_prob
+    else:
+        v1_prob = margin_prob
+
+    ml_prob = v1_prob
+    v2_pos_mat, v2_neg_mat, v2_neg_meta, v2_w, v2_b, v2_pa, v2_pb, v2_lm = _get_v2_al_bundle()
+    if v2_pos_mat is not None and v2_w is not None and v2_lm is not None:
+        src_v2 = bgr_roi if (bgr_roi is not None and bgr_roi.size >= 16) else gray_roi
+        v2_list = extract_hybrid_signature_v2(src_v2, area_sqft=area_sqft)
+        if v2_list is not None:
+            q2 = np.asarray(v2_list, dtype=np.float32).reshape(1, 192)
+            v2_p_sims = np.sort((v2_pos_mat @ q2.T).ravel())[::-1]
+            v2_best_p = float(v2_p_sims[0])
+            v2_top3_p = float(np.mean(v2_p_sims[:min(3, len(v2_p_sims))]))
+            v2_eff_p = 0.65 * v2_best_p + 0.35 * v2_top3_p
+
+            v2_eff_n = 0.0
+            if v2_neg_mat is not None and len(v2_neg_mat) > 0:
+                v2_n_sims = (v2_neg_mat @ q2.T).ravel()
+                k_n2 = min(3, len(v2_n_sims))
+                top_n2_idx = np.argsort(v2_n_sims)[::-1][:k_n2]
+                v2_best_n = float(v2_n_sims[top_n2_idx[0]])
+                v2_eff_n = 0.68 * v2_best_n + 0.32 * float(np.mean(v2_n_sims[top_n2_idx]))
+                if v2_best_n > best_neg and v2_neg_meta:
+                    best_neg = v2_best_n
+                    best_neg_class = v2_neg_meta[int(top_n2_idx[0])]
+
+            q2_exp = _nystrom_rbf_expand(q2, v2_lm)
+            z2 = v2_pa * float((q2_exp @ v2_w + v2_b)[0]) + v2_pb
+            v2_rbf_p = 1.0 / (1.0 + math.exp(-max(-15.0, min(15.0, z2))))
+            v2_mrg_p = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, 5.5 * (v2_eff_p - v2_eff_n)))))
+            v2_prob = 0.65 * v2_rbf_p + 0.35 * v2_mrg_p
+
+            ml_prob = 0.72 * v2_prob + 0.28 * v1_prob
+            eff_pos = 0.62 * max(eff_pos, v2_eff_p) + 0.38 * v2_eff_p
+            eff_neg = 0.62 * max(eff_neg, v2_eff_n) + 0.38 * v2_eff_n
+
+    # Penalización por escala física fuera de perfil RTU aprendido
+    if area_sqft is not None and pos_count >= 5:
+        af = float(area_sqft)
+        lo_a = max(16.0, area_med - 1.6 * area_iqr)
+        hi_a = area_med + 2.6 * area_iqr
+        if af > hi_a * 1.35 or af < lo_a * 0.55:
+            ml_prob *= 0.72
+
+    gain = float(aw.get("al_similarity_gain", 1.15))
+    neg_cut = float(aw.get("min_similarity_neg", 0.65))
+
+    # 2. Rechazo duro por coincidencia con trampas negativas aprendidas
+    if best_neg >= neg_cut and eff_neg >= (eff_pos - 0.015):
+        return (-85.0, best_neg_class, round(ml_prob * 0.2, 3)) if return_ml else (-85.0, best_neg_class)
+
+    # 3. Rechazo duro por cero similitud con el banco RTU real cuando hay experiencia suficiente
+    if pos_count >= 10 and eff_pos < 0.40:
+        return (-55.0, "non_hvac_zero_sim", round(min(0.28, ml_prob * eff_pos), 3)) if return_ml else (-55.0, "non_hvac_zero_sim")
+    if pos_count >= 15 and eff_pos < 0.44 and ml_prob < 0.36:
+        return (-42.0, "non_hvac_dissimilar", round(ml_prob, 3)) if return_ml else (-42.0, "non_hvac_dissimilar")
+    if ml_w is not None and ml_prob < 0.25:
+        return (-52.0, best_neg_class if eff_neg > eff_pos else "ml_non_hvac", round(ml_prob, 3)) if return_ml else (-52.0, "ml_non_hvac")
+
+    delta = 0.0
+    matched_label = "none"
+    if ml_prob >= 0.56 or eff_pos >= 0.62:
+        delta += (ml_prob - 0.44) * 52.0 + max(0.0, eff_pos - 0.52) * 28.0 * min(2.25, gain)
+        matched_label = "rtu_package"
+    elif ml_prob < 0.46:
+        delta -= (0.48 - ml_prob) * 60.0
+        matched_label = best_neg_class if eff_neg > eff_pos else "low_similarity"
+
+    if eff_neg >= 0.60 and eff_neg > eff_pos + 0.02:
+        delta -= (eff_neg - 0.52) * 95.0 * min(1.8, gain)
+        matched_label = best_neg_class
+
+    if area_sqft is not None and pos_count >= 5 and matched_label == "rtu_package" and ml_prob >= 0.56 and delta > 0.0:
+        if abs(float(area_sqft) - area_med) <= 1.25 * max(16.0, area_iqr):
+            delta += 5.0
+
+    delta_out = round(max(-95.0, min(46.0, float(delta))), 2)
+    return (delta_out, matched_label, round(ml_prob, 3)) if return_ml else (delta_out, matched_label)
+
+
+def _mod90_angle_diff(ang_a, ang_b):
+    d = abs(float(ang_a) - float(ang_b)) % 90.0
+    return min(d, 90.0 - d)
+
+
+def compute_roof_axes_and_membrane(img_isolated, roof_mask, roof_inner, outer_px, extra_px_list, px_per_ft):
+    """[A2+A3] Extrae los ejes ortogonales dominantes del edificio (OSM + Hough) y clusters CIE Lab de la membrana."""
+    hist_deg = np.zeros(90, dtype=np.float64)
+    polys = [outer_px] + list(extra_px_list or [])
+    for poly in polys:
+        if poly is None or len(poly) < 3:
+            continue
+        pts = np.asarray(poly, dtype=np.float64).reshape(-1, 2)
+        n_p = len(pts)
+        for i in range(n_p):
+            p1, p2 = pts[i], pts[(i + 1) % n_p]
+            dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+            elen = math.hypot(dx, dy)
+            if elen >= 8.0 * px_per_ft:
+                ang = int(round(math.degrees(math.atan2(dy, dx)) % 90.0)) % 90
+                hist_deg[ang] += elen
+
+    # Refuerzo visual por si OSM está simplificado o es polígono fallback
+    try:
+        edge_map = cv2.Canny(cv2.GaussianBlur(cv2.cvtColor(img_isolated, cv2.COLOR_BGR2GRAY), (3, 3), 0), 50, 140)
+        edge_map = cv2.bitwise_and(edge_map, roof_mask)
+        lines = cv2.HoughLinesP(edge_map, 1, np.pi / 180, threshold=24, minLineLength=max(14, int(14 * px_per_ft)), maxLineGap=5)
+        if lines is not None:
+            for x1, y1, x2, y2 in lines.reshape(-1, 4):
+                ln = math.hypot(x2 - x1, y2 - y1)
+                ang = int(round(math.degrees(math.atan2(y2 - y1, x2 - x1)) % 90.0)) % 90
+                hist_deg[ang] += ln * 0.45
+    except Exception:
+        pass
+
+    axes_deg = [0.0]
+    if float(np.max(hist_deg)) > 0.0:
+        # Suavizado circular mod 90
+        kernel_c = np.roll(hist_deg, -1) + hist_deg * 2.0 + np.roll(hist_deg, 1)
+        p1 = int(np.argmax(kernel_c))
+        axes_deg = [float(p1)]
+        kernel_c2 = kernel_c.copy()
+        for off in range(-12, 13):
+            kernel_c2[(p1 + off) % 90] = 0.0
+        p2 = int(np.argmax(kernel_c2))
+        if kernel_c2[p2] >= kernel_c[p1] * 0.35:
+            axes_deg.append(float(p2))
+
+    # Clustering Lab K=3 de la membrana del techo
+    membrane_lab = None
+    roof_mat_type = "MIXED"
+    try:
+        sub_mask = roof_inner[::3, ::3] > 0
+        sub_bgr = img_isolated[::3, ::3]
+        pts_bgr = sub_bgr[sub_mask]
+        if len(pts_bgr) >= 36:
+            if len(pts_bgr) > 1400:
+                idx_s = np.linspace(0, len(pts_bgr) - 1, 1400, dtype=np.int32)
+                pts_bgr = pts_bgr[idx_s]
+            pts_lab = cv2.cvtColor(pts_bgr.reshape(-1, 1, 3), cv2.COLOR_BGR2Lab).reshape(-1, 3).astype(np.float32)
+            k_c = min(3, len(pts_lab))
+            crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 10, 1.0)
+            _, _, centers = cv2.kmeans(pts_lab, k_c, None, crit, 2, cv2.KMEANS_PP_CENTERS)
+            membrane_lab = centers.astype(np.float32)
+            med_L = float(np.median(pts_lab[:, 0]))
+            std_L = float(np.std(pts_lab[:, 0]))
+            if med_L >= 175.0:
+                roof_mat_type = "TPO_WHITE"
+            elif med_L <= 95.0:
+                roof_mat_type = "EPDM_DARK"
+            elif std_L >= 22.0:
+                roof_mat_type = "GRAVEL_TEXTURED"
+            else:
+                roof_mat_type = "BITUMEN_GRAY"
+    except Exception:
+        pass
+
+    return {
+        "axes_deg": axes_deg,
+        "membrane_lab": membrane_lab,
+        "roof_material": roof_mat_type,
+    }
+
+
+def estimate_roof_shadow_vector(gray, roof_mask, raw_rtus, px_per_ft):
+    """[A1] Estima el vector unitario global de sombra solar s_hat=(sx,sy) sobre toda la azotea."""
+    h, w = gray.shape[:2]
+    ang_bins = np.zeros(24, dtype=np.float64)
+    rad_buf = max(6, int(round(5.5 * px_per_ft)))
+
+    for r in (raw_rtus or [])[:32]:
+        cx, cy = r["center_px"]
+        rw, rh = r["rect"][1]
+        half = int(round(max(rw, rh) * 0.5)) + rad_buf
+        x1, y1 = max(0, int(round(cx)) - half), max(0, int(round(cy)) - half)
+        x2, y2 = min(w, int(round(cx)) + half), min(h, int(round(cy)) + half)
+        if x2 - x1 < 8 or y2 - y1 < 8:
+            continue
+        sub_g = gray[y1:y2, x1:x2]
+        sub_m = roof_mask[y1:y2, x1:x2] > 0
+        vals = sub_g[sub_m]
+        if vals.size < 20:
+            continue
+        med_v = float(np.median(vals))
+        hi_v, lo_v = np.percentile(vals, [96, 4])
+        if (hi_v - lo_v) < 20.0:
+            continue
+        hi_thr = max(med_v + 14.0, float(np.percentile(vals, 90)))
+        lo_thr = min(med_v - 16.0, float(np.percentile(vals, 10)))
+        ys_hi, xs_hi = np.where(sub_m & (sub_g >= hi_thr))
+        ys_lo, xs_lo = np.where(sub_m & (sub_g <= lo_thr))
+        if len(xs_hi) == 0 or len(xs_lo) == 0:
+            continue
+        vx = float(np.mean(xs_lo) - np.mean(xs_hi))
+        vy = float(np.mean(ys_lo) - np.mean(ys_hi))
+        norm = math.hypot(vx, vy)
+        if norm < 1.5:
+            continue
+        ang_deg = math.degrees(math.atan2(vy, vx)) % 360.0
+        b_idx = int(ang_deg // 15.0) % 24
+        wt = max(0.2, float(r.get("extShadowDrop", 25.0)) * float(r.get("rectangularity", 0.6)))
+        # Prior horario Somerset NJ (lat 40.5°N): sombras diurnas caen hacia el norte (imagen -y => 195°..345°)
+        if 190.0 <= ang_deg <= 350.0:
+            wt *= 1.35
+        ang_bins[b_idx] += wt
+
+    tot_w = float(np.sum(ang_bins))
+    if tot_w <= 1e-6:
+        # Prior por defecto Somerset NJ mediodía-tarde (NNW/N)
+        ang_rad = math.radians(-105.0)
+        return (math.cos(ang_rad), math.sin(ang_rad)), 0.25
+
+    sm_bins = np.roll(ang_bins, -1) + ang_bins * 2.0 + np.roll(ang_bins, 1)
+    peak_i = int(np.argmax(sm_bins))
+    # Concentración direccional alrededor del pico
+    peak_mass = float(ang_bins[(peak_i - 1) % 24] + ang_bins[peak_i] + ang_bins[(peak_i + 1) % 24])
+    conf = min(1.0, peak_mass / max(1e-6, tot_w))
+    best_deg = (peak_i * 15.0 + 7.5)
+    ang_rad = math.radians(best_deg)
+    return (round(math.cos(ang_rad), 4), round(math.sin(ang_rad), 4)), round(conf, 2)
+
+
+def verify_candidate_z21(lat, lon, l_ft, w_ft, return_crop=False, area_sqft=None, cand_dict=None, roof_ctx=None, dsm_bundle=None):
+    """Barrido Z21 con ML ONNX/RBF, aspas, glare [A3], Lab [A3], vector solar [A1], eje [A2] y DSM 3D [B1]."""
+    crop, px_per_ft = fetch_z21_crop(lat, lon, span_ft=max(26.0, l_ft + 10.0))
+    if crop is None or crop.size == 0:
+        tel_empty = {"condition": "Sin Imagen", "correctionApplied": False}
+        if cand_dict is not None:
+            cand_dict["_al_delta"] = 0.0
+            cand_dict["_al_class"] = "none"
+            cand_dict["_ml_prob"] = 50.0
+            cand_dict["_unit_tel"] = tel_empty
+        res = (True, 0, None, "no_crop", tel_empty)
+        return (*res, None) if return_crop else res
+
+    ch, cw = crop.shape[:2]
+    crop_restored_bgr, crop_restored_gray, telemetry = analyze_and_restore_image(crop)
+
+    rad_px = int(round(max(l_ft, w_ft) * 0.55 * px_per_ft))
+    ux1, uy1 = max(0, cw // 2 - rad_px), max(0, ch // 2 - rad_px)
+    ux2, uy2 = min(cw, cw // 2 + rad_px), min(ch, ch // 2 + rad_px)
+    unit_roi = crop_restored_gray[uy1:uy2, ux1:ux2]
+    if cand_dict is not None:
+        cand_dict["_crop_bgr"] = crop
+        cand_dict["_rest_bgr"] = crop_restored_bgr
+        cand_dict["_rest_gray"] = crop_restored_gray
+        cand_dict["_unit_tel"] = telemetry
+
+    eff_area = float(area_sqft) if area_sqft is not None else float(l_ft) * float(w_ft)
+    if unit_roi.size < 100:
+        if cand_dict is not None:
+            cand_dict["_al_delta"] = 0.0
+            cand_dict["_al_class"] = "none"
+            cand_dict["_ml_prob"] = 50.0
+        res = (True, 0, unit_roi, "small_roi", telemetry)
+        return (*res, crop) if return_crop else res
+
+    uh, uw = unit_roi.shape[:2]
+
+    # 0. Clasificador supervisado local + memoria espacial + sig_v2 ONNX/RBF
+    raw_core_bgr = crop[uy1:uy2, ux1:ux2]
+    rest_core_bgr = crop_restored_bgr[uy1:uy2, ux1:ux2]
+    al_delta, al_class, ml_prob = active_learning_score(
+        unit_roi, lat=lat, lon=lon, area_sqft=eff_area, return_ml=True, bgr_roi=rest_core_bgr
+    )
+    if cand_dict is not None:
+        cand_dict["_al_delta"] = al_delta
+        cand_dict["_al_class"] = al_class
+        cand_dict["_ml_prob"] = round(ml_prob * 100.0, 1)
+    if al_delta <= -22.0:
+        res = (False, 0, unit_roi, f"active_ai_rejected_{al_class}", telemetry)
+        return (*res, crop) if return_crop else res
+
+    # [A3-pre] Detectar glare especular de tragaluces acrílicos en BGR crudo antes del realce
+    raw_hsv = cv2.cvtColor(raw_core_bgr, cv2.COLOR_BGR2HSV)
+    glare_frac = float(np.mean((raw_hsv[:, :, 2] >= 234) & (raw_hsv[:, :, 1] <= 34)))
+    v_p99, v_p75, v_p25 = np.percentile(raw_hsv[:, :, 2], [99, 75, 25])
+    glare_kurt = float((v_p99 - v_p75) / max(1.0, float(v_p75 - v_p25)))
+
+    # 1. Detector de Tragaluces con marco en 'X' (líneas diagonales 45° / 135°) sobre ROI restaurado
+    edges = cv2.Canny(unit_roi, 50 if telemetry["isBlurry"] else 60, 145 if telemetry["isBlurry"] else 160)
+    lines = cv2.HoughLinesP(
+        edges, 1, np.pi / 180,
+        threshold=max(11, int(min(uh, uw) * 0.28)),
+        minLineLength=max(10, int(min(uh, uw) * 0.42)),
+        maxLineGap=4
+    )
+    diag_pos = 0
+    diag_neg = 0
+    if lines is not None:
+        for x1, y1, x2, y2 in lines.reshape(-1, 4):
+            ang = math.degrees(math.atan2(y2 - y1, x2 - x1))
+            if 26 <= ang <= 64 or -154 <= ang <= -116:
+                diag_pos += 1
+            elif -64 <= ang <= -26 or 116 <= ang <= 154:
+                diag_neg += 1
+
+    # 2. Detección de anillos de ventiladores en Zoom 21 adaptada a contraste radiométrico
+    blur = cv2.GaussianBlur(unit_roi, (3, 3), 0)
+    min_r = max(3, int(round(0.75 * px_per_ft)))
+    max_r = max(min_r + 3, int(round(2.1 * px_per_ft)))
+    min_d = max(7, int(round(1.7 * px_per_ft)))
+    min_rim_delta = 18.0 if (telemetry["isOverexposed"] or telemetry["isBlurry"]) else 27.0
+
+    circles = cv2.HoughCircles(
+        blur, cv2.HOUGH_GRADIENT, dp=1.2, minDist=min_d,
+        param1=55 if telemetry["isBlurry"] else 65,
+        param2=14 if telemetry["isBlurry"] else 15,
+        minRadius=min_r, maxRadius=max_r
+    )
+    hough_fans = []
+    if circles is not None:
+        for c in circles[0]:
+            fx, fy, fr = int(round(c[0])), int(round(c[1])), int(round(c[2]))
+            if 0 <= fx < uw and 0 <= fy < uh:
+                pad_f = fr + 3
+                rx1, ry1 = max(0, fx - pad_f), max(0, fy - pad_f)
+                rx2, ry2 = min(uw, fx + pad_f + 1), min(uh, fy + pad_f + 1)
+                sub_u = unit_roi[ry1:ry2, rx1:rx2]
+                lfx, lfy = fx - rx1, fy - ry1
+                mask_in = np.zeros_like(sub_u)
+                cv2.circle(mask_in, (lfx, lfy), max(2, fr - 1), 255, -1)
+                mask_rim = np.zeros_like(sub_u)
+                cv2.circle(mask_rim, (lfx, lfy), fr + 3, 255, -1)
+                mask_rim = cv2.subtract(mask_rim, mask_in)
+                in_vals = sub_u[mask_in > 0]
+                rim_vals = sub_u[mask_rim > 0]
+                if len(in_vals) > 0 and len(rim_vals) > 0:
+                    if float(np.percentile(rim_vals, 75)) - float(np.percentile(in_vals, 30)) >= min_rim_delta:
+                        hough_fans.append((fx, fy, fr))
+
+    p75_u = float(np.percentile(unit_roi, 78))
+    fan_drop = 22.0 if (telemetry["isOverexposed"] or telemetry["isBlurry"]) else 30.0
+    dwells = (unit_roi < (p75_u - fan_drop)).astype(np.uint8) * 255
+    dwells = cv2.morphologyEx(dwells, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    fcnts, _ = cv2.findContours(dwells, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    blob_fans = 0
+    for fc in fcnts:
+        fa = cv2.contourArea(fc)
+        fp = cv2.arcLength(fc, True)
+        if fp <= 0:
+            continue
+        circ = (4.0 * math.pi * fa) / (fp * fp)
+        f_sqft = fa / (px_per_ft * px_per_ft)
+        if 1.1 <= f_sqft <= 13.0 and circ >= 0.42:
+            blob_fans += 1
+
+    z21_fans = max(len(hough_fans), blob_fans)
+
+    # Rechazar tragaluz en X salvo si IA positiva fuerte confirma patrón RTU
+    if diag_pos >= 1 and diag_neg >= 1 and len(hough_fans) < 2 and al_delta < 14.0:
+        res = (False, 0, unit_roi, "x_skylight", telemetry)
+        return (*res, crop) if return_crop else res
+
+    # [A3] Rechazar domos/tragaluces lisos por brillo especular + color idéntico a la membrana
+    if z21_fans == 0 and ml_prob < 0.68 and (glare_frac >= 0.14 or (glare_frac >= 0.05 and glare_kurt >= 2.4)):
+        res = (False, 0, unit_roi, "specular_skylight", telemetry)
+        return (*res, crop) if return_crop else res
+
+    if roof_ctx and roof_ctx.get("membrane_lab") is not None:
+        core_lab = cv2.cvtColor(raw_core_bgr, cv2.COLOR_BGR2Lab).reshape(-1, 3)
+        cand_med_lab = np.median(core_lab, axis=0).astype(np.float32)
+        d_e = float(np.min(np.linalg.norm(roof_ctx["membrane_lab"] - cand_med_lab, axis=1)))
+        if cand_dict is not None:
+            cand_dict["_membrane_de"] = round(d_e, 1)
+        if z21_fans == 0 and d_e < 7.5 and float((cand_dict or {}).get("extShadowDrop", 0.0)) < 34.0 and ml_prob < 0.62:
+            res = (False, 0, unit_roi, "membrane_patch_seam", telemetry)
+            return (*res, crop) if return_crop else res
+
+    # [A1] Sombra direccional consistente con el vector solar s_hat del techo
+    if roof_ctx and roof_ctx.get("shadow_vec"):
+        sx, sy = roof_ctx["shadow_vec"]
+        s_conf = float(roof_ctx.get("shadow_conf", 0.3))
+        yy, xx = np.mgrid[0:ch, 0:cw]
+        dx_c = (xx - cw * 0.5).astype(np.float32)
+        dy_c = (yy - ch * 0.5).astype(np.float32)
+        dist_px = np.hypot(dx_c, dy_c)
+        inner_r = max(4.0, rad_px * 0.78)
+        outer_r = min(min(ch, cw) * 0.48, rad_px + max(5.0, 5.2 * px_per_ft))
+        ring_m = (dist_px >= inner_r) & (dist_px <= outer_r)
+        if np.any(ring_m):
+            cos_p = (dx_c * sx + dy_c * sy) / np.maximum(1.0, dist_px)
+            sh_sec = crop_restored_gray[ring_m & (cos_p > 0.35)]
+            sun_sec = crop_restored_gray[ring_m & (cos_p < -0.35)]
+            if len(sh_sec) >= 12 and len(sun_sec) >= 12:
+                dir_drop = float(np.percentile(sun_sec, 75) - np.percentile(sh_sec, 15))
+                sh_asym = float(np.percentile(sun_sec, 15) - np.percentile(sh_sec, 15))
+                if cand_dict is not None:
+                    cand_dict["_dir_shadow_drop"] = round(dir_drop, 1)
+                    cand_dict["_shadow_asym"] = round(sh_asym, 1)
+                    cand_dict["_shadow_vec_match"] = bool(sh_asym >= 10.0 and dir_drop >= 24.0)
+                if s_conf >= 0.45 and z21_fans == 0 and sh_asym < 6.0 and ml_prob < 0.62 and al_delta < 12.0:
+                    res = (False, 0, unit_roi, "symmetric_flat_stain", telemetry)
+                    return (*res, crop) if return_crop else res
+
+    # [A2] Alineación estructural al eje principal del edificio
+    aspect_box = max(float(l_ft), float(w_ft)) / max(0.5, min(float(l_ft), float(w_ft)))
+    if roof_ctx and roof_ctx.get("axes_deg") and cand_dict is not None and cand_dict.get("angleDeg") is not None:
+        align_err = min(_mod90_angle_diff(cand_dict["angleDeg"], ax) for ax in roof_ctx["axes_deg"])
+        cand_dict["_align_err"] = round(align_err, 1)
+        if aspect_box >= 1.45 and align_err > 22.0 and z21_fans == 0 and ml_prob < 0.65 and al_delta < 12.0:
+            res = (False, 0, unit_roi, "diagonal_shadow_or_clutter", telemetry)
+            return (*res, crop) if return_crop else res
+
+    full_edges = cv2.Canny(crop_restored_gray, 55, 150)
+    wall_lines = cv2.HoughLinesP(
+        full_edges, 1, np.pi / 180,
+        threshold=int(min(ch, cw) * 0.55),
+        minLineLength=int(min(ch, cw) * 0.72),
+        maxLineGap=4
+    )
+    if wall_lines is not None and len(wall_lines) >= 2 and z21_fans == 0 and al_delta < 12.0:
+        res = (False, 0, unit_roi, "wall_or_skylight_strip", telemetry)
+        return (*res, crop) if return_crop else res
+
+    # Rechazo estricto de manchas planas / texturas de techo sin relieve 3D ni hardware metálico
+    roi_p88, roi_p15 = np.percentile(unit_roi, [88, 15])
+    roi_spread = float(roi_p88 - roi_p15)
+    if z21_fans == 0 and ml_prob < 0.58 and al_delta < 12.0:
+        if roi_spread < 32.0:
+            res = (False, 0, unit_roi, "flat_non_equipment_patch", telemetry)
+            return (*res, crop) if return_crop else res
+        if aspect_box > 3.2:
+            res = (False, 0, unit_roi, "elongated_roof_seam", telemetry)
+            return (*res, crop) if return_crop else res
+
+    if z21_fans == 0 and eff_area < 42.0 and al_delta < 10.0:
+        u_med = float(np.median(unit_roi))
+        outer_p85 = float(np.percentile(crop_restored_gray, 85))
+        if (outer_p85 - u_med) < (24.0 if telemetry["correctionApplied"] else 35.0):
+            res = (False, 0, unit_roi, "weak_small_vent", telemetry)
+            return (*res, crop) if return_crop else res
+
+    # [B1] Altura 3D real mediante Google Solar API 0.1m DSM (cuando está disponible)
+    if dsm_bundle is not None:
+        dz_m, dz_ft = query_dsm_height_at(dsm_bundle, lat, lon, l_ft=l_ft, w_ft=w_ft)
+        if dz_m is not None:
+            if cand_dict is not None:
+                cand_dict["_solar_dsm_height_m"] = dz_m
+                cand_dict["_solar_dsm_height_ft"] = dz_ft
+            if z21_fans == 0 and dz_m < 0.15 and ml_prob < 0.65 and al_delta < 14.0:
+                res = (False, 0, unit_roi, "flat_zero_dsm_height", telemetry)
+                return (*res, crop) if return_crop else res
+
+    res = (True, z21_fans, unit_roi, "verified_rtu_z21", telemetry)
+    return (*res, crop) if return_crop else res
+
+
+_PROVIDER_MODEL_CACHE = {}
+_OPENROUTER_MODEL_TTL = 1800
+_PROVIDER_COOLDOWN = {}
+_PROVIDER_COOLDOWN_LOCK = threading.Lock()
+
+
+def _mark_provider_cooldown(provider_name, seconds=180):
+    if not provider_name:
+        return
+    with _PROVIDER_COOLDOWN_LOCK:
+        _PROVIDER_COOLDOWN[provider_name.lower()] = time.time() + float(seconds)
+
+
+def _is_provider_cooled(provider_name):
+    if not provider_name:
+        return False
+    with _PROVIDER_COOLDOWN_LOCK:
+        until = _PROVIDER_COOLDOWN.get(provider_name.lower(), 0.0)
+        if time.time() < until:
+            return True
+        _PROVIDER_COOLDOWN.pop(provider_name.lower(), None)
+        return False
+
+_HVAC_SYSTEM_PROMPT = (
+    "You are an expert commercial HVAC rooftop aerial photogrammetry specialist inspecting sub-foot (0.185 ft/px) Zoom-21 imagery. "
+    "Accurately distinguish real commercial Packaged Rooftop Units (RTUs: rectangular opaque steel cabinets with circular condenser fan grilles, "
+    "raised roof curbs, optional side economizer hoods/hail guards, and normal directional cast sun shadows) from false positives "
+    "(translucent X-frame skylights, dark photovoltaic solar arrays, tiny round mushroom exhaust vents, roof membrane seams, and standalone cast shadows)."
+)
+
+_GEMINI_VOTE_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "id": {"type": "INTEGER"},
+            "is_rtu": {"type": "BOOLEAN"},
+            "category": {"type": "STRING"},
+            "accessory_variant": {"type": "STRING"},
+            "shadow_present": {"type": "BOOLEAN"},
+            "fan_count": {"type": "INTEGER"},
+            "confidence": {"type": "INTEGER"},
+            "reason": {"type": "STRING"},
+        },
+        "required": ["id", "is_rtu", "category", "fan_count", "confidence"],
+    },
+}
+
+_GEMINI_BBOX_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "box_2d": {"type": "ARRAY", "items": {"type": "NUMBER"}},
+            "fan_count": {"type": "INTEGER"},
+            "confidence": {"type": "INTEGER"},
+        },
+        "required": ["box_2d", "confidence"],
+    },
+}
+
+
+PRIMARY_AI_PROVIDERS = ("gemini", "groq", "openrouter", "mistral")
+SUPPORT_AI_PROVIDERS = ("moondream", "roboflow")
+VAULT_KEY_FIELDS = ("gemini", "groq", "openrouter", "mistral", "maps", "moondream", "roboflow", "roboflow_model")
+
+
+def load_vault_ai_keys():
+    data = _load_json_safe(VAULT_KEYS_FILE)
+    if not isinstance(data, dict):
+        return {}
+    return {
+        k: str(data.get(k) or "").strip()
+        for k in VAULT_KEY_FIELDS
+        if str(data.get(k) or "").strip()
+    }
+
+
+def save_vault_ai_keys(keys_dict, replace=False):
+    with _MEMORY_LOCK:
+        cur = {} if replace else load_vault_ai_keys()
+        for k in VAULT_KEY_FIELDS:
+            val = str((keys_dict or {}).get(k) or "").strip()
+            if val:
+                cur[k] = val
+            elif replace and k in cur:
+                del cur[k]
+        try:
+            _atomic_write_json(VAULT_KEYS_FILE, cur, indent=2)
+        except Exception as e:
+            print("Error guardando llaves IA en bóveda:", e)
+        return cur
+
+
+def extract_ai_keys(headers=None, body=None, fallback_gemini=None, include_maps=False, include_support=True):
+    """Recopila API keys activas (primarias, soporte ante dudas y Street View) desde headers, body, entorno o bóveda."""
+    headers = headers or {}
+    body = body or {}
+    vault = load_vault_ai_keys()
+    keys = {
+        "gemini": (body.get("gemini") or body.get("gemini_key") or headers.get("X-Gemini-Key") or fallback_gemini or os.environ.get("GEMINI_API_KEY") or vault.get("gemini", "")).strip(),
+        "groq": (body.get("groq") or body.get("groq_key") or headers.get("X-Groq-Key") or os.environ.get("GROQ_API_KEY") or vault.get("groq", "")).strip(),
+        "openrouter": (body.get("openrouter") or body.get("openrouter_key") or headers.get("X-OpenRouter-Key") or os.environ.get("OPENROUTER_API_KEY") or vault.get("openrouter", "")).strip(),
+        "mistral": (body.get("mistral") or body.get("mistral_key") or headers.get("X-Mistral-Key") or os.environ.get("MISTRAL_API_KEY") or vault.get("mistral", "")).strip(),
+    }
+    if include_support:
+        keys["moondream"] = (body.get("moondream") or body.get("moondream_key") or headers.get("X-Moondream-Key") or os.environ.get("MOONDREAM_API_KEY") or vault.get("moondream", "")).strip()
+        keys["roboflow"] = (body.get("roboflow") or body.get("roboflow_key") or headers.get("X-Roboflow-Key") or os.environ.get("ROBOFLOW_API_KEY") or vault.get("roboflow", "")).strip()
+        rf_model = (body.get("roboflow_model") or body.get("roboflowModel") or headers.get("X-Roboflow-Model") or os.environ.get("ROBOFLOW_MODEL_ID") or vault.get("roboflow_model", "")).strip()
+        if not rf_model or rf_model == "hvac-detection/1":
+            rf_model = "hvac-detection/1"
+        if keys["roboflow"] or rf_model != "hvac-detection/1":
+            keys["roboflow_model"] = rf_model
+    if include_maps:
+        keys["maps"] = (body.get("maps") or body.get("maps_key") or headers.get("X-Maps-Key") or os.environ.get("GOOGLE_MAPS_API_KEY") or vault.get("maps", "")).strip()
+    return {k: v for k, v in keys.items() if v}
+
+
+def _parse_ai_json_list(text):
+    if not text:
+        return []
+    cleaned = re.sub(r"```(?:json)?\s*|\s*```", "", text.strip(), flags=re.I)
+    # 1. Intentar JSON completo (soporta tanto [...] como {"items": [...]} de json_object mode)
+    try:
+        parsed_full = json.loads(cleaned)
+        if isinstance(parsed_full, list):
+            return parsed_full
+        if isinstance(parsed_full, dict):
+            for key_c in ("items", "results", "detections", "candidates", "votes", "data"):
+                if isinstance(parsed_full.get(key_c), list):
+                    return parsed_full[key_c]
+            for v in parsed_full.values():
+                if isinstance(v, list):
+                    return v
+            if parsed_full.get("id") is not None or parsed_full.get("box_2d") is not None:
+                return [parsed_full]
+    except Exception:
+        pass
+    m = re.search(r"\[[\s\S]*\]", cleaned)
+    if m:
+        try:
+            parsed = json.loads(m.group(0))
+            if isinstance(parsed, list):
+                return parsed
+        except Exception:
+            pass
+    return []
+
+
+def _encode_cv_jpg_b64(bgr_img, max_dim=1280, quality=90):
+    h, w = bgr_img.shape[:2]
+    m_dim = max(h, w)
+    if m_dim > max_dim:
+        sc = float(max_dim) / m_dim
+        send_img = cv2.resize(bgr_img, (max(1, int(w * sc)), max(1, int(h * sc))), interpolation=cv2.INTER_AREA)
+    else:
+        send_img = bgr_img
+    ok, buf = cv2.imencode(".jpg", send_img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        return None
+    return base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def _resolve_gemini_models(api_key):
+    cache_k = ("gemini", api_key[:12])
+    cached = _PROVIDER_MODEL_CACHE.get(cache_k)
+    if cached and (time.time() - cached[0]) < _OPENROUTER_MODEL_TTL:
+        return list(cached[1])
+    defaults = ["gemini-3-flash-preview", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(api_key)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "HVAC-Locator/6.0"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        avail = []
+        for m in data.get("models", []):
+            if "generateContent" not in (m.get("supportedGenerationMethods") or []):
+                continue
+            mid = str(m.get("name", "")).replace("models/", "")
+            low = mid.lower()
+            if any(tok in low for tok in ("gemini-3", "gemini-2.5")):
+                if any(bad in low for bad in ("tts", "image", "embedding", "live", "audio")):
+                    continue
+                avail.append(mid)
+        if avail:
+            def _gem_rank(mid):
+                low = mid.lower()
+                if "3.8-flash" in low or "3-flash" in low or "3.5-flash" in low:
+                    return (0, mid)
+                if "gemini-3" in low and "flash" in low:
+                    return (1, mid)
+                if mid == "gemini-2.5-flash":
+                    return (2, mid)
+                if "2.5-flash" in low and "lite" not in low:
+                    return (3, mid)
+                if "2.5-flash-lite" in low:
+                    return (4, mid)
+                if "pro" in low:
+                    return (5, mid)
+                return (6, mid)
+            ordered = sorted(avail, key=_gem_rank)[:5]
+            _PROVIDER_MODEL_CACHE[cache_k] = (time.time(), ordered)
+            return list(ordered)
+    except Exception:
+        pass
+    return defaults
+
+
+_GEM_MODEL_COOLDOWN = {}
+
+
+def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, custom_schema=None, system_prompt=None, thinking_budget=None, temperature=0.06):
+    with _MEMORY_LOCK:
+        cfg = dict((ACTIVE_BANK.get("ai_provider_configs") or {}).get("gemini") or {})
+    models = _resolve_gemini_models(api_key)
+    pref = cfg.get("preferredModel")
+    if deep_thinking and "gemini-2.5-pro" in models:
+        models = ["gemini-2.5-pro"] + [m for m in models if m != "gemini-2.5-pro"]
+    elif pref and pref in models and not ("2.5-flash" in pref and any("gemini-3" in m for m in models)):
+        models = [pref] + [m for m in models if m != pref]
+
+    now_t = time.time()
+    healthy_models = [m for m in models if _GEM_MODEL_COOLDOWN.get(m, 0.0) <= now_t]
+    ordered_models = (healthy_models + [m for m in models if m not in healthy_models])[:5]
+
+    schema = custom_schema if custom_schema is not None else _GEMINI_VOTE_SCHEMA
+    img_list = [b64_img] if isinstance(b64_img, str) else [x for x in (b64_img or []) if x]
+    parts = [{"text": prompt}] + [{"inline_data": {"mime_type": "image/jpeg", "data": b}} for b in img_list]
+    req_budget = int(thinking_budget) if thinking_budget is not None else (1024 if deep_thinking else 0)
+
+    for model_id in ordered_models:
+        # gemini-2.5-pro exige thinkingBudget >= 128 (0 provoca HTTP 400)
+        eff_budget = max(128, req_budget) if "pro" in model_id else max(0, req_budget)
+        gen_cfg = {
+            "temperature": float(temperature),
+            "topP": 0.15 if float(temperature) <= 0.1 else 0.85,
+            "topK": 1 if float(temperature) <= 0.1 else 32,
+            "responseMimeType": "application/json",
+            "responseSchema": schema,
+            "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+            "thinkingConfig": {"thinkingBudget": eff_budget}
+        }
+        base_payload = {
+            "systemInstruction": {"parts": [{"text": system_prompt or _HVAC_SYSTEM_PROMPT}]},
+            "contents": [{"parts": parts}],
+            "generationConfig": gen_cfg
+        }
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={urllib.parse.quote(api_key)}"
+        for attempt_cfg in (
+            base_payload,
+            {
+                "contents": base_payload["contents"],
+                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
+            }
+        ):
+            try:
+                req = urllib.request.Request(url, data=json.dumps(attempt_cfg).encode("utf-8"), headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=16) as resp:
+                    res_json = json.loads(resp.read().decode("utf-8"))
+                raw_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
+                items = _parse_ai_json_list(raw_text)
+                if items:
+                    return items, model_id
+            except urllib.error.HTTPError as he:
+                if he.code in (429, 503):
+                    _GEM_MODEL_COOLDOWN[model_id] = time.time() + 180.0
+                    break
+                if he.code in (400,) and attempt_cfg is base_payload:
+                    continue
+                break
+            except Exception:
+                break
+    return [], "gemini-error"
+
+
+def _resolve_groq_models(api_key):
+    cache_k = ("groq", api_key[:12])
+    cached = _PROVIDER_MODEL_CACHE.get(cache_k)
+    if cached and (time.time() - cached[0]) < _OPENROUTER_MODEL_TTL:
+        return list(cached[1])
+    defaults = [
+        "qwen/qwen3.8-27b",
+        "meta-llama/llama-4-maverick-17b-128e-instruct",
+        "meta-llama/llama-4-scout-17b-16e-instruct",
+    ]
+    try:
+        req = urllib.request.Request(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "HVAC-Locator/6.0"}
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        # Incluye catálogo visual 2026 de Groq (Qwen 3.8, Muse Spark) además de Llama-4 / Pixtral / VL
+        ids = [
+            m["id"] for m in data.get("data", [])
+            if any(tok in m["id"].lower() for tok in ("qwen3", "muse", "llama-4", "vision", "pixtral", "vl"))
+            and "guard" not in m["id"].lower()
+            and "whisper" not in m["id"].lower()
+        ]
+        if ids:
+            def _groq_rank(mid):
+                low = mid.lower()
+                if "qwen3" in low:
+                    return (0, mid)
+                if "muse" in low:
+                    return (1, mid)
+                if "maverick" in low:
+                    return (2, mid)
+                if "scout" in low:
+                    return (3, mid)
+                return (4, mid)
+            ordered = sorted(ids, key=_groq_rank)
+            _PROVIDER_MODEL_CACHE[cache_k] = (time.time(), ordered)
+            return list(ordered)
+    except Exception:
+        pass
+    return defaults
+
+
+def _resolve_openrouter_models(api_key=""):
+    cache_k = ("openrouter", "free_vision")
+    cached = _PROVIDER_MODEL_CACHE.get(cache_k)
+    if cached and (time.time() - cached[0]) < _OPENROUTER_MODEL_TTL:
+        return list(cached[1])
+    defaults = [
+        "google/gemma-4-31b-it:free",
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3.5-super-vl:free",
+        "qwen/qwen2.5-vl-72b-instruct:free",
+        "inclusionai/ling-3.2-flash:free",
+        "openrouter/free",
+    ]
+    try:
+        headers = {"User-Agent": "HVAC-Locator/6.0"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        req = urllib.request.Request("https://openrouter.ai/api/v1/models", headers=headers)
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        vis_ids = [
+            m["id"] for m in data.get("data", [])
+            if ":free" in m.get("id", "") and "image" in (m.get("architecture", {}).get("input_modalities") or [])
+        ]
+        if vis_ids:
+            def _or_rank(mid):
+                low = mid.lower()
+                if "gemma-4-31b" in low:
+                    return (0, mid)
+                if "qwen" in low and ("72b" in low or "32b" in low) and "vl" in low:
+                    return (1, mid)
+                if "llama-3.2-90b" in low:
+                    return (2, mid)
+                if "nemotron" in low and "vl" in low:
+                    return (3, mid)
+                if "gemma-4-26b" in low:
+                    return (4, mid)
+                if "mistral-small" in low and "24b" in low:
+                    return (5, mid)
+                if "ling-3.2" in low or "vl" in low or "vision" in low:
+                    return (6, mid)
+                if any(s in low for s in ("-3b", "-2b", "-4b")):
+                    return (9, mid)
+                return (7, mid)
+            ordered = sorted(vis_ids, key=_or_rank)
+            if "openrouter/free" not in ordered:
+                ordered.append("openrouter/free")
+            _PROVIDER_MODEL_CACHE[cache_k] = (time.time(), ordered)
+            return list(ordered[:6])
+    except Exception:
+        pass
+    return defaults
+
+
+def _resolve_mistral_models(api_key):
+    cache_k = ("mistral", api_key[:12])
+    cached = _PROVIDER_MODEL_CACHE.get(cache_k)
+    if cached and (time.time() - cached[0]) < _OPENROUTER_MODEL_TTL:
+        return list(cached[1])
+    defaults = [
+        "mistral-medium-latest",
+        "mistral-small-latest",
+        "pixtral-12b-2409",
+        "pixtral-large-latest",
+    ]
+    try:
+        req = urllib.request.Request(
+            "https://api.mistral.ai/v1/models",
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "HVAC-Locator/6.0"}
+        )
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        vis = [
+            m["id"] for m in data.get("data", [])
+            if (m.get("capabilities") or {}).get("vision") or any(t in m.get("id", "").lower() for t in ("mistral-medium", "mistral-small", "pixtral", "ministral", "mistral-large"))
+        ]
+        if vis:
+            def _mis_rank(mid):
+                if "mistral-medium-latest" in mid or "mistral-medium-25" in mid:
+                    return (0, mid)
+                if "mistral-small-latest" in mid or "mistral-small-25" in mid:
+                    return (1, mid)
+                if "pixtral-12b" in mid:
+                    return (2, mid)
+                if "pixtral-large" in mid:
+                    return (3, mid)
+                if "ministral" in mid:
+                    return (4, mid)
+                return (5, mid)
+            ordered = sorted(dict.fromkeys(vis), key=_mis_rank)[:5]
+            _PROVIDER_MODEL_CACHE[cache_k] = (time.time(), ordered)
+            return list(ordered)
+    except Exception:
+        pass
+    return defaults
+
+
+def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra_headers=None, use_json_object=True, system_prompt=None, max_tokens=2000, reasoning_cfg=None, json_schema_cfg=None, temperature=0.06, provider_tag=None, top_p=None):
+    if provider_tag and _is_provider_cooled(provider_tag):
+        return [], "cooldown"
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "HVAC-Locator/6.0"
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+    wrapped_prompt = prompt + '\nRespond ONLY with a valid JSON object: {"items": [...]}.'
+    sys_msg = system_prompt or _HVAC_SYSTEM_PROMPT
+    img_list = [b64_img] if isinstance(b64_img, str) else [x for x in (b64_img or []) if x]
+    user_content = [{"type": "text", "text": wrapped_prompt}] + [
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b}", "detail": "high"}}
+        for b in img_list
+    ]
+    messages = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "content": user_content}
+    ]
+    for model_id in models_list[:2]:
+        attempts = []
+        base = {
+            "model": model_id,
+            "temperature": float(temperature),
+            "max_tokens": int(max_tokens),
+            "messages": messages
+        }
+        if top_p is not None:
+            base["top_p"] = float(top_p)
+        if reasoning_cfg:
+            base_with_extras = dict(base)
+            base_with_extras["reasoning"] = reasoning_cfg
+        else:
+            base_with_extras = dict(base)
+
+        if json_schema_cfg:
+            a_schema = dict(base_with_extras)
+            a_schema["response_format"] = {"type": "json_schema", "json_schema": json_schema_cfg}
+            attempts.append(a_schema)
+        if use_json_object:
+            a_json = dict(base_with_extras)
+            a_json["response_format"] = {"type": "json_object"}
+            attempts.append(a_json)
+        attempts.append({
+            "model": model_id,
+            "temperature": 0.08,
+            "max_tokens": int(max_tokens),
+            "messages": messages
+        })
+        for payload in attempts:
+            try:
+                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
+                with urllib.request.urlopen(req, timeout=14) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                msg_content = data["choices"][0]["message"]["content"]
+                items = _parse_ai_json_list(msg_content)
+                if items:
+                    return items, model_id
+            except urllib.error.HTTPError as he:
+                if he.code in (401, 402):
+                    _mark_provider_cooldown(provider_tag, 600)
+                    return [], f"http-{he.code}"
+                if he.code == 429:
+                    _mark_provider_cooldown(provider_tag, 300)
+                    return [], "http-429"
+                if he.code in (400, 422) and payload is not attempts[-1]:
+                    continue
+                break
+            except Exception:
+                break
+    return [], "error"
+
+
+def _measure_proposal_box_metrics(img_bgr, cx, cy, rw_px, rh_px):
+    """Mide contraste interno y caída real de sombra exterior alrededor de una propuesta IA/RF (sin valores falsos)."""
+    if img_bgr is None or img_bgr.size == 0:
+        return 22.0, 20.0
+    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if img_bgr.ndim == 3 else img_bgr
+    h, w = gray.shape[:2]
+    x1 = max(0, int(round(cx - rw_px * 0.5)))
+    y1 = max(0, int(round(cy - rh_px * 0.5)))
+    x2 = min(w, int(round(cx + rw_px * 0.5)))
+    y2 = min(h, int(round(cy + rh_px * 0.5)))
+    in_roi = gray[y1:y2, x1:x2]
+    if in_roi.size < 16:
+        return 22.0, 20.0
+    int_contrast = float(np.percentile(in_roi, 90) - np.percentile(in_roi, 15))
+    pad = max(6, int(round(max(rw_px, rh_px) * 0.45)))
+    ox1, oy1 = max(0, x1 - pad), max(0, y1 - pad)
+    ox2, oy2 = min(w, x2 + pad), min(h, y2 + pad)
+    ring = gray[oy1:oy2, ox1:ox2]
+    ext_shadow = float(np.percentile(in_roi, 82) - np.percentile(ring, 12)) if ring.size > 16 else 22.0
+    return max(0.0, round(ext_shadow, 1)), max(0.0, round(int_contrast, 1))
+
+
+def detect_gemini_proposals(img, roof_mask, api_key, x0, y0, zoom_used, feet_per_px):
+    """Usa Gemini con alta resolución y esquema estricto sobre la azotea enmascarada."""
+    h, w = img.shape[:2]
+    masked_img = img.copy()
+    masked_img[roof_mask == 0] = (15, 23, 42)
+    b64_img = _encode_cv_jpg_b64(masked_img, max_dim=1280, quality=92)
+    if not b64_img:
+        return []
+
+    prompt = (
+        "You are inspecting an isolated building rooftop mosaic. "
+        "Detect ONLY real commercial packaged HVAC Rooftop Units (RTUs: opaque rectangular metal cabinets with condenser fan grilles and 3D curb shadows). "
+        "STRICTLY IGNORE skylights (translucent/X-frame rectangles), solar panels, small round exhaust vents, pipes, and parapet seams. "
+        'Return JSON array: [{"box_2d": [ymin, xmin, ymax, xmax], "fan_count": 2, "confidence": 92}] with 0-1000 normalized coords.'
+    )
+    items, _ = _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, custom_schema=_GEMINI_BBOX_SCHEMA)
+    proposals = []
+    for item in items:
+        box = item.get("box_2d")
+        if not box or len(box) != 4:
+            continue
+        ymin, xmin, ymax, xmax = box
+        py1, px1 = (ymin / 1000.0) * h, (xmin / 1000.0) * w
+        py2, px2 = (ymax / 1000.0) * h, (xmax / 1000.0) * w
+        cx, cy = (px1 + px2) / 2.0, (py1 + py2) / 2.0
+        ix, iy = int(round(cx)), int(round(cy))
+        if not (0 <= ix < w and 0 <= iy < h and roof_mask[iy, ix] > 0):
+            continue
+        rw_px, rh_px = max(1.0, px2 - px1), max(1.0, py2 - py1)
+        l_ft = max(rw_px, rh_px) * feet_per_px
+        w_ft = min(rw_px, rh_px) * feet_per_px
+        area_sqft = l_ft * w_ft
+        if not (4.8 <= l_ft <= 34.0 and 3.2 <= w_ft <= 22.0 and area_sqft >= 22.0):
+            continue
+        ext_sh, int_con = _measure_proposal_box_metrics(img, cx, cy, rw_px, rh_px)
+        u_lat, u_lon = pixel_to_latlon_grid(x0, y0, cx, cy, zoom_used)
+        rect = ((cx, cy), (rw_px, rh_px), 0.0)
+        proposals.append({
+            "src": "GEM",
+            "rect": rect,
+            "center_px": [round(float(cx), 1), round(float(cy), 1)],
+            "lat": u_lat,
+            "lon": u_lon,
+            "lengthFt": round(float(l_ft), 1),
+            "widthFt": round(float(w_ft), 1),
+            "areaSqFt": round(float(area_sqft), 1),
+            "aspectRatio": round(float(l_ft / max(0.5, w_ft)), 2),
+            "rectangularity": 0.78,
+            "extShadowDrop": ext_sh,
+            "intContrast": int_con,
+            "geminiSeedConf": min(99, int(item.get("confidence") or 90)),
+            "geminiSeedFans": int(item.get("fan_count") or 1)
+        })
+    return proposals
+
+
+def _prioritize_configured_model(provider_key, resolved_list):
+    with _MEMORY_LOCK:
+        cfg = dict((ACTIVE_BANK.get("ai_provider_configs") or {}).get(provider_key) or {})
+    pref = cfg.get("preferredModel")
+    if pref and pref in resolved_list:
+        return [pref] + [m for m in resolved_list if m != pref]
+    return resolved_list
+
+
+_STREET_SIGN_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "id": {"type": "INTEGER"},
+            "business_name": {"type": "STRING"},
+            "sign_texts": {"type": "ARRAY", "items": {"type": "STRING"}},
+            "phone": {"type": "STRING"},
+            "website": {"type": "STRING"},
+            "owner_or_operator": {"type": "STRING"},
+            "confidence": {"type": "INTEGER"}
+        },
+        "required": ["business_name", "sign_texts"]
+    }
+}
+
+
+def _dispatch_ai_providers_concurrent(prompt, b64_sheet, ai_keys, phase_depth="fast", custom_gemini_schema=None, system_prompt=None):
+    """Ejecuta evaluación visual multimodal paralela acotada en tiempo real (máx ~18s por fase sin bloqueos de hilos lentos)."""
+    provider_outputs = {}
+    tasks = {}
+    with _MEMORY_LOCK:
+        cfgs = copy.deepcopy(ACTIVE_BANK.get("ai_provider_configs") or {})
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+    try:
+        if ai_keys.get("gemini"):
+            tasks["Gemini"] = pool.submit(
+                _call_gemini_vision_json, b64_sheet, prompt, ai_keys["gemini"],
+                deep_thinking=(phase_depth == "deep"), custom_schema=custom_gemini_schema, system_prompt=system_prompt
+            )
+        if ai_keys.get("groq"):
+            groq_models = _prioritize_configured_model("groq", _resolve_groq_models(ai_keys["groq"]))
+            use_json = bool((cfgs.get("groq") or {}).get("jsonObjectSupported", True))
+            tasks["Groq"] = pool.submit(
+                _call_openai_compat_vision,
+                "https://api.groq.com/openai/v1/chat/completions",
+                groq_models, b64_sheet, prompt, ai_keys["groq"], None, use_json, system_prompt
+            )
+        if ai_keys.get("openrouter"):
+            or_models = _prioritize_configured_model("openrouter", _resolve_openrouter_models(ai_keys["openrouter"]))
+            use_json = bool((cfgs.get("openrouter") or {}).get("jsonObjectSupported", True))
+            tasks["OpenRouter"] = pool.submit(
+                _call_openai_compat_vision,
+                "https://openrouter.ai/api/v1/chat/completions",
+                or_models, b64_sheet, prompt, ai_keys["openrouter"],
+                {"HTTP-Referer": "http://localhost:8089", "X-Title": "HVAC Rooftop Locator"},
+                use_json, system_prompt
+            )
+        if ai_keys.get("mistral"):
+            mis_models = _prioritize_configured_model("mistral", _resolve_mistral_models(ai_keys["mistral"]))
+            use_json = bool((cfgs.get("mistral") or {}).get("jsonObjectSupported", True))
+            tasks["Mistral"] = pool.submit(
+                _call_openai_compat_vision,
+                "https://api.mistral.ai/v1/chat/completions",
+                mis_models, b64_sheet, prompt, ai_keys["mistral"], None, use_json, system_prompt
+            )
+
+        if tasks:
+            concurrent.futures.wait(list(tasks.values()), timeout=18.0)
+            for provider_name, fut in tasks.items():
+                if fut.done():
+                    try:
+                        items, model_used = fut.result(timeout=0.1)
+                        if items:
+                            provider_outputs[provider_name] = (items, model_used)
+                    except Exception:
+                        continue
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return provider_outputs
+
+
+def _format_cand_telemetry_extras(cand, learned_area=68.0):
+    """Formatea telemetría física, ONNX sig_v2, alineación, DSM 3D y persistencia multi-fecha para VLMs."""
+    parts = [
+        f"MLProb(ONNX+RBF)={cand.get('_ml_prob', 50.0):.0f}%",
+        f"ALScore={cand.get('_al_delta', 0.0):+.1f}",
+    ]
+    if cand.get("_align_err") is not None:
+        parts.append(f"AlignErr={float(cand['_align_err']):.1f}deg")
+    if cand.get("_shadow_vec_match"):
+        parts.append(f"SunVec=MATCH(asym+{cand.get('_shadow_asym', 0)})")
+    elif cand.get("_shadow_asym") is not None:
+        parts.append(f"SunAsym={cand.get('_shadow_asym')}")
+    if cand.get("_solar_dsm_height_ft") is not None:
+        parts.append(f"Solar3D={cand['_solar_dsm_height_ft']}ft({cand.get('_solar_dsm_height_m', 0)}m)")
+    if cand.get("_multi_date_score") is not None:
+        hits = cand.get("_multi_date_hits", 1)
+        srcs = cand.get("_multi_date_sources", 1)
+        parts.append(f"MultiDate={hits}/{srcs}({int(round(float(cand['_multi_date_score']) * 100))}%)")
+    if cand.get("_row_collinear"):
+        parts.append("RowAligned=True")
+    if int(cand.get("_multi_src_cnt", 1)) >= 2:
+        parts.append(f"Detectors={'+'.join(cand.get('_src_tags') or [])}")
+    parts.append(f"Esri={cand.get('_esri_ok', True)}")
+    return ", ".join(parts)
+
+
+def _build_dual_layer_sheet(candidates, idx_list, include_4x_center=False, include_golden_header=True, max_dim=1560, return_sheet=False):
+    """
+    Construye una hoja multicapa Zoom-21 (0.185 ft/px) en alta nitidez (156x156 px por vista):
+    - Vista Izquierda: RGB natural Zoom-21 centrado en la unidad (sombras y gabinete reales)
+    - Vista Derecha: Capa Radiométrica restaurada + relieve de bordes/ventiladores (CLAHE + Canny)
+    - Opcional Rol D: Zoom 4x central del ventilador
+    """
+    panels = 3 if include_4x_center else 2
+    sub_h = 156
+    sub_w = 156
+    cell_w = panels * sub_w + 8
+    cell_h = sub_h + 24
+    n = max(1, len(idx_list))
+    cols = min(2 if panels == 3 else 3, max(1, int(math.ceil(math.sqrt(n)))))
+    rows = int(math.ceil(n / float(cols)))
+    sheet = np.full((rows * cell_h, cols * cell_w, 3), 15, dtype=np.uint8)
+
+    missing_crops = [cand_idx for cand_idx in idx_list if candidates[cand_idx].get("_crop_bgr") is None]
+    if len(missing_crops) > 1:
+        def _fetch_c(cidx):
+            c = candidates[cidx]
+            cr, _ = fetch_z21_crop(c["lat"], c["lon"], span_ft=max(24.0, c["lengthFt"] + 10.0))
+            return cidx, cr
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(missing_crops))) as pool:
+            for cidx, cr in pool.map(_fetch_c, missing_crops):
+                if cr is not None:
+                    candidates[cidx]["_crop_bgr"] = cr
+
+    with _MEMORY_LOCK:
+        mean_a = max(12.0, float(ACTIVE_BANK.get("adaptive_weights", {}).get("learned_area_mean", 68.0)))
+
+    telemetry_lines = []
+    for pos, cand_idx in enumerate(idx_list):
+        cand = candidates[cand_idx]
+        display_id = cand_idx + 1
+        r_idx = pos // cols
+        c_idx = pos % cols
+        y0, x0 = r_idx * cell_h, c_idx * cell_w
+
+        crop = cand.get("_crop_bgr")
+        if crop is None:
+            crop, _ = fetch_z21_crop(cand["lat"], cand["lon"], span_ft=max(24.0, cand["lengthFt"] + 10.0))
+            if crop is not None:
+                cand["_crop_bgr"] = crop
+        if crop is not None and crop.size > 0:
+            rest_bgr = cand.get("_rest_bgr")
+            rest_gray = cand.get("_rest_gray")
+            if rest_bgr is None or rest_gray is None:
+                rest_bgr, rest_gray, tel_r = analyze_and_restore_image(crop)
+                cand["_rest_bgr"] = rest_bgr
+                cand["_rest_gray"] = rest_gray
+                if "_unit_tel" not in cand:
+                    cand["_unit_tel"] = tel_r
+            raw_tile = cv2.resize(crop, (sub_w, sub_h), interpolation=cv2.INTER_CUBIC)
+            edges_b = cv2.Canny(rest_gray, 55, 145)
+            relief_bgr = rest_bgr.copy()
+            relief_bgr[edges_b > 0] = np.clip(relief_bgr[edges_b > 0].astype(np.int16) + np.array([-30, 50, 60]), 0, 255).astype(np.uint8)
+            relief_tile = cv2.resize(relief_bgr, (sub_w, sub_h), interpolation=cv2.INTER_CUBIC)
+
+            sheet[y0 + 2:y0 + 2 + sub_h, x0 + 2:x0 + 2 + sub_w] = raw_tile
+            sheet[y0 + 2:y0 + 2 + sub_h, x0 + 4 + sub_w:x0 + 4 + 2 * sub_w] = relief_tile
+
+            if include_4x_center:
+                ch, cw = crop.shape[:2]
+                z4 = rest_bgr[max(0, ch // 4):min(ch, 3 * ch // 4), max(0, cw // 4):min(cw, 3 * cw // 4)]
+                z4_tile = cv2.resize(z4, (sub_w, sub_h), interpolation=cv2.INTER_CUBIC) if z4.size > 0 else raw_tile
+                sheet[y0 + 2:y0 + 2 + sub_h, x0 + 6 + 2 * sub_w:x0 + 6 + 3 * sub_w] = z4_tile
+
+            cv2.rectangle(sheet, (x0 + 1, y0 + 1), (x0 + cell_w - 2, y0 + cell_h - 2), (48, 82, 118), 1)
+            cv2.rectangle(sheet, (x0 + 2, y0 + 2), (x0 + 58, y0 + 26), (15, 23, 42), -1)
+            cv2.putText(sheet, f"#{display_id}", (x0 + 6, y0 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.58, (56, 240, 180), 2, cv2.LINE_AA)
+
+            meta_str = f"#{display_id} {cand['lengthFt']}x{cand['widthFt']}ft fansCV:{cand.get('_z21_fans', 0)} sh:{int(cand.get('extShadowDrop', 0))}"
+            cv2.putText(sheet, meta_str[:38], (x0 + 6, y0 + cell_h - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (190, 225, 245), 1, cv2.LINE_AA)
+            _, _, _, _, _, ref_pct = classify_against_reference_atlas(
+                cand["lengthFt"], cand["widthFt"], cand["areaSqFt"], cand.get("_z21_fans", 0)
+            )
+            area_ratio = cand["areaSqFt"] / mean_a
+            telemetry_lines.append(
+                f"#{display_id}: {cand['lengthFt']}x{cand['widthFt']}ft ({cand['areaSqFt']}sqft, {area_ratio:.2f}x localMean), Z21Fans={cand.get('_z21_fans', 0)}, Shadow={int(cand.get('extShadowDrop', 0))}, ASHRAE={ref_pct}%, {_format_cand_telemetry_extras(cand, mean_a)}"
+            )
+
+    if include_golden_header:
+        golden_strip = build_golden_fewshot_strip(target_width=sheet.shape[1])
+        if golden_strip is not None:
+            sheet = _compose_stacked_imgs(golden_strip, sheet)
+
+    if return_sheet:
+        return sheet, telemetry_lines
+    return _encode_cv_jpg_b64(sheet, max_dim=max_dim, quality=94), telemetry_lines
+
+
+def _compose_stacked_imgs(top_img, bottom_img):
+    """Apila verticalmente dos matrices BGR ajustando ancho suavemente para enviar 1 sola imagen nítida."""
+    if top_img is None:
+        return bottom_img
+    if bottom_img is None:
+        return top_img
+    max_w = max(top_img.shape[1], bottom_img.shape[1])
+    if top_img.shape[1] != max_w:
+        scale_h = max(1, int(round(top_img.shape[0] * (max_w / float(top_img.shape[1])))))
+        top_img = cv2.resize(top_img, (max_w, scale_h), interpolation=cv2.INTER_AREA)
+    if bottom_img.shape[1] != max_w:
+        pad_b = np.full((bottom_img.shape[0], max_w - bottom_img.shape[1], 3), 15, dtype=np.uint8)
+        bottom_img = np.hstack([bottom_img, pad_b])
+    divider = np.full((6, max_w, 3), 38, dtype=np.uint8)
+    return np.vstack([top_img, divider, bottom_img])
+
+
+_INTERNET_REF_CACHE = {}
+_INTERNET_REF_LOCK = threading.Lock()
+_EXTERNAL_REFS_DIR = os.path.join(DATA_DIR, "external_hvac_refs")
+
+
+def _build_local_similarity_img():
+    return build_golden_fewshot_strip(target_width=760)
+
+
+def _build_local_similarity_board():
+    """Compila tablero compacto con las unidades locales aceptadas/movidas por el usuario vs trampas negativas."""
+    strip = _build_local_similarity_img()
+    if strip is None:
+        return None
+    return _encode_cv_jpg_b64(strip, max_dim=900, quality=90)
+
+
+def _build_internet_and_local_ref_img():
+    """
+    Construye lámina BGR híbrida para Rol C (Comparador Patrones Internet + Alimentación Local):
+    - Fila superior: Fotos reales de equipos HVAC rooftop cacheadas.
+    - Fila inferior: Referencias locales doradas (SI:RTU vs NO:trampas) entrenadas por el usuario.
+    """
+    with _MEMORY_LOCK:
+        g_pos = list((ACTIVE_BANK.get("golden_examples", {}).get("positive") or [])[-4:])
+        g_neg = list((ACTIVE_BANK.get("golden_examples", {}).get("negative") or [])[-4:])
+    cache_sig = (
+        "img",
+        tuple((round(float(p.get("lat", 0)), 5), round(float(p.get("lon", 0)), 5)) for p in g_pos),
+        tuple((round(float(n.get("lat", 0)), 5), round(float(n.get("lon", 0)), 5)) for n in g_neg)
+    )
+    with _INTERNET_REF_LOCK:
+        if cache_sig in _INTERNET_REF_CACHE:
+            return _INTERNET_REF_CACHE[cache_sig]
+
+    os.makedirs(_EXTERNAL_REFS_DIR, exist_ok=True)
+    internet_imgs = []
+    cached_files = sorted(f for f in os.listdir(_EXTERNAL_REFS_DIR) if f.lower().endswith(".jpg")) if os.path.exists(_EXTERNAL_REFS_DIR) else []
+    for cf in cached_files[:3]:
+        try:
+            raw_cf = np.fromfile(os.path.join(_EXTERNAL_REFS_DIR, cf), dtype=np.uint8)
+            im = cv2.imdecode(raw_cf, cv2.IMREAD_COLOR) if raw_cf.size > 0 else None
+        except Exception:
+            im = None
+        if im is not None and im.size > 0:
+            internet_imgs.append((cf.replace(".jpg", ""), im))
+
+    if len(internet_imgs) < 2:
+        ref_queries = [
+            "commercial rooftop HVAC packaged unit aerial",
+            "Carrier Trane commercial rooftop unit aerial",
+            "rooftop skylight vs HVAC unit roof",
+        ]
+        for idx_dl, rq in enumerate(ref_queries, start=1):
+            try:
+                tu = f"https://tse2.mm.bing.net/th?q={urllib.parse.quote(rq)}&w=320&h=210&c=7&rs=1&p=0"
+                r_im = urllib.request.Request(tu, headers={"User-Agent": "Mozilla/5.0"})
+                with urllib.request.urlopen(r_im, timeout=4.5) as ir:
+                    raw = ir.read()
+                arr = np.frombuffer(raw, dtype=np.uint8)
+                bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if bgr is not None and bgr.size > 0:
+                    dest_p = os.path.join(_EXTERNAL_REFS_DIR, f"web_rtu_{idx_dl}.jpg")
+                    ok_w, buf_w = cv2.imencode(".jpg", cv2.resize(bgr, (320, 210), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
+                    if ok_w:
+                        with open(dest_p, "wb") as wf:
+                            wf.write(buf_w.tobytes())
+                    internet_imgs.append((f"WEB_RTU_{idx_dl}", bgr))
+            except Exception:
+                continue
+
+    golden_strip = build_golden_fewshot_strip(target_width=640)
+    rows_to_stack = []
+    if internet_imgs:
+        cw, ch = 208, 128
+        w_total = max(640, len(internet_imgs) * cw + 8)
+        web_row = np.full((ch + 24, w_total, 3), 16, dtype=np.uint8)
+        cv2.putText(web_row, "REFERENCIA INTERNET (EQUIPOS HVAC COMERCIALES REALES):", (8, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (56, 189, 248), 1, cv2.LINE_AA)
+        for idx, (_, im) in enumerate(internet_imgs[:3]):
+            tile = cv2.resize(im, (cw - 6, ch - 4), interpolation=cv2.INTER_AREA)
+            cv2.rectangle(tile, (0, 0), (cw - 7, ch - 5), (56, 189, 248), 2)
+            x0 = 4 + idx * cw
+            web_row[20:20 + ch - 4, x0:x0 + cw - 6] = tile
+        rows_to_stack.append(web_row)
+    if golden_strip is not None:
+        rows_to_stack.append(golden_strip)
+
+    if not rows_to_stack:
+        return None
+    combo = rows_to_stack[0]
+    for r_img in rows_to_stack[1:]:
+        combo = _compose_stacked_imgs(combo, r_img)
+    with _INTERNET_REF_LOCK:
+        if len(_INTERNET_REF_CACHE) >= 8:
+            _INTERNET_REF_CACHE.clear()
+        _INTERNET_REF_CACHE[cache_sig] = combo
+    return combo
+
+
+def build_internet_and_local_ref_sheet():
+    combo = _build_internet_and_local_ref_img()
+    if combo is None:
+        return None
+    return _encode_cv_jpg_b64(combo, max_dim=1150, quality=90)
+
+
+_ROLE_SHADOW_SCHEMA = {
+    "type": "ARRAY",
+    "items": {
+        "type": "OBJECT",
+        "properties": {
+            "id": {"type": "INTEGER"},
+            "is_rtu": {"type": "BOOLEAN"},
+            "has_3d_curb_shadow": {"type": "BOOLEAN"},
+            "cabinet_separated_from_shadow": {"type": "BOOLEAN"},
+            "flat_feature_type": {"type": "STRING"},
+            "fan_count": {"type": "INTEGER"},
+            "confidence": {"type": "INTEGER"},
+            "reason": {"type": "STRING"}
+        },
+        "required": ["id", "is_rtu", "has_3d_curb_shadow", "confidence"]
+    }
+}
+
+_ROLE_LOCAL_SIM_SCHEMA = {
+    "name": "RTULocalSimVerdict",
+    "strict": True,
+    "schema": {
+        "type": "OBJECT",
+        "properties": {
+            "items": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "id": {"type": "INTEGER"},
+                        "is_rtu": {"type": "BOOLEAN"},
+                        "pos_match_similarity": {"type": "INTEGER"},
+                        "neg_trap_match": {"type": "STRING"},
+                        "fan_count": {"type": "INTEGER"},
+                        "confidence": {"type": "INTEGER"},
+                        "reason": {"type": "STRING"}
+                    },
+                    "required": ["id", "is_rtu", "pos_match_similarity", "neg_trap_match", "fan_count", "confidence"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        "required": ["items"],
+        "additionalProperties": False
+    }
+}
+
+_ROLE_INTERNET_LOCAL_SCHEMA = {
+    "name": "RTUInternetLocalVerdict",
+    "strict": True,
+    "schema": {
+        "type": "OBJECT",
+        "properties": {
+            "items": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "id": {"type": "INTEGER"},
+                        "is_rtu": {"type": "BOOLEAN"},
+                        "category": {"type": "STRING"},
+                        "accessory_variant": {"type": "STRING"},
+                        "fan_count": {"type": "INTEGER"},
+                        "confidence": {"type": "INTEGER"},
+                        "reason": {"type": "STRING"}
+                    },
+                    "required": ["id", "is_rtu", "category", "fan_count", "confidence"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        "required": ["items"],
+        "additionalProperties": False
+    }
+}
+
+_ROLE_COMPILER_MISTRAL_SCHEMA = {
+    "name": "RTUCompilerVerdict",
+    "strict": True,
+    "schema": {
+        "type": "OBJECT",
+        "properties": {
+            "items": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "id": {"type": "INTEGER"},
+                        "decision": {"type": "STRING", "enum": ["approve", "reject", "doubtful_captcha"]},
+                        "physical_sanity_ok": {"type": "BOOLEAN"},
+                        "final_fan_count": {"type": "INTEGER"},
+                        "accessory_variant": {"type": "STRING"},
+                        "confidence": {"type": "INTEGER"},
+                        "reason": {"type": "STRING"}
+                    },
+                    "required": ["id", "decision", "physical_sanity_ok", "final_fan_count", "confidence", "reason"],
+                    "additionalProperties": False
+                }
+            }
+        },
+        "required": ["items"],
+        "additionalProperties": False
+    }
+}
+
+
+def _invoke_role_provider(provider_key, prompt, b64_images, ai_keys, system_prompt, gemini_schema=None, openai_schema=None, thinking_budget=None, max_tokens=2200, reasoning_cfg=None, temperature=0.04, top_p=0.12):
+    """Despacha una llamada especializada de rol visual con parámetros ajustados por proveedor."""
+    p_low = provider_key.lower()
+    with _MEMORY_LOCK:
+        cfgs = copy.deepcopy(ACTIVE_BANK.get("ai_provider_configs") or {})
+    if p_low == "gemini" and ai_keys.get("gemini"):
+        return _call_gemini_vision_json(
+            b64_images, prompt, ai_keys["gemini"],
+            deep_thinking=(thinking_budget is not None and thinking_budget >= 256),
+            custom_schema=gemini_schema, system_prompt=system_prompt,
+            thinking_budget=thinking_budget, temperature=temperature
+        )
+    if p_low == "groq" and ai_keys.get("groq"):
+        models = _prioritize_configured_model("groq", _resolve_groq_models(ai_keys["groq"]))
+        use_json = bool((cfgs.get("groq") or {}).get("jsonObjectSupported", True))
+        return _call_openai_compat_vision(
+            "https://api.groq.com/openai/v1/chat/completions",
+            models, b64_images, prompt, ai_keys["groq"], None, use_json,
+            system_prompt=system_prompt, max_tokens=max_tokens,
+            json_schema_cfg=openai_schema, temperature=temperature, provider_tag="groq", top_p=top_p
+        )
+    if p_low == "openrouter" and ai_keys.get("openrouter"):
+        models = _prioritize_configured_model("openrouter", _resolve_openrouter_models(ai_keys["openrouter"]))
+        use_json = bool((cfgs.get("openrouter") or {}).get("jsonObjectSupported", True))
+        return _call_openai_compat_vision(
+            "https://openrouter.ai/api/v1/chat/completions",
+            models, b64_images, prompt, ai_keys["openrouter"],
+            {"HTTP-Referer": "http://localhost:8089", "X-Title": "HVAC Rooftop Locator"},
+            use_json, system_prompt=system_prompt, max_tokens=max_tokens,
+            reasoning_cfg=reasoning_cfg or {"effort": "minimal", "max_tokens": 180},
+            json_schema_cfg=openai_schema, temperature=temperature, provider_tag="openrouter", top_p=top_p
+        )
+    if p_low == "mistral" and ai_keys.get("mistral"):
+        models = _prioritize_configured_model("mistral", _resolve_mistral_models(ai_keys["mistral"]))
+        use_json = bool((cfgs.get("mistral") or {}).get("jsonObjectSupported", True))
+        return _call_openai_compat_vision(
+            "https://api.mistral.ai/v1/chat/completions",
+            models, b64_images, prompt, ai_keys["mistral"], None,
+            use_json, system_prompt=system_prompt, max_tokens=max_tokens,
+            json_schema_cfg=openai_schema, temperature=temperature, provider_tag="mistral", top_p=top_p
+        )
+    return [], "unconfigured"
+
+
+def _assign_4_role_plan(ai_keys):
+    """
+    Asigna las 4 APIs a sus roles especializados evitando auto-sesgo en Rol D:
+    - Rol A (Sombras 3D): Gemini
+    - Rol B (Similitud Entrenada Localmente): Groq
+    - Rol C (Patrones Internet + Alimentación Local): OpenRouter
+    - Rol D (Compilador & Validador Cruzado): Mistral (nunca repite Rol A si hay otro proveedor sano)
+    """
+    avail = [k for k in ("gemini", "groq", "openrouter", "mistral") if ai_keys.get(k) and not _is_provider_cooled(k)]
+    if not avail:
+        avail = [k for k in ("gemini", "groq", "openrouter", "mistral") if ai_keys.get(k)]
+    if not avail:
+        return {}
+    plan = {}
+    plan["shadow"] = "gemini" if "gemini" in avail else ("openrouter" if "openrouter" in avail else ("mistral" if "mistral" in avail else "groq"))
+    plan["localSim"] = "groq" if "groq" in avail else ("openrouter" if "openrouter" in avail and plan["shadow"] != "openrouter" else None)
+    plan["internetLocal"] = (
+        "openrouter" if "openrouter" in avail
+        else ("mistral" if "mistral" in avail and len(avail) >= 2
+              else ("gemini" if "gemini" in avail and len(avail) == 1 else (avail[0] if len(avail) == 1 else None)))
+    )
+    distinct_judges = [p for p in ("mistral", "groq", "openrouter", "gemini") if p in avail and p != plan["shadow"]]
+    if distinct_judges:
+        plan["compiler"] = distinct_judges[0]
+    else:
+        plan["compiler"] = avail[0]
+    plan["singleProviderMode"] = (len(avail) == 1)
+    return plan
+
+
+def _normalize_vote_map(provider_outputs, valid_idx_set):
+    votes_by_idx = {idx: [] for idx in valid_idx_set}
+    responders = sorted(provider_outputs.keys())
+    for prov, (items, model_used) in provider_outputs.items():
+        for obj in items:
+            if not isinstance(obj, dict) or obj.get("id") is None:
+                continue
+            try:
+                idx0 = int(str(obj["id"]).lstrip("#")) - 1
+            except Exception:
+                continue
+            if idx0 not in valid_idx_set:
+                continue
+            cat = str(obj.get("category") or ("rtu_package" if obj.get("is_rtu", True) else str(obj.get("flat_feature_type") or obj.get("neg_trap_match") or "false_positive"))).lower()
+            is_rtu = bool(obj.get("is_rtu", cat == "rtu_package"))
+            if cat not in ("rtu_package", "none", ""):
+                is_rtu = is_rtu and (cat == "rtu_package")
+            votes_by_idx[idx0].append({
+                "provider": prov,
+                "model": model_used,
+                "is_rtu": is_rtu,
+                "category": cat,
+                "fan_count": max(0, int(obj.get("fan_count") or 0)),
+                "accessory_variant": str(obj.get("accessory_variant") or obj.get("matched_manufacturer_pattern") or "").strip(),
+                "shadow_filtered": bool(obj.get("shadow_present", obj.get("has_3d_curb_shadow", False))),
+                "pos_sim": int(obj.get("pos_match_similarity") or 0),
+                "neg_match": str(obj.get("neg_trap_match") or obj.get("flat_feature_type") or "").strip(),
+                "reason": str(obj.get("reason") or "")[:120],
+                "confidence": max(40, min(99, int(obj.get("confidence") or 85)))
+            })
+    return votes_by_idx, responders
+
+
+def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, learned_std, learned_traps, train_sess, pos_cnt, local_sim_img, internet_ref_img, pr_rel):
+    """Ejecuta las Etapas 1 (Roles A/B/C en paralelo) y 2 (Rol D Compilador) sobre un lote nítido de <=10 candidatos."""
+    cand_sheet_bgr, tel_lines = _build_dual_layer_sheet(
+        candidates, batch_idxs, include_4x_center=False, include_golden_header=False, max_dim=1560, return_sheet=True
+    )
+    b64_cand_clean = _encode_cv_jpg_b64(cand_sheet_bgr, max_dim=1560, quality=94) if cand_sheet_bgr is not None else None
+    if not b64_cand_clean:
+        return {}, set(), {}, {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
+
+    b64_b_stacked = (
+        _encode_cv_jpg_b64(_compose_stacked_imgs(local_sim_img, cand_sheet_bgr), max_dim=1520, quality=92)
+        if local_sim_img is not None else b64_cand_clean
+    )
+    b64_c_stacked = (
+        _encode_cv_jpg_b64(_compose_stacked_imgs(internet_ref_img, cand_sheet_bgr), max_dim=1520, quality=92)
+        if internet_ref_img is not None else b64_cand_clean
+    )
+
+    role_outputs = {}
+    roles_used = {}
+    stage1_futs = {}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+    try:
+        # ROL A: Especialista en Sombras 3D, Solar DSM y Alineación (Gemini — topK=1, topP=0.15, thinking=512)
+        if plan.get("shadow"):
+            p_shadow = (
+                "ROLE A — 3D ELEVATION, CAST SHADOW & ALIGNMENT SPECIALIST:\n"
+                "Inspect ONLY candidate tiles #1..#N (LEFT: natural RGB Zoom-21, RIGHT: radiometric+Canny relief).\n"
+                "Evaluate physical 3D cues (Solar3D DSM height when available, SunVec solar shadow asymmetry, AlignErr to roof walls):\n"
+                "1) TRUE RTU: Solid opaque metal cabinet (parallel to building axes, low AlignErr) with directional sun shadow (SunVec=MATCH or high Shadow) and/or fan grilles / positive Solar3D height.\n"
+                "2) REJECT: Flat membrane seams, painted markings, translucent specular glare skylights without solid curb height, or bare standalone shadows without raised steel box.\n"
+                "Telemetry:\n" + "\n".join(tel_lines) + "\n"
+                'Return JSON array: [{"id": 1, "is_rtu": true, "has_3d_curb_shadow": true, "cabinet_separated_from_shadow": true, "flat_feature_type": "none"|"seam"|"skylight"|"bare_shadow"|"exhaust_fan", "fan_count": 2, "confidence": 92, "reason": "raised steel cabinet with consistent sun shadow"}]'
+            )
+            sys_a = "You are a photogrammetry specialist strictly analyzing 3D solar elevation, directional cast shadows and structural curb alignment versus flat 2D roof artifacts."
+            stage1_futs["Rol A (Sombras)"] = (
+                plan["shadow"],
+                pool.submit(
+                    _invoke_role_provider, plan["shadow"], p_shadow, b64_cand_clean, ai_keys, sys_a,
+                    gemini_schema=_ROLE_SHADOW_SCHEMA, thinking_budget=512, temperature=0.0, top_p=0.1
+                )
+            )
+
+        # ROL B: Especialista en Similitud Local ONNX + Nyström RBF (Groq — imagen única apilada + Schema)
+        if plan.get("localSim"):
+            p_local = (
+                "ROLE B — LOCAL TRAINED ONNX+RBF EQUIPMENT SIMILARITY SPECIALIST:\n"
+                + ("TOP SECTION shows LOCALLY FED Golden Examples ([SI:RTU] accepted/moved by user vs [NO:...] rejected traps).\nBOTTOM SECTION shows candidate cells #1..#N.\n" if local_sim_img is not None else "Cells #1..#N show candidate equipment.\n")
+                + f"Local Neural+Physical DB ({train_sess} trainings, {pos_cnt} confirmed RTUs): typical RTU area {learned_area:.0f}±{learned_std:.0f} sqft. Known local traps: [{learned_traps}].\n"
+                "Telemetry (MLProb comes from MobileNetV2 ONNX + HOG/HSV + Nyström-RBF OOF model; also check RowAligned & ALScore):\n" + "\n".join(tel_lines) + "\n"
+                "Judge strictly by morphological similarity to our locally accepted RTUs vs locally rejected traps.\n"
+                'Return JSON: {"items": [{"id": 1, "is_rtu": true, "pos_match_similarity": 88, "neg_trap_match": "none"|"shadow"|"skylight"|"roof_seam"|"exhaust_fan", "fan_count": 2, "confidence": 90, "reason": "matches local confirmed RTU pattern"}]}'
+            )
+            sys_b = "You specialize strictly in visual similarity matching against our locally trained positive RTU examples, MobileNetV2+RBF local classifier, and locally rejected false positives."
+            stage1_futs["Rol B (Similitud Local)"] = (
+                plan["localSim"],
+                pool.submit(
+                    _invoke_role_provider, plan["localSim"], p_local, b64_b_stacked, ai_keys, sys_b,
+                    openai_schema=_ROLE_LOCAL_SIM_SCHEMA, max_tokens=1500, temperature=0.0, top_p=0.1
+                )
+            )
+
+        # ROL C: Comparador Patrones Internet + Multi-Fecha + SAHI-WBF (OpenRouter — imagen única apilada)
+        if plan.get("internetLocal"):
+            p_web = (
+                "ROLE C — INTERNET HVAC REFERENCE + MULTI-DATE PERSISTENCE COMPARATOR:\n"
+                + ("TOP SECTION displays REAL commercial packaged rooftop HVAC photos + local [SI:RTU]/[NO:...] examples.\nBOTTOM SECTION shows candidate cells #1..#N.\n" if internet_ref_img is not None else "Inspect candidate cells #1..#N against standard Carrier/Trane/Lennox/AAON rooftop profiles and multi-date aerial persistence.\n")
+                + f"User local profile: ~{learned_area:.0f} sqft mean. Telemetry + MultiDate (Esri+NJGIN+Wayback) + ASHRAE match:\n" + "\n".join(tel_lines) + "\n"
+                "Compare cabinet geometry, condenser grilles, economizer hoods/hail guards and multi-date structural persistence against real HVAC photos and local examples.\n"
+                'Return JSON: {"items": [{"id": 1, "is_rtu": true, "category": "rtu_package"|"skylight"|"exhaust_fan"|"solar"|"shadow"|"roof_seam", "accessory_variant": "Carrier/Trane Std"|"Economizer Hood"|"Hail Guard"|"Curb Screen", "fan_count": 2, "confidence": 89, "reason": "matches commercial packaged RTU pattern"}]}'
+            )
+            sys_c = "You compare candidate aerial rooftop objects simultaneously against real commercial HVAC reference photos, multi-date persistence, and user-trained local examples."
+            stage1_futs["Rol C (Internet+Local)"] = (
+                plan["internetLocal"],
+                pool.submit(
+                    _invoke_role_provider, plan["internetLocal"], p_web, b64_c_stacked, ai_keys, sys_c,
+                    openai_schema=_ROLE_INTERNET_LOCAL_SCHEMA, max_tokens=2000,
+                    reasoning_cfg={"effort": "minimal", "max_tokens": 180}, temperature=0.05, top_p=0.2
+                )
+            )
+
+        # Espera adaptativa: da 4.5s extra si Rol C (OpenRouter) sigue activo para evitar fallback secuencial innecesario
+        t_start = time.time()
+        futs_map = {fut: (rname, pkey) for rname, (pkey, fut) in stage1_futs.items()}
+        pending = set(futs_map.keys())
+        while pending and (time.time() - t_start) < 13.5:
+            rem = max(0.2, 13.5 - (time.time() - t_start))
+            c_still_pending = any(futs_map[f][0] == "Rol C (Internet+Local)" for f in pending)
+            wait_slice = min(rem, 4.5 if c_still_pending else 2.2) if len(role_outputs) >= 2 else rem
+            done, pending = concurrent.futures.wait(pending, timeout=wait_slice, return_when=concurrent.futures.FIRST_COMPLETED)
+            if not done:
+                if len(role_outputs) >= 2:
+                    break
+                continue
+            for f in done:
+                rname, pkey = futs_map[f]
+                try:
+                    items, model_used = f.result(timeout=0.1)
+                    if items:
+                        role_outputs[rname] = (items, model_used)
+                        roles_used[rname] = f"{pkey.title()} ({model_used})"
+                except Exception:
+                    pass
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+    # Fallback Rol C (sin auto-juez: preferir Groq primero antes que duplicar Gemini)
+    if "Rol C (Internet+Local)" not in role_outputs and not plan.get("singleProviderMode"):
+        fb_c = next((p for p in ("groq", "gemini") if ai_keys.get(p) and not _is_provider_cooled(p) and p != plan.get("localSim")), None)
+        if fb_c is None:
+            fb_c = next((p for p in ("gemini", "groq") if ai_keys.get(p) and not _is_provider_cooled(p)), None)
+        if fb_c:
+            p_web_fb = (
+                "ROLE C (FALLBACK) — INTERNET HVAC REFERENCE + LOCAL FED PATTERN COMPARATOR:\n"
+                + ("TOP SECTION shows internet HVAC reference photos + locally trained examples. BOTTOM SECTION shows candidate cells #1..#N.\n" if internet_ref_img is not None else "")
+                + f"Compare cabinet geometry, condenser grilles & economizer hoods against internet RTUs + local mean ~{learned_area:.0f} sqft.\n"
+                + "Telemetry:\n" + "\n".join(tel_lines) + "\n"
+                'Return JSON: {"items": [{"id": 1, "is_rtu": true, "category": "rtu_package"|"skylight"|"exhaust_fan"|"shadow", "accessory_variant": "Carrier/Trane Std"|"Economizer Hood"|"Hail Guard", "fan_count": 2, "confidence": 89, "reason": "internet+local match"}]}'
+            )
+            c_fb_items, c_fb_mod = _invoke_role_provider(
+                fb_c, p_web_fb, b64_c_stacked, ai_keys,
+                "Compare candidate aerial objects against real internet HVAC reference photos and user-trained local examples.",
+                openai_schema=_ROLE_INTERNET_LOCAL_SCHEMA if fb_c != "gemini" else None,
+                thinking_budget=0 if fb_c == "gemini" else None, max_tokens=1600, temperature=0.04, top_p=0.15
+            )
+            if c_fb_items:
+                role_outputs["Rol C (Internet+Local)"] = (c_fb_items, c_fb_mod)
+                roles_used["Rol C (Internet+Local)"] = f"{fb_c.title()} ({c_fb_mod})"
+
+    valid_set = set(batch_idxs)
+    votes_by_idx, responders = _normalize_vote_map(role_outputs, valid_set)
+
+    # --- ETAPA 2: ROL D (Compilador Independiente, alineado al lote completo <=10) ---
+    def _prov_acc_str(prov_lbl):
+        key_match = next((k for k in pr_rel.keys() if k.lower() in prov_lbl.lower()), None)
+        if not key_match:
+            return ""
+        st = pr_rel[key_match]
+        tot = int(st.get("right", 0)) + int(st.get("wrong", 0))
+        if tot < 3:
+            return f", wt={float(st.get('weight', 1.0)):.2f}"
+        pct = int(round(100.0 * st["right"] / float(tot)))
+        return f", Acc:{pct}%"
+
+    compiler_decisions = {}
+    compiler_prov = plan.get("compiler")
+    compiler_used_prov = None
+    compiler_ran = False
+    if responders:
+        b64_4x, _ = _build_dual_layer_sheet(candidates, batch_idxs, include_4x_center=True, include_golden_header=True, max_dim=1600)
+        if b64_4x:
+            summary_rows = []
+            for idx0 in batch_idxs:
+                cand = candidates[idx0]
+                rv = votes_by_idx.get(idx0, [])
+                role_txt = "; ".join(
+                    f"{v['provider']}({roles_used.get(v['provider'], '')}{_prov_acc_str(roles_used.get(v['provider'], v['provider']))}):{'RTU' if v['is_rtu'] else v['category']}({v['confidence']}%)"
+                    for v in rv
+                ) or "NoVotes"
+                _, _, _, _, _, ash_pct = classify_against_reference_atlas(cand["lengthFt"], cand["widthFt"], cand["areaSqFt"], cand.get("_z21_fans", 0))
+                summary_rows.append(
+                    f"#{idx0 + 1}: [{role_txt}] | Geom={cand['lengthFt']}x{cand['widthFt']}ft ({cand['areaSqFt']}sqft, localMean={learned_area:.0f}), Z21Fans={cand.get('_z21_fans', 0)}, ShadowDrop={int(cand.get('extShadowDrop', 0))}, ASHRAE={ash_pct}%, {_format_cand_telemetry_extras(cand, learned_area)}"
+                )
+            p_compile = (
+                "ROLE D — CHIEF COMPILER & CROSS-VALIDATOR:\n"
+                "You receive findings from Role A (3D Shadows/Solar), Role B (Local Trained ONNX+RBF Similarity), and Role C (Internet + Multi-Date Reference) WITH each provider's historical accuracy, plus 4x Center Zoom imagery & full SOTA telemetry (MLProb ONNX+RBF, Solar3D DSM height, MultiDate persistence, AlignErr, RowAligned).\n"
+                "TOP HEADER shows REFERENCIA DORADA ([SI:RTU] vs [NO:...]); cells #1..#N show (RGB | Radiometric | 4x Center Zoom).\n"
+                "Candidate Compilation Table:\n" + "\n".join(summary_rows) + "\n"
+                "YOUR JOB (HIGH WEIGHT ON LOCAL ONNX+RBF + 3D PHYSICS):\n"
+                "1) Give HIGH AUTHORITY to MLProb(ONNX+RBF) + ALScore + Solar3D: if MLProb <= 32% and Z21Fans == 0 (or Solar3D < 0.5ft without fans), REJECT unless clear 3D multi-fan steel cabinet.\n"
+                "2) Do NOT over-reject genuine compact commercial RTUs (35-75 sqft) when Z21Fans >= 1 or (MLProb >= 55% and MultiDate >= 50%).\n"
+                "3) Cross-check where Roles A, B, and C agree, weighting higher historical Acc% providers and physical alignment/row collinearity.\n"
+                "4) Use 'doubtful_captcha' ONLY when genuine ambiguity remains.\n"
+                'Return JSON: {"items": [{"id": 1, "decision": "approve"|"reject"|"doubtful_captcha", "physical_sanity_ok": true, "final_fan_count": 2, "accessory_variant": "Standard Cabinet", "confidence": 94, "reason": "A+B+C agree + matches local ONNX+RBF model & 3D curb shadow"}]}'
+            )
+            sys_d = "You are Chief HVAC Photogrammetry Compiler cross-validating three specialist AI reports against local ground-truth examples and physical constraints."
+            shadow_prov = plan.get("shadow")
+            compiler_candidates = []
+            # Anti-auto-sesgo: no permitir que Rol D repita al proveedor de Rol A si existe otro proveedor distinto disponible
+            distinct_order = [cp for cp in ([compiler_prov] + ["mistral", "groq", "openrouter"]) if cp and cp != shadow_prov]
+            for cp_cand in (distinct_order or [compiler_prov, "gemini"]):
+                if cp_cand and ai_keys.get(cp_cand) and not _is_provider_cooled(cp_cand) and cp_cand not in compiler_candidates:
+                    compiler_candidates.append(cp_cand)
+            if not compiler_candidates and shadow_prov and ai_keys.get(shadow_prov) and not _is_provider_cooled(shadow_prov):
+                compiler_candidates.append(shadow_prov)
+
+            for cp_cand in compiler_candidates:
+                c_items, c_model = _invoke_role_provider(
+                    cp_cand, p_compile, b64_4x, ai_keys, sys_d,
+                    openai_schema=_ROLE_COMPILER_MISTRAL_SCHEMA if cp_cand != "gemini" else None,
+                    thinking_budget=512 if cp_cand == "gemini" else None,
+                    max_tokens=2200, temperature=0.0, top_p=0.1
+                )
+                if c_items:
+                    compiler_ran = True
+                    compiler_used_prov = cp_cand
+                    roles_used["Rol D (Compilador)"] = f"{cp_cand.title()} ({c_model})"
+                    for obj in c_items:
+                        if not isinstance(obj, dict) or obj.get("id") is None:
+                            continue
+                        try:
+                            idx0 = int(str(obj["id"]).lstrip("#")) - 1
+                        except Exception:
+                            continue
+                        if idx0 in valid_set:
+                            compiler_decisions[idx0] = obj
+                    break
+
+    if not responders and not compiler_ran:
+        return {}, set(), roles_used, {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
+
+    distinct_providers = {roles_used[r].split(" ")[0] for r in roles_used if roles_used.get(r)}
+    is_single_prov = len(distinct_providers) <= 1
+
+    batch_decisions = {}
+    unanimous_cnt = 0
+    debated_cnt = 0
+    resolved_yes_cnt = 0
+    confirmed_cnt = 0
+
+    for i in batch_idxs:
+        cand = candidates[i]
+        votes = votes_by_idx.get(i, [])
+        yes_v = [v for v in votes if v["is_rtu"]]
+        no_v = [v for v in votes if not v["is_rtu"]]
+        al_delta = cand.get("_al_delta", 0.0)
+        z21_fans = cand.get("_z21_fans", 0)
+        comp = compiler_decisions.get(i)
+
+        roles_short = sorted({v["provider"] for v in yes_v})
+        ai_fans = [v["fan_count"] for v in yes_v if v["fan_count"] > 0]
+        if comp and int(comp.get("final_fan_count") or 0) > 0:
+            ai_fans.append(int(comp["final_fan_count"]))
+        fused_fans = max(z21_fans, int(round(float(np.median(ai_fans))))) if ai_fans else z21_fans
+
+        ml_prob_pct = float(cand.get("_ml_prob", 50.0))
+        phys_sane = True
+        if cand["areaSqFt"] > 110.0 and fused_fans == 0 and cand.get("extShadowDrop", 0) < 28.0 and al_delta < 12.0:
+            phys_sane = False
+        if z21_fans == 0 and ml_prob_pct < 32.0 and al_delta < 0.0:
+            phys_sane = False
+        if comp is not None and comp.get("physical_sanity_ok") is False and al_delta < 16.0:
+            phys_sane = False
+
+        if comp is not None:
+            dec = str(comp.get("decision") or "").lower()
+            comp_conf = max(50, min(99, int(comp.get("confidence") or 88)))
+            if is_single_prov:
+                comp_conf = min(92, comp_conf)
+            if dec == "approve" and phys_sane:
+                confirmed_cnt += 1
+                if len(yes_v) == len(votes) and len(votes) >= 2 and not is_single_prov:
+                    unanimous_cnt += 1
+                else:
+                    debated_cnt += 1
+                    resolved_yes_cnt += 1
+                badge_lbl = (
+                    f"Evaluación Única ({(compiler_used_prov or compiler_prov).title()})"
+                    if is_single_prov else f"Rol D Compilador ({len(yes_v)}/{max(1, len(votes))} Roles OK)"
+                )
+                batch_decisions[i] = {
+                    "keep": True,
+                    "fans": fused_fans,
+                    "confidence": comp_conf if is_single_prov else max(88, comp_conf),
+                    "badge": badge_lbl,
+                    "providers": sorted(set(roles_short + ([f"Compilador:{(compiler_used_prov or compiler_prov).title()}"] if (compiler_used_prov or compiler_prov) else []))),
+                    "accessoryVariant": str(comp.get("accessory_variant") or "Gabinete Estándar"),
+                    "shadowFiltered": any(v.get("shadow_filtered") for v in votes)
+                }
+                continue
+            elif dec == "reject" and al_delta < 18.0:
+                debated_cnt += 1
+                batch_decisions[i] = {"keep": False, "doubtful": False, "badge": f"Rechazada Compilador ({comp.get('reason', '')[:32]})"}
+                continue
+            elif dec == "doubtful_captcha":
+                debated_cnt += 1
+                batch_decisions[i] = {
+                    "keep": False, "doubtful": True,
+                    "doubtReason": f"Rol D Dudoso ({len(yes_v)}✓ vs {len(no_v)}✕)",
+                    "aiPreVotes": {v["provider"]: bool(v["is_rtu"]) for v in votes},
+                    "aiPreSummary": f"Roles {len(yes_v)}/{len(votes)}"
+                }
+                continue
+
+        if not votes:
+            debated_cnt += 1
+            batch_decisions[i] = {
+                "keep": False, "doubtful": True,
+                "doubtReason": "Sin confirmación IA (dudoso CV)",
+                "aiPreVotes": {}, "aiPreSummary": "CV dudoso"
+            }
+        elif len(yes_v) == len(votes) and len(votes) >= 2 and min(v["confidence"] for v in yes_v) >= 82 and phys_sane and not is_single_prov:
+            unanimous_cnt += 1
+            confirmed_cnt += 1
+            avg_c = sum(v["confidence"] for v in yes_v) / len(yes_v)
+            variants = [v["accessory_variant"] for v in yes_v if v.get("accessory_variant")]
+            batch_decisions[i] = {
+                "keep": True, "fans": fused_fans,
+                "confidence": max(93, min(99, int(round(avg_c + 2)))),
+                "badge": f"Consenso {len(yes_v)}/{len(votes)} Roles",
+                "providers": roles_short,
+                "accessoryVariant": variants[0] if variants else "Gabinete Estándar",
+                "shadowFiltered": any(v.get("shadow_filtered") for v in votes)
+            }
+        elif len(no_v) == len(votes) and al_delta < 16.0:
+            debated_cnt += 1
+            batch_decisions[i] = {"keep": False, "doubtful": False, "badge": f"Descartada {len(no_v)}/{len(votes)} Roles"}
+        else:
+            debated_cnt += 1
+            yes_wt = sum(float((pr_rel.get(v["provider"]) or {}).get("weight", 1.0)) for v in yes_v)
+            no_wt = sum(float((pr_rel.get(v["provider"]) or {}).get("weight", 1.0)) for v in no_v)
+            if (yes_wt > no_wt + 0.15 or al_delta >= 18.0) and phys_sane:
+                resolved_yes_cnt += 1
+                confirmed_cnt += 1
+                avg_c = sum(v["confidence"] for v in yes_v) / max(1, len(yes_v))
+                batch_decisions[i] = {
+                    "keep": True, "fans": fused_fans,
+                    "confidence": min(91 if is_single_prov else 97, max(82, int(round(avg_c)))),
+                    "badge": f"Evaluación Única" if is_single_prov else f"Consenso Compilado {len(yes_v)}/{len(votes)}",
+                    "providers": roles_short,
+                    "accessoryVariant": "Gabinete Estándar",
+                    "shadowFiltered": any(v.get("shadow_filtered") for v in votes)
+                }
+            else:
+                batch_decisions[i] = {
+                    "keep": False, "doubtful": True,
+                    "doubtReason": f"Duda entre Roles ({len(yes_v)}✓ vs {len(no_v)}✕)",
+                    "aiPreVotes": {v["provider"]: bool(v["is_rtu"]) for v in votes},
+                    "aiPreSummary": f"Roles {len(yes_v)}/{len(votes)}"
+                }
+
+    used_provs = set(responders)
+    if compiler_ran and (compiler_used_prov or compiler_prov):
+        used_provs.add((compiler_used_prov or compiler_prov).title())
+    metrics = {"unanimous": unanimous_cnt, "debated": debated_cnt, "resolved_yes": resolved_yes_cnt, "confirmed": confirmed_cnt}
+    return batch_decisions, used_provs, roles_used, metrics
+
+
+def run_super_consensus_3_phases(candidates, ai_keys):
+    """
+    ORQUESTADOR PAGINADO DE 4 ROLES ESPECIALIZADOS (lotes de <=10 candidatos, hasta 40 equipos por azotea):
+    - Etapa 1 (Paralela): Rol A (Gemini Sombras 3D) | Rol B (Groq Similitud Local) | Rol C (OpenRouter Internet+Local)
+    - Etapa 2 (Compilación independiente): Rol D (Mistral / distinto a Rol A)
+    """
+    if not candidates or not ai_keys:
+        return {}, {
+            "enabled": False, "providers": [], "rolesUsed": {},
+            "phase1Unanimous": 0, "phase2Debated": 0, "phase2ResolvedYes": 0, "phase3Confirmed": 0, "batchesEvaluated": 0
+        }
+
+    plan = _assign_4_role_plan(ai_keys)
+    if not plan:
+        return {}, {
+            "enabled": False, "providers": [], "rolesUsed": {},
+            "phase1Unanimous": 0, "phase2Debated": 0, "phase2ResolvedYes": 0, "phase3Confirmed": 0, "batchesEvaluated": 0
+        }
+
+    max_eval = min(40, len(candidates))
+    eval_cands = candidates[:max_eval]
+    esri_cache = _prefetch_esri_z19_tiles([(c["lat"], c["lon"]) for c in eval_cands])
+    for cand in eval_cands:
+        cand["_esri_ok"] = bool(check_esri_external_persistence(cand["lat"], cand["lon"], esri_tile_cache=esri_cache, cand_dict=cand)[0])
+
+    with _MEMORY_LOCK:
+        learned_traps = ", ".join(ACTIVE_BANK.get("self_evolution", {}).get("trapWarnings", [])) or "shadow, skylight, roof_seam"
+        learned_area = ACTIVE_BANK.get("adaptive_weights", {}).get("learned_area_mean", 68.0)
+        learned_std = ACTIVE_BANK.get("adaptive_weights", {}).get("learned_area_std", 42.0)
+        train_sess = ACTIVE_BANK.get("training_sessions_count", 0)
+        pos_cnt = len(ACTIVE_BANK.get("positive_samples", []))
+        pr_rel = copy.deepcopy(ACTIVE_BANK.get("adaptive_weights", {}).get("ai_provider_reliability", {}))
+
+    local_sim_img = _build_local_similarity_img() if plan.get("localSim") else None
+    internet_ref_img = _build_internet_and_local_ref_img() if plan.get("internetLocal") else None
+
+    batch_size = 10
+    batches = [list(range(s, min(max_eval, s + batch_size))) for s in range(0, max_eval, batch_size)]
+
+    final_decisions = {}
+    all_providers = set()
+    merged_roles_used = {}
+    totals = {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
+
+    def _run_b(b_idxs):
+        return _run_consensus_batch(
+            candidates, b_idxs, ai_keys, plan, learned_area, learned_std,
+            learned_traps, train_sess, pos_cnt, local_sim_img, internet_ref_img, pr_rel
+        )
+
+    if len(batches) == 1:
+        b_res = [_run_b(batches[0])]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(2, len(batches))) as b_pool:
+            b_res = list(b_pool.map(_run_b, batches))
+
+    for dec_map, prov_set, r_used, mets in b_res:
+        final_decisions.update(dec_map)
+        all_providers.update(prov_set)
+        merged_roles_used.update(r_used)
+        for mk in totals:
+            totals[mk] += mets[mk]
+
+    return final_decisions, {
+        "enabled": True,
+        "providers": sorted(all_providers),
+        "rolesUsed": merged_roles_used,
+        "phase1Unanimous": totals["unanimous"],
+        "phase2Debated": totals["debated"],
+        "phase2ResolvedYes": totals["resolved_yes"],
+        "phase3Confirmed": totals["confirmed"],
+        "batchesEvaluated": len(batches),
+    }
+
+
+def fuse_jury_votes(votes, z21_fans, cv_score, al_delta):
+    """Compatibilidad unitaria rápida sobre votos de jurado."""
+    if not votes:
+        return True, z21_fans, min(98, int(max(65, min(98, cv_score)))), None
+    yes_v = [v for v in votes if v["is_rtu"]]
+    no_v = [v for v in votes if not v["is_rtu"]]
+    total_v = len(votes)
+    yes_names = [v["provider"] for v in yes_v]
+    if len(no_v) > len(yes_v) and al_delta < 20.0:
+        return False, z21_fans, 0, f"Rechazada por {len(no_v)}/{total_v} IAs"
+    if len(yes_v) == len(no_v) and z21_fans == 0 and cv_score < 74.0 and al_delta < 10.0:
+        return False, z21_fans, 0, f"Empate {len(yes_v)}/{total_v} sin ventiladores Z21"
+    ai_fans_list = [v["fan_count"] for v in yes_v if v["fan_count"] > 0]
+    fused_fans = max(z21_fans, int(round(float(np.median(ai_fans_list))))) if ai_fans_list else z21_fans
+    avg_conf = sum(v["confidence"] for v in yes_v) / max(1, len(yes_v)) if yes_v else 75
+    if len(yes_v) == total_v and total_v >= 2:
+        return True, fused_fans, max(96, min(99, int(round(avg_conf + 3)))), f"Consenso {total_v}/{total_v} IAs ({' + '.join(yes_names)})"
+    if total_v >= 2:
+        return True, fused_fans, max(84, min(97, int(round(avg_conf)))), f"Jurado {len(yes_v)}/{total_v} IAs ({' + '.join(yes_names)})"
+    return True, fused_fans, max(82, min(97, int(round((avg_conf + cv_score) / 2.0)))), (f"Verificada por {yes_names[0]}" if yes_names else "CV Z21")
+
+
+def _query_moondream_support(crop_bgr, api_key):
+    """Consulta Moondream Cloud (/v1/detect + /v1/point fans + /v1/query) como soporte visual de dudas."""
+    api_key = (api_key or "").strip()
+    if not api_key or crop_bgr is None or crop_bgr.size == 0:
+        return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": "Sin clave o imagen"}
+    b64 = _encode_cv_jpg_b64(crop_bgr, max_dim=448, quality=92)
+    if not b64:
+        return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": "Error codificando JPEG"}
+    data_uri = f"data:image/jpeg;base64,{b64}"
+    headers = {
+        "Content-Type": "application/json",
+        "X-Moondream-Auth": api_key,
+        "User-Agent": "HVAC-Locator/6.0",
+    }
+
+    def _post_md(endpoint, payload_dict):
+        req = urllib.request.Request(
+            f"https://api.moondream.ai/v1/{endpoint}",
+            data=json.dumps(payload_dict).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            return json.loads(resp.read().decode("utf-8", errors="ignore"))
+
+    def _run_detect():
+        return _post_md("detect", {
+            "model": "moondream3.1-9B-A2B",
+            "image_url": data_uri,
+            "object": "commercial rooftop HVAC air conditioning unit",
+        })
+
+    def _run_point():
+        return _post_md("point", {
+            "model": "moondream3.1-9B-A2B",
+            "image_url": data_uri,
+            "object": "round HVAC cooling fan",
+        })
+
+    def _run_query():
+        return _post_md("query", {
+            "model": "moondream3.1-9B-A2B",
+            "image_url": data_uri,
+            "question": (
+                "Top-down aerial Zoom-21 crop centered on one roof spot. Is the centered object a real commercial "
+                "HVAC rooftop unit/package (raised metal cabinet, fan openings, 3D shadow) or NOT an HVAC unit "
+                "(flat roof stain, shadow alone, skylight, tiny vent cap, parking lot)? "
+                "Reply ONLY valid JSON: {\"is_rtu\": true/false, \"confidence\": 0-100, \"fan_count\": int, \"reason\": \"short\"}"
+            ),
+        })
+
+    det_objects = []
+    pt_fans = []
+    q_parsed = {}
+    q_raw = ""
+    err_msg = ""
+    try:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as sub_pool:
+            fut_det = sub_pool.submit(_run_detect)
+            fut_pts = sub_pool.submit(_run_point)
+            fut_qry = sub_pool.submit(_run_query)
+            try:
+                det_res = fut_det.result(timeout=9)
+                if isinstance(det_res, dict) and isinstance(det_res.get("objects"), list):
+                    det_objects = det_res["objects"]
+            except Exception as ed:
+                err_msg = str(ed)[:80]
+            try:
+                pts_res = fut_pts.result(timeout=9)
+                if isinstance(pts_res, dict) and isinstance(pts_res.get("points"), list):
+                    pt_fans = pts_res["points"]
+            except Exception:
+                pass
+            try:
+                qry_res = fut_qry.result(timeout=9)
+                q_raw = str((qry_res or {}).get("answer") or "").strip()
+                items = _parse_ai_json_list(q_raw)
+                if items and isinstance(items[0], dict):
+                    q_parsed = items[0]
+                else:
+                    cleaned = re.sub(r"```(?:json)?\s*|\s*```", "", q_raw, flags=re.I)
+                    obj_m = re.search(r"\{.*\}", cleaned, re.S)
+                    if obj_m:
+                        q_parsed = json.loads(obj_m.group(0))
+            except Exception as eq:
+                if not err_msg:
+                    err_msg = str(eq)[:80]
+    except Exception as e:
+        return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": str(e)[:80]}
+
+    if not q_parsed and not q_raw and not det_objects:
+        return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": err_msg or "Sin respuesta Moondream"}
+
+    is_rtu = q_parsed.get("is_rtu")
+    if is_rtu is None and q_raw:
+        low_q = q_raw.lower()
+        if any(w in low_q for w in ("not an hvac", "not hvac", "false", "shadow only", "skylight", "vent pipe", "\"is_rtu\": false")):
+            is_rtu = False
+        elif any(w in low_q for w in ("yes", "hvac", "rooftop unit", "\"is_rtu\": true")):
+            is_rtu = True
+    try:
+        conf = int(float(q_parsed.get("confidence", 78 if det_objects else 62)))
+    except Exception:
+        conf = 78 if det_objects else 62
+    conf = max(35, min(98, conf))
+    try:
+        q_fans = max(0, min(12, int(float(q_parsed.get("fan_count", 0) or 0))))
+    except Exception:
+        q_fans = 0
+    fans = max(q_fans, min(12, len(pt_fans)))
+
+    det_count = len(det_objects)
+    if is_rtu is True:
+        if det_count > 0 or len(pt_fans) > 0:
+            conf = min(98, max(conf, 82))
+        vote = "approve" if conf >= 68 else "uncertain"
+    elif is_rtu is False:
+        vote = "reject" if (conf >= 68 and det_count == 0 and len(pt_fans) == 0) else "uncertain"
+    else:
+        vote = "approve" if (det_count >= 1 or len(pt_fans) >= 2) else "uncertain"
+
+    reason = str(q_parsed.get("reason") or f"detect={det_count} box, fans={fans}")[:70]
+    return {
+        "provider": "moondream",
+        "ok": True,
+        "vote": vote,
+        "confidence": conf,
+        "fans": fans,
+        "detections": det_count,
+        "summary": f"Moondream: {vote.upper()} ({conf}%, box={det_count}, fans={fans}, {reason})",
+    }
+
+
+def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
+    """Consulta Roboflow Serverless Inference (detección especializada HVAC en 512px) como soporte ante dudas."""
+    api_key = (api_key or "").strip()
+    model_id = (model_id or "hvac-detection/1").strip().strip("/")
+    if model_id == "hvac-detection/1":
+        model_id = "hvac-detection/1"
+    if "/" not in model_id:
+        model_id = f"{model_id}/1"
+    if not api_key or crop_bgr is None or crop_bgr.size == 0:
+        return {"provider": "roboflow", "ok": False, "vote": "uncertain", "error": "Sin clave o imagen"}
+    b64 = _encode_cv_jpg_b64(crop_bgr, max_dim=512, quality=92)
+    if not b64:
+        return {"provider": "roboflow", "ok": False, "vote": "uncertain", "error": "Error codificando JPEG"}
+
+    try_slugs = [model_id] + [s for s in ("hvac-detection/1", "hvac/1", "ac-unit-detection/1") if s != model_id]
+    data = None
+    used_slug = model_id
+    last_err = ""
+    for slug in try_slugs[:2]:
+        url = (
+            f"https://serverless.roboflow.com/{urllib.parse.quote(slug, safe='/')}"
+            f"?api_key={urllib.parse.quote(api_key)}&confidence=25&overlap=45"
+        )
+        req = urllib.request.Request(
+            url,
+            data=b64.encode("ascii"),
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded",
+                "User-Agent": "HVAC-Locator/6.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                used_slug = slug
+                break
+        except urllib.error.HTTPError as he:
+            last_err = f"Modelo '{slug}' HTTP {he.code}"
+            if he.code == 404:
+                continue
+            return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": slug, "error": last_err}
+        except Exception as e:
+            last_err = str(e)[:80]
+            return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": slug, "error": last_err}
+
+    if data is None:
+        return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": used_slug, "error": last_err or "Sin respuesta Roboflow"}
+
+    preds = data.get("predictions") if isinstance(data, dict) else None
+    if not isinstance(preds, list):
+        return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": used_slug, "error": "Respuesta inválida"}
+
+    hvac_tokens = ("hvac", "rtu", "unit", "ac", "condenser", "package", "rooftop", "chiller", "cooler", "air", "object")
+    neg_tokens = ("shadow", "vent", "pipe", "skylight", "bg", "negative")
+    pos_confs = []
+    for p in preds:
+        cls_name = str(p.get("class") or "").lower()
+        c_val = float(p.get("confidence") or 0.0)
+        if any(nt in cls_name for nt in neg_tokens):
+            continue
+        if any(ht in cls_name for ht in hvac_tokens) or cls_name:
+            pos_confs.append((cls_name or "hvac", c_val))
+
+    if pos_confs:
+        top_cls, top_c = max(pos_confs, key=lambda x: x[1])
+        conf_pct = max(35, min(98, int(round(top_c * 100))))
+        vote = "approve" if conf_pct >= 52 else "uncertain"
+        return {
+            "provider": "roboflow",
+            "ok": True,
+            "vote": vote,
+            "confidence": conf_pct,
+            "detections": len(pos_confs),
+            "model": used_slug,
+            "summary": f"Roboflow ({used_slug}:{top_cls}): {vote.upper()} ({conf_pct}%, n={len(pos_confs)})",
+        }
+
+    # Un modelo público de Universe sin detecciones en un techo concreto devuelve 'uncertain' (no rechaza en solitario)
+    return {
+        "provider": "roboflow",
+        "ok": True,
+        "vote": "uncertain",
+        "confidence": 55,
+        "detections": 0,
+        "model": used_slug,
+        "summary": f"Roboflow ({used_slug}): 0 bbox directos (neutral)",
+    }
+
+
+def _roboflow_full_roof_proposals(img, roof_mask, api_key, model_id, x0, y0, zoom_used, feet_per_px):
+    """Red de seguridad en techos con <2 candidatos CV: ejecuta detección Roboflow sobre el mosaico aislado."""
+    api_key = (api_key or "").strip()
+    model_id = (model_id or "hvac-detection/1").strip().strip("/")
+    if model_id == "hvac-detection/1":
+        model_id = "hvac-detection/1"
+    if "/" not in model_id:
+        model_id = f"{model_id}/1"
+    if not api_key or img is None or img.size == 0:
+        return []
+    h, w = img.shape[:2]
+    masked_img = img.copy()
+    masked_img[roof_mask == 0] = (15, 23, 42)
+    b64 = _encode_cv_jpg_b64(masked_img, max_dim=1024, quality=90)
+    if not b64:
+        return []
+    m_dim = max(h, w)
+    scale = (1024.0 / m_dim) if m_dim > 1024 else 1.0
+    url = (
+        f"https://serverless.roboflow.com/{urllib.parse.quote(model_id, safe='/')}"
+        f"?api_key={urllib.parse.quote(api_key)}&confidence=28&overlap=45"
+    )
+    req = urllib.request.Request(
+        url, data=b64.encode("ascii"),
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "HVAC-Locator/6.0"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+    except Exception:
+        return []
+    preds = data.get("predictions") if isinstance(data, dict) else None
+    if not isinstance(preds, list):
+        return []
+    proposals = []
+    for p in preds:
+        cls_name = str(p.get("class") or "").lower()
+        if any(nt in cls_name for nt in ("shadow", "vent", "pipe", "skylight", "bg", "negative")):
+            continue
+        cx = float(p.get("x") or 0.0) / scale
+        cy = float(p.get("y") or 0.0) / scale
+        rw_px = max(1.0, float(p.get("width") or 0.0) / scale)
+        rh_px = max(1.0, float(p.get("height") or 0.0) / scale)
+        ix, iy = int(round(cx)), int(round(cy))
+        if not (0 <= ix < w and 0 <= iy < h and roof_mask[iy, ix] > 0):
+            continue
+        l_ft = max(rw_px, rh_px) * feet_per_px
+        w_ft = min(rw_px, rh_px) * feet_per_px
+        area_sqft = l_ft * w_ft
+        if not (4.8 <= l_ft <= 34.0 and 3.2 <= w_ft <= 22.0 and area_sqft >= 22.0):
+            continue
+        ext_sh, int_con = _measure_proposal_box_metrics(img, cx, cy, rw_px, rh_px)
+        u_lat, u_lon = pixel_to_latlon_grid(x0, y0, cx, cy, zoom_used)
+        proposals.append({
+            "src": "RF",
+            "rect": ((cx, cy), (rw_px, rh_px), 0.0),
+            "center_px": [round(cx, 1), round(cy, 1)],
+            "lat": u_lat, "lon": u_lon,
+            "lengthFt": round(float(l_ft), 1), "widthFt": round(float(w_ft), 1),
+            "areaSqFt": round(float(area_sqft), 1),
+            "aspectRatio": round(float(l_ft / max(0.5, w_ft)), 2),
+            "rectangularity": 0.78, "extShadowDrop": ext_sh, "intContrast": int_con,
+        })
+    return proposals
+
+
+def run_doubt_support_arbitration(doubt_entries, ai_keys):
+    """
+    Arbitraje automático ante dudas con Moondream Cloud + Roboflow Inference.
+    Solo se ejecuta sobre candidatos dudosos o empatados antes de escalar a Captcha.
+    """
+    md_key = (ai_keys or {}).get("moondream", "").strip()
+    rf_key = (ai_keys or {}).get("roboflow", "").strip()
+    rf_model = (ai_keys or {}).get("roboflow_model", "hvac-detection/1").strip() or "hvac-detection/1"
+    active_names = [n for n, k in (("Moondream", md_key), ("Roboflow", rf_key)) if k]
+    if not active_names or not doubt_entries:
+        return [], {"enabled": False, "providers": active_names, "reviewed": 0, "approved": 0, "rejected": 0, "escalatedToCaptcha": len(doubt_entries)}
+
+    max_eval = 8
+    to_eval = doubt_entries[:max_eval]
+    passthrough = doubt_entries[max_eval:]
+
+    def _eval_one(entry):
+        crop = entry.get("crop_bgr")
+        sub_res = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as p2:
+            futs = {}
+            if md_key:
+                futs["moondream"] = p2.submit(_query_moondream_support, crop, md_key)
+            if rf_key:
+                futs["roboflow"] = p2.submit(_query_roboflow_support, crop, rf_key, rf_model)
+            for k_p, fut_p in futs.items():
+                try:
+                    sub_res[k_p] = fut_p.result(timeout=11)
+                except Exception as ex:
+                    sub_res[k_p] = {"provider": k_p, "ok": False, "vote": "uncertain", "error": str(ex)[:70]}
+
+        ok_res = [v for v in sub_res.values() if v.get("ok")]
+        votes_app = [v for v in ok_res if v.get("vote") == "approve"]
+        votes_rej = [v for v in ok_res if v.get("vote") == "reject"]
+        summary_parts = [v.get("summary") or v.get("error", "") for v in sub_res.values() if (v.get("summary") or v.get("error"))]
+        combined_sum = " | ".join(summary_parts)
+
+        r_obj = entry.get("r", {})
+        z21_fans = int(entry.get("z21_fans", 0))
+        cv_score = float(entry.get("cv_score", 0.0))
+        ext_shadow = float(r_obj.get("extShadowDrop", 0.0))
+        ml_prob_pct = float(r_obj.get("_ml_prob", 50.0))
+        solar_m = r_obj.get("_solar_dsm_height_m")
+        md_score = float(r_obj.get("_multi_date_score") or 0.0)
+        has_3d_support = (solar_m is not None and float(solar_m) >= 0.45) or (md_score >= 0.50 and ext_shadow >= 38.0)
+        decision = "doubt"
+        conf_out = 72
+        fans_out = max([z21_fans] + [int(v.get("fans") or 0) for v in votes_app])
+
+        if md_key and rf_key and len(ok_res) == 2:
+            if len(votes_app) == 2 and (fans_out >= 1 or ml_prob_pct >= 52.0 or has_3d_support):
+                decision = "approve"
+                conf_out = min(97, max(78, int(round(sum(v["confidence"] for v in votes_app) / 2.0 + 4))))
+            elif len(votes_rej) == 2 and z21_fans == 0 and not (solar_m is not None and float(solar_m) >= 0.55):
+                decision = "reject"
+            elif len(votes_app) == 1 and not votes_rej and votes_app[0]["confidence"] >= 74 and (fans_out >= 1 or (ml_prob_pct >= 56.0 and (ext_shadow >= 40.0 or has_3d_support))):
+                decision = "approve"
+                conf_out = min(92, int(votes_app[0]["confidence"]))
+        elif len(ok_res) >= 1:
+            if len(votes_app) >= 1 and not votes_rej:
+                top_app = max(votes_app, key=lambda x: x["confidence"])
+                if top_app["confidence"] >= 74 and (fans_out >= 1 or (ml_prob_pct >= 56.0 and (ext_shadow >= 40.0 or has_3d_support) and (top_app.get("detections", 0) >= 1 or has_3d_support))):
+                    decision = "approve"
+                    conf_out = min(93, int(top_app["confidence"]))
+            elif len(votes_rej) >= 1 and not votes_app:
+                top_rej = max(votes_rej, key=lambda x: x["confidence"])
+                if top_rej["confidence"] >= 76 and z21_fans == 0 and cv_score < 66.0 and not (solar_m is not None and float(solar_m) >= 0.55):
+                    decision = "reject"
+
+        enriched = dict(entry)
+        enriched["supportDecision"] = decision
+        enriched["supportConfidence"] = conf_out
+        enriched["supportFans"] = fans_out
+        enriched["supportResults"] = sub_res
+        enriched["supportSummary"] = combined_sum
+        enriched["supportProviders"] = [p.capitalize() for p, rv in sub_res.items() if rv.get("ok")]
+        return enriched
+
+    evaluated = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, max(1, len(to_eval)))) as pool:
+        evaluated = list(pool.map(_eval_one, to_eval))
+
+    for rest_entry in passthrough:
+        rest_copy = dict(rest_entry)
+        rest_copy["supportDecision"] = "doubt"
+        rest_copy["supportConfidence"] = 65
+        rest_copy["supportFans"] = int(rest_entry.get("z21_fans", 0))
+        rest_copy["supportResults"] = {}
+        rest_copy["supportSummary"] = rest_entry.get("ai_sum", "")
+        rest_copy["supportProviders"] = []
+        evaluated.append(rest_copy)
+
+    stats = {
+        "enabled": True,
+        "providers": active_names,
+        "reviewed": len(to_eval),
+        "approved": sum(1 for e in evaluated if e["supportDecision"] == "approve"),
+        "rejected": sum(1 for e in evaluated if e["supportDecision"] == "reject"),
+        "escalatedToCaptcha": sum(1 for e in evaluated if e["supportDecision"] == "doubt"),
+    }
+    return evaluated, stats
+
+
+def _probe_single_ai_provider(name, key, url_or_fn, extra_headers=None, post_payload=None):
+    key = (key or "").strip()
+    if not key:
+        return name, {"configured": False, "ok": False, "detail": "No configurada"}
+    try:
+        url = url_or_fn(key) if callable(url_or_fn) else url_or_fn
+        headers = {"User-Agent": "HVAC-Locator/5.0"}
+        if extra_headers:
+            headers.update(extra_headers(key) if callable(extra_headers) else extra_headers)
+        elif not callable(url_or_fn):
+            headers["Authorization"] = f"Bearer {key}"
+        data_bytes = None
+        method = "GET"
+        if post_payload is not None:
+            method = "POST"
+            headers.setdefault("Content-Type", "application/json")
+            data_bytes = json.dumps(post_payload).encode("utf-8")
+        req = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            if resp.status == 200:
+                return name, {"configured": True, "ok": True, "detail": "Conectada y lista"}
+            return name, {"configured": True, "ok": False, "detail": f"HTTP {resp.status}"}
+    except urllib.error.HTTPError as he:
+        if he.code in (401, 403):
+            return name, {"configured": True, "ok": False, "detail": f"Key inválida (HTTP {he.code})"}
+        return name, {"configured": True, "ok": False, "detail": f"HTTP {he.code}"}
+    except Exception as e:
+        return name, {"configured": True, "ok": False, "detail": str(e)[:80]}
+
+
+def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
+    prov_low = prov.lower()
+    if not api_key:
+        return prov_low, {"configured": False, "ok": False, "detail": "No configurada"}
+
+    # Invalidar caché de modelos para consultar catálogo en vivo
+    for ck in [k for k in list(_PROVIDER_MODEL_CACHE.keys()) if k[0] == prov_low]:
+        _PROVIDER_MODEL_CACHE.pop(ck, None)
+
+    t0 = time.time()
+    role_tags = {
+        "gemini": "Rol A (Sombras 3D)",
+        "groq": "Rol B (Similitud Local)",
+        "openrouter": "Rol C (Patrones Internet + Local)",
+        "mistral": "Rol D (Compilador & Validador)",
+        "moondream": "Soporte Dudas (Detect + Point + Query)",
+        "roboflow": "Soporte Dudas (CV + Red Seguridad)",
+    }
+    try:
+        if prov_low == "moondream":
+            dummy_rgb = cv2.imdecode(np.frombuffer(base64.b64decode(test_b64), np.uint8), cv2.IMREAD_COLOR)
+            md_res = _query_moondream_support(dummy_rgb, api_key)
+            ok = bool(md_res.get("ok"))
+            cfg_meta = {
+                "assignedRole": role_tags["moondream"],
+                "preferredModel": "moondream3.1-9B-A2B",
+                "availableModels": ["moondream3.1-9B-A2B"],
+                "endpoints": ["/v1/detect", "/v1/point (fans)", "/v1/query"],
+                "cropMaxDim": 448,
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time()),
+            }
+            with _MEMORY_LOCK:
+                ACTIVE_BANK.setdefault("ai_provider_configs", {})[prov_low] = cfg_meta
+            return prov_low, {
+                "configured": True,
+                "ok": ok,
+                "assignedRole": role_tags["moondream"],
+                "preferredModel": "moondream3.1-9B-A2B",
+                "latencyMs": cfg_meta["latencyMs"],
+                "detail": f"{md_res.get('summary') or md_res.get('error', 'Listo')} ({cfg_meta['latencyMs']}ms)",
+            }
+        elif prov_low == "roboflow":
+            rf_model = (extra_model or "hvac-detection/1").strip()
+            dummy_rgb = cv2.imdecode(np.frombuffer(base64.b64decode(test_b64), np.uint8), cv2.IMREAD_COLOR)
+            rf_res = _query_roboflow_support(dummy_rgb, api_key, rf_model)
+            ok = bool(rf_res.get("ok"))
+            cfg_meta = {
+                "assignedRole": role_tags["roboflow"],
+                "preferredModel": rf_model,
+                "availableModels": [rf_model],
+                "confidenceThreshold": 28,
+                "cropMaxDim": 512,
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time()),
+            }
+            with _MEMORY_LOCK:
+                ACTIVE_BANK.setdefault("ai_provider_configs", {})[prov_low] = cfg_meta
+            return prov_low, {
+                "configured": True,
+                "ok": ok,
+                "assignedRole": role_tags["roboflow"],
+                "preferredModel": rf_model,
+                "latencyMs": cfg_meta["latencyMs"],
+                "detail": f"{rf_res.get('summary') or rf_res.get('error', 'Listo')} ({cfg_meta['latencyMs']}ms)",
+            }
+        elif prov_low == "gemini":
+            models = _resolve_gemini_models(api_key)
+            cal_a = (
+                "ROLE A CALIBRATION (3D Shadow & Raised Curb Photogrammetry):\n"
+                "Inspect cell #1 (LEFT RGB, RIGHT Canny+Radiometric relief). Verify 3D solar shadow + fan grille.\n"
+                'Return JSON array: [{"id": 1, "is_rtu": true, "has_3d_curb_shadow": true, "cabinet_separated_from_shadow": true, "flat_feature_type": "none", "fan_count": 2, "confidence": 92, "reason": "calibration"}]'
+            )
+            items, chosen_model = _call_gemini_vision_json(
+                test_b64, cal_a, api_key, deep_thinking=False,
+                custom_schema=_ROLE_SHADOW_SCHEMA, thinking_budget=512, temperature=0.0
+            )
+            ok = bool(items and chosen_model != "gemini-error")
+            cfg_meta = {
+                "assignedRole": role_tags["gemini"],
+                "preferredModel": chosen_model if ok else models[0],
+                "availableModels": models,
+                "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+                "responseSchema": "_ROLE_SHADOW_SCHEMA",
+                "decoding": "temp=0.0, topP=0.15, topK=1",
+                "adaptiveThinking": "RolA=512, BBox=0",
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time())
+            }
+        elif prov_low == "groq":
+            models = _resolve_groq_models(api_key)
+            cal_b = (
+                "ROLE B CALIBRATION (Local Trained RTU Similarity):\n"
+                "Inspect cell #1 and classify similarity match against local RTU profile.\n"
+                'Return JSON: {"items": [{"id": 1, "is_rtu": true, "pos_match_similarity": 90, "neg_trap_match": "none", "fan_count": 2, "confidence": 91, "reason": "calibration"}]}'
+            )
+            items, chosen_model = _call_openai_compat_vision(
+                "https://api.groq.com/openai/v1/chat/completions", models, test_b64, cal_b, api_key,
+                None, True, max_tokens=1500, json_schema_cfg=_ROLE_LOCAL_SIM_SCHEMA, temperature=0.0, top_p=0.1
+            )
+            ok = bool(items and chosen_model != "error")
+            cfg_meta = {
+                "assignedRole": role_tags["groq"],
+                "preferredModel": chosen_model if ok else models[0],
+                "availableModels": models,
+                "detail": "high (single stacked sheet)",
+                "decoding": "temp=0.0, top_p=0.1",
+                "jsonSchemaSupported": ok,
+                "jsonObjectSupported": ok,
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time())
+            }
+        elif prov_low == "openrouter":
+            models = _resolve_openrouter_models(api_key)
+            cal_c = (
+                "ROLE C CALIBRATION (Internet HVAC Reference + Local Pattern Comparator):\n"
+                "Inspect cell #1 and match against commercial packaged HVAC equipment.\n"
+                'Return JSON: {"items": [{"id": 1, "is_rtu": true, "category": "rtu_package", "accessory_variant": "Carrier/Trane Std", "fan_count": 2, "confidence": 90, "reason": "calibration"}]}'
+            )
+            items, chosen_model = _call_openai_compat_vision(
+                "https://openrouter.ai/api/v1/chat/completions", models, test_b64, cal_c, api_key,
+                {"HTTP-Referer": "http://localhost:8089", "X-Title": "HVAC Rooftop Locator"}, True,
+                max_tokens=1800, reasoning_cfg={"effort": "minimal", "max_tokens": 180},
+                json_schema_cfg=_ROLE_INTERNET_LOCAL_SCHEMA, temperature=0.05, top_p=0.2
+            )
+            ok = bool(items and chosen_model != "error")
+            cfg_meta = {
+                "assignedRole": role_tags["openrouter"],
+                "preferredModel": chosen_model if ok else models[0],
+                "availableModels": models,
+                "detail": "high (single stacked sheet)",
+                "decoding": "temp=0.05, top_p=0.2, reasoning=minimal(180)",
+                "jsonObjectSupported": ok,
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time())
+            }
+        else:  # mistral
+            models = _resolve_mistral_models(api_key)
+            cal_d = (
+                "ROLE D CALIBRATION (Chief Compiler & Cross-Validator):\n"
+                "Cross-check candidate #1 physics and approve valid cabinet.\n"
+                'Return JSON: {"items": [{"id": 1, "decision": "approve", "physical_sanity_ok": true, "final_fan_count": 2, "accessory_variant": "Standard Cabinet", "confidence": 94, "reason": "calibration"}]}'
+            )
+            items, chosen_model = _call_openai_compat_vision(
+                "https://api.mistral.ai/v1/chat/completions", models, test_b64, cal_d, api_key, None, True,
+                max_tokens=2000, json_schema_cfg=_ROLE_COMPILER_MISTRAL_SCHEMA, temperature=0.0, top_p=0.1
+            )
+            ok = bool(items and chosen_model != "error")
+            cfg_meta = {
+                "assignedRole": role_tags["mistral"],
+                "preferredModel": chosen_model if ok else models[0],
+                "availableModels": models,
+                "detail": "high + 4x center zoom",
+                "decoding": "temp=0.0, top_p=0.1, strict json_schema",
+                "jsonObjectSupported": ok,
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time())
+            }
+
+        with _MEMORY_LOCK:
+            cfgs = ACTIVE_BANK.setdefault("ai_provider_configs", {})
+            cfgs[prov_low] = cfg_meta
+        if ok:
+            status_detail = f"{role_tags.get(prov_low, '')}: {cfg_meta['preferredModel']} ({cfg_meta['latencyMs']}ms, Rol + Schema calibrado)"
+        elif str(chosen_model) == "http-402":
+            status_detail = f"{role_tags.get(prov_low, '')}: Sin saldo/plan activo en cuenta (HTTP 402 — fallback independiente activo)"
+        elif str(chosen_model) in ("http-429", "cooldown"):
+            status_detail = f"{role_tags.get(prov_low, '')}: Límite diario agotado temporalmente (HTTP 429 — fallback activo)"
+        else:
+            status_detail = f"{role_tags.get(prov_low, '')}: conectada (modelos: {', '.join(models[:2])})"
+        return prov_low, {
+            "configured": True,
+            "ok": ok,
+            "assignedRole": role_tags.get(prov_low, ""),
+            "preferredModel": cfg_meta["preferredModel"],
+            "availableModels": cfg_meta["availableModels"][:4],
+            "latencyMs": cfg_meta["latencyMs"],
+            "detail": status_detail,
+        }
+    except Exception as e:
+        return prov_low, {"configured": True, "ok": False, "detail": str(e)[:90]}
+
+
+def optimize_connected_ai_apis(ai_keys):
+    """Conecta en vivo a cada API configurada, descubre mejores modelos visuales, calibra parámetros y guarda en bóveda."""
+    ai_keys = dict(ai_keys or {})
+    save_vault_ai_keys(ai_keys, replace=False)
+    full_keys = extract_ai_keys(None, ai_keys)
+
+    # Construir muestra real Z21 Dual-Layer para benchmark en vivo
+    with _MEMORY_LOCK:
+        pos_ex = list((ACTIVE_BANK.get("golden_examples", {}).get("positive") or [{}]))
+    sample_lat = float(pos_ex[-1].get("lat") or 40.53531)
+    sample_lon = float(pos_ex[-1].get("lon") or -74.54144)
+    crop, _ = fetch_z21_crop(sample_lat, sample_lon, span_ft=20.0)
+    if crop is not None and crop.size > 0:
+        rest_bgr, _, _ = analyze_and_restore_image(crop)
+        left = cv2.resize(crop, (160, 160), interpolation=cv2.INTER_CUBIC)
+        right = cv2.resize(rest_bgr, (160, 160), interpolation=cv2.INTER_CUBIC)
+        combo = np.hstack([left, right])
+        test_b64 = _encode_cv_jpg_b64(combo, max_dim=400, quality=90)
+    else:
+        dummy = np.full((160, 320, 3), 180, dtype=np.uint8)
+        cv2.rectangle(dummy, (45, 45), (115, 115), (90, 95, 100), -1)
+        cv2.circle(dummy, (68, 80), 12, (25, 25, 25), -1)
+        cv2.circle(dummy, (94, 80), 12, (25, 25, 25), -1)
+        test_b64 = _encode_cv_jpg_b64(dummy, max_dim=400, quality=90)
+
+    rf_model = full_keys.get("roboflow_model", "hvac-detection/1")
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [
+            pool.submit(_optimize_single_provider, prov, full_keys.get(prov, ""), test_b64, rf_model if prov == "roboflow" else "")
+            for prov in ("gemini", "groq", "openrouter", "mistral", "moondream", "roboflow")
+        ]
+        for fut in futs:
+            prov, res = fut.result(timeout=35)
+            out[prov] = res
+    save_active_bank()
+    return out
+
+
+def test_ai_providers(ai_keys):
+    """Verifica conectividad rápida en paralelo de cada API Key sin consumir tokens pesados."""
+    dummy_sq = np.full((32, 32, 3), 128, dtype=np.uint8)
+    dummy_b64 = _encode_cv_jpg_b64(dummy_sq, max_dim=32, quality=70)
+    md_payload = {
+        "model": "moondream3.1-9B-A2B",
+        "image_url": f"data:image/jpeg;base64,{dummy_b64}",
+        "question": "Reply OK",
+    }
+    specs = [
+        ("gemini", lambda k: f"https://generativelanguage.googleapis.com/v1beta/models?key={urllib.parse.quote(k)}", None, None),
+        ("groq", "https://api.groq.com/openai/v1/models", None, None),
+        ("openrouter", "https://openrouter.ai/api/v1/auth/key", None, None),
+        ("mistral", "https://api.mistral.ai/v1/models", None, None),
+        ("moondream", "https://api.moondream.ai/v1/query", lambda k: {"X-Moondream-Auth": k}, md_payload),
+        ("roboflow", lambda k: f"https://api.roboflow.com/?api_key={urllib.parse.quote(k)}", None, None),
+    ]
+    out = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [
+            pool.submit(_probe_single_ai_provider, name, (ai_keys or {}).get(name, ""), ufn, xhdr, payload)
+            for name, ufn, xhdr, payload in specs
+        ]
+        for fut in futs:
+            name, res = fut.result(timeout=7)
+            out[name] = res
+    return out
+
+
+def rect_iou(r1, r2):
+    area1 = r1[1][0] * r1[1][1]
+    area2 = r2[1][0] * r2[1][1]
+    if area1 <= 0 or area2 <= 0:
+        return 0.0
+    inter_type, inter_pts = cv2.rotatedRectangleIntersection(r1, r2)
+    if inter_type == cv2.INTERSECT_NONE or inter_pts is None:
+        return 0.0
+    inter_area = cv2.contourArea(inter_pts)
+    return float(inter_area / max(1.0, area1 + area2 - inter_area))
+
+
+def _run_sahi_roof_sweep(active_zone, smooth, img_isolated, x0, y0, zoom_used, feet_per_px, px_per_ft, is_dark_roof, roof_telemetry):
+    """[A4] Barrido SAHI enmascarado por ventanas solapadas sobre azoteas grandes o heterogéneas."""
+    h, w = smooth.shape[:2]
+    win_sz = max(220, min(320, int(round(135.0 * px_per_ft))))
+    if h <= win_sz + 32 and w <= win_sz + 32:
+        return []
+    stride = max(140, int(round(win_sz * 0.72)))
+    sq_per_px = feet_per_px ** 2
+    k3 = np.ones((3, 3), np.uint8)
+    sahi_out = []
+
+    ys_grid = list(range(0, max(1, h - win_sz + 1), stride))
+    if not ys_grid or ys_grid[-1] + win_sz < h:
+        ys_grid.append(max(0, h - win_sz))
+    xs_grid = list(range(0, max(1, w - win_sz + 1), stride))
+    if not xs_grid or xs_grid[-1] + win_sz < w:
+        xs_grid.append(max(0, w - win_sz))
+
+    for wy in ys_grid:
+        for wx in xs_grid:
+            wx2 = min(w, wx + win_sz)
+            wy2 = min(h, wy + win_sz)
+            wz = active_zone[wy:wy2, wx:wx2]
+            if cv2.countNonZero(wz) < 120:
+                continue
+            wsm = smooth[wy:wy2, wx:wx2]
+            wh, ww = wsm.shape[:2]
+            ds = cv2.resize(wsm, (max(16, ww // 2), max(16, wh // 2)), interpolation=cv2.INTER_AREA)
+            bg_k_w = max(7, min(25, int(round(11.0 * px_per_ft)) | 1))
+            w_bg = cv2.resize(cv2.medianBlur(ds, bg_k_w), (ww, wh), interpolation=cv2.INTER_LINEAR)
+            diff_w = cv2.absdiff(wsm, w_bg)
+            thr = 15 if (is_dark_roof or roof_telemetry.get("correctionApplied")) else 17
+            cbin = ((diff_w > thr) & (wz > 0)).astype(np.uint8) * 255
+            cbin = cv2.morphologyEx(cbin, cv2.MORPH_OPEN, k3)
+            cnts, _ = cv2.findContours(cbin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            for c in cnts:
+                a_px = cv2.contourArea(c)
+                a_sq = a_px * sq_per_px
+                if not (19.0 <= a_sq <= 340.0):
+                    continue
+                c_off = c + np.array([[[wx, wy]]], dtype=np.int32)
+                rect = cv2.minAreaRect(c_off)
+                (cx, cy), (rw, rh), ang = rect
+                if min(rw, rh) <= 0.5:
+                    continue
+                l_ft = max(rw, rh) * feet_per_px
+                w_ft = min(rw, rh) * feet_per_px
+                aspect = l_ft / max(0.5, w_ft)
+                if l_ft < 4.5 or w_ft < 2.9 or aspect > 3.6:
+                    continue
+                rectangularity = a_px / max(1.0, float(rw * rh))
+                if rectangularity < 0.48:
+                    continue
+                bx, by, bw_c, bh_c = cv2.boundingRect(c_off)
+                rx1, ry1 = max(0, bx - 4), max(0, by - 4)
+                rx2, ry2 = min(w, bx + bw_c + 4), min(h, by + bh_c + 4)
+                patch = wsm[max(0, ry1 - wy):max(1, ry2 - wy), max(0, rx1 - wx):max(1, rx2 - wx)]
+                ext_sh = float(np.percentile(patch, 90) - np.percentile(patch, 10)) if patch.size >= 12 else 30.0
+                c_vals = smooth[max(0, by):min(h, by + bh_c), max(0, bx):min(w, bx + bw_c)]
+                int_con = float(np.percentile(c_vals, 85) - np.percentile(c_vals, 15)) if c_vals.size >= 9 else 25.0
+                if not (ext_sh >= 24.0 or int_con >= 30.0):
+                    continue
+                u_lat, u_lon = pixel_to_latlon_grid(x0, y0, float(cx), float(cy), zoom_used)
+                theta_long = (float(ang) if rw >= rh else (float(ang) + 90.0)) % 180.0
+                sahi_out.append({
+                    "src": "SAHI",
+                    "rect": rect,
+                    "angleDeg": round(theta_long, 1),
+                    "center_px": [round(float(cx), 1), round(float(cy), 1)],
+                    "lat": u_lat,
+                    "lon": u_lon,
+                    "lengthFt": round(float(l_ft), 1),
+                    "widthFt": round(float(w_ft), 1),
+                    "areaSqFt": round(float(l_ft * w_ft), 1),
+                    "aspectRatio": round(float(aspect), 2),
+                    "rectangularity": float(rectangularity),
+                    "extShadowDrop": round(ext_sh, 1),
+                    "intContrast": round(int_con, 1),
+                })
+    return sahi_out
+
+
+def _rotated_wbf_merge(raw_rtus, px_per_ft):
+    """[A4] Rotated Weighted Boxes Fusion (WBF): fusiona geometría/ángulo ponderando consenso multi-detector."""
+    if not raw_rtus:
+        return []
+    src_w_map = {"GEM": 1.65, "RF": 1.55, "SAHI": 1.15, "A": 1.0, "C": 1.0, "W": 0.95}
+    ranked = sorted(
+        raw_rtus,
+        key=lambda x: (1 if x["src"] in ("GEM", "RF") else 0, x["extShadowDrop"] + x["intContrast"]),
+        reverse=True,
+    )
+    clusters = []
+    for r in ranked:
+        r_wt = src_w_map.get(r.get("src"), 1.0) * max(12.0, float(r.get("extShadowDrop", 25.0)) + float(r.get("intContrast", 20.0)))
+        matched = None
+        for cl in clusters:
+            rep = cl["rep"]
+            if rect_iou(r["rect"], rep["rect"]) > 0.16:
+                matched = cl
+                break
+            avg_len_px = ((r["lengthFt"] + rep["lengthFt"]) / 2.0) * px_per_ft * 0.58
+            if math.hypot(r["center_px"][0] - rep["center_px"][0], r["center_px"][1] - rep["center_px"][1]) < max(7.5, avg_len_px):
+                matched = cl
+                break
+        if matched is None:
+            clusters.append({"rep": r, "items": [(r, r_wt)]})
+        else:
+            matched["items"].append((r, r_wt))
+
+    merged = []
+    for cl in clusters:
+        items = cl["items"]
+        if len(items) == 1:
+            r0 = dict(items[0][0])
+            r0["_multi_src_cnt"] = 1
+            r0["_src_tags"] = [r0.get("src", "CV")]
+            merged.append(r0)
+            continue
+        tot_w = sum(wt for _, wt in items) or 1.0
+        best_r = max(items, key=lambda it: it[1])[0]
+        cx = sum(it[0]["center_px"][0] * it[1] for it in items) / tot_w
+        cy = sum(it[0]["center_px"][1] * it[1] for it in items) / tot_w
+        lat_f = sum(it[0]["lat"] * it[1] for it in items) / tot_w
+        lon_f = sum(it[0]["lon"] * it[1] for it in items) / tot_w
+        l_ft = sum(it[0]["lengthFt"] * it[1] for it in items) / tot_w
+        w_ft = sum(it[0]["widthFt"] * it[1] for it in items) / tot_w
+        # Media circular mod 180 para ángulo
+        c_ang = sum(math.cos(2.0 * math.radians(it[0].get("angleDeg") or 0.0)) * it[1] for it in items) / tot_w
+        s_ang = sum(math.sin(2.0 * math.radians(it[0].get("angleDeg") or 0.0)) * it[1] for it in items) / tot_w
+        ang_f = (math.degrees(math.atan2(s_ang, c_ang)) * 0.5) % 180.0
+        srcs = list(dict.fromkeys(it[0].get("src", "CV") for it in items))
+
+        fused = dict(best_r)
+        fused["center_px"] = [round(cx, 1), round(cy, 1)]
+        fused["lat"] = round(lat_f, 7)
+        fused["lon"] = round(lon_f, 7)
+        fused["lengthFt"] = round(l_ft, 1)
+        fused["widthFt"] = round(w_ft, 1)
+        fused["areaSqFt"] = round(l_ft * w_ft, 1)
+        fused["aspectRatio"] = round(max(l_ft, w_ft) / max(0.5, min(l_ft, w_ft)), 2)
+        fused["angleDeg"] = round(ang_f, 1)
+        fused["extShadowDrop"] = round(max(it[0]["extShadowDrop"] for it in items), 1)
+        fused["intContrast"] = round(max(it[0]["intContrast"] for it in items), 1)
+        fused["_multi_src_cnt"] = len(srcs)
+        fused["_src_tags"] = srcs
+        merged.append(fused)
+    return merged
+
+
+def _apply_roof_row_prior(passed_prelim, roof_ctx, feet_per_px):
+    """[A5] Prior estructural de vigas/filas alineadas en ejes de la azotea (+4.5 a candidatos en fila RTU)."""
+    if len(passed_prelim) < 3:
+        return passed_prelim
+    axes = (roof_ctx or {}).get("axes_deg") or [0.0]
+    th = math.radians(float(axes[0]))
+    ct, st = math.cos(th), math.sin(th)
+    uv_pts = []
+    for tup in passed_prelim:
+        r = tup[0]
+        cx_px, cy_px = r["center_px"]
+        x_ft, y_ft = float(cx_px) * feet_per_px, float(cy_px) * feet_per_px
+        u = x_ft * ct + y_ft * st
+        v = -x_ft * st + y_ft * ct
+        uv_pts.append((u, v))
+
+    updated = []
+    for idx_i, (r, z_fans, sc, al_d, tel_u, crop_b) in enumerate(passed_prelim):
+        ui, vi = uv_pts[idx_i]
+        u_mates, v_mates = 0, 0
+        for idx_j, (rj, zj, scj, _, _, _) in enumerate(passed_prelim):
+            if idx_i == idx_j:
+                continue
+            if zj == 0 and scj < 62.0:
+                continue
+            uj, vj = uv_pts[idx_j]
+            du, dv = abs(ui - uj), abs(vi - vj)
+            if dv <= 5.8 and du <= 75.0:
+                u_mates += 1
+            if du <= 5.8 and dv <= 75.0:
+                v_mates += 1
+        row_mates = max(u_mates, v_mates)
+        r["_row_collinear"] = bool(row_mates >= 2)
+        r["_row_mates"] = int(row_mates)
+        if row_mates >= 2:
+            sc += 4.5
+        updated.append((r, z_fans, sc, al_d, tel_u, crop_b))
+    return updated
+
+
+def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai_keys=None):
+    if ai_keys is None:
+        ai_keys = extract_ai_keys(None, None, fallback_gemini=gemini_key)
+    else:
+        ai_keys = dict(ai_keys)
+        if gemini_key and not ai_keys.get("gemini"):
+            ai_keys["gemini"] = gemini_key
+
+    # --- ETAPA 1: DELIMITACIÓN ESTRICTA DE AZOTEA (SOPORTANDO EDIFICIOS MULTI-PARTE Y AISLANDO VECINOS) ---
+    building, roof_source = find_building_for_coords(lat, lon, osm_id=osm_id)
+    if building:
+        parts_list, parts_polys, inner_polys, roof_area_sqft, [c_lat, c_lon] = find_multipart_building_group(building)
+        roof_poly = parts_polys[0]
+        extra_polys = parts_polys[1:]
+    else:
+        roof_poly = fallback_cv_roof_polygon(lat, lon, zoom=20)
+        parts_polys = [roof_poly]
+        extra_polys = []
+        inner_polys = []
+        c_lat, c_lon = lat, lon
+        roof_area_sqft = round(poly_area_sqft(roof_poly))
+
+    img, outer_px, extra_px_list, inner_px_list, patio_px_list, parking_px_list, x0, y0, zoom_used = fetch_roof_mosaic(
+        roof_poly, inner_polygons=inner_polys, zoom=20, extra_polygons=extra_polys
+    )
+    h, w = img.shape[:2]
+
+    meters_per_px = (40075016.686 * math.cos(math.radians(c_lat))) / (2 ** (zoom_used + 8))
+    feet_per_px = meters_per_px * 3.28084
+    px_per_ft = 1.0 / feet_per_px
+
+    roof_mask = np.zeros((h, w), dtype=np.uint8)
+    cv2.fillPoly(roof_mask, [outer_px], 255)
+    for ep in extra_px_list:
+        cv2.fillPoly(roof_mask, [ep], 255)
+    for ip in inner_px_list:
+        cv2.fillPoly(roof_mask, [ip], 0)
+    for pp in patio_px_list:
+        cv2.fillPoly(roof_mask, [pp], 0)
+    if roof_source == "cv_fallback":
+        for pkp in parking_px_list:
+            cv2.fillPoly(roof_mask, [pkp], 0)
+
+    erode_k = max(3, int(round(2.4 * px_per_ft)) | 1)
+    roof_inner = cv2.erode(roof_mask, cv2.getStructuringElement(cv2.MORPH_RECT, (erode_k, erode_k)))
+
+    b_ch, g_ch, r_ch = cv2.split(img)
+    # Solo excluir vegetación verde viva; NO excluir techos café/grava/cobre/terracota
+    veg_mask = cv2.compare(cv2.subtract(g_ch, cv2.max(r_ch, b_ch)), 8, cv2.CMP_GT)
+    non_roof_mat = cv2.dilate(veg_mask, np.ones((5, 5), np.uint8))
+    roof_inner = cv2.bitwise_and(roof_inner, cv2.bitwise_not(non_roof_mat))
+
+    # Aislamiento estricto: neutralizar TODO píxel fuera de roof_mask usando submuestreo [::4, ::4]
+    img_isolated = img.copy()
+    sub_inner = roof_inner[::4, ::4]
+    if cv2.countNonZero(sub_inner) >= 16:
+        med_bgr = np.median(img_isolated[::4, ::4][sub_inner > 0], axis=0).astype(np.uint8)
+        img_isolated[roof_mask == 0] = med_bgr
+    elif cv2.countNonZero(roof_inner) > 0:
+        med_bgr = np.median(img_isolated[roof_inner > 0], axis=0).astype(np.uint8)
+        img_isolated[roof_mask == 0] = med_bgr
+    else:
+        img_isolated[roof_mask == 0] = (128, 128, 128)
+
+    # Diagnóstico y control radiométrico exclusivamente sobre la azotea aislada
+    restored_img, restored_gray, roof_telemetry = analyze_and_restore_image(img_isolated, mask=roof_inner)
+
+    # --- ETAPA 2A: PROPUESTAS GEMINI VISION EN PARALELO CON ETAPA 2B CV ---
+    gemini_proposals = []
+    gemini_executor = None
+    gemini_future = None
+    vision_img = restored_img if roof_telemetry.get("correctionApplied") else img_isolated.copy()
+    if ai_keys.get("gemini") and roof_area_sqft >= 1200.0:
+        gemini_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        gemini_future = gemini_executor.submit(
+            detect_gemini_proposals, vision_img, roof_inner, ai_keys["gemini"], x0, y0, zoom_used, feet_per_px
+        )
+
+    # --- ETAPA 2B: BARRIDO COARSE-TO-FINE UNIVERSAL SOBRE CUBIERTA AISLADA ---
+    gray_raw = cv2.cvtColor(img_isolated, cv2.COLOR_BGR2GRAY)
+    inner_nz = cv2.countNonZero(roof_inner)
+    if inner_nz < 60:
+        if gemini_executor is not None:
+            gemini_executor.shutdown(wait=False, cancel_futures=True)
+        return {
+            "status": "success",
+            "engineUsed": "barrido-z21-precision",
+            "imageTelemetry": roof_telemetry,
+            "latitude": c_lat,
+            "longitude": c_lon,
+            "zoom": zoom_used,
+            "roofSource": roof_source,
+            "roofDelimited": True,
+            "roofAreaSqFt": int(round(roof_area_sqft)),
+            "roofPolygon": roof_poly,
+            "innerPolygons": inner_polys,
+            "buildingInfo": building,
+            "totalUnitsDetected": 0,
+            "totalFansDetected": 0,
+            "units": []
+        }
+
+    sub_ri2 = roof_inner[::2, ::2]
+    if cv2.countNonZero(sub_ri2) >= 40:
+        roof_raw_med = float(np.median(gray_raw[::2, ::2][sub_ri2 > 0]))
+    else:
+        roof_raw_med = float(np.median(gray_raw[roof_inner > 0]))
+
+    gray = restored_gray if (roof_telemetry.get("correctionApplied") or roof_raw_med < 145.0) else gray_raw
+    if gray is gray_raw:
+        roof_med = roof_raw_med
+    elif cv2.countNonZero(sub_ri2) >= 40:
+        roof_med = float(np.median(gray[::2, ::2][sub_ri2 > 0]))
+    else:
+        roof_med = float(np.median(gray[roof_inner > 0]))
+    is_dark_roof = roof_raw_med < 132.0
+
+    # Guardia Solar precisa: exige rejilla periódica de alta densidad de bordes + baja reflectancia (evita borrar techos sombreados)
+    k18 = max(11, int(round(18.0 * px_per_ft)) | 1)
+    edges_raw = cv2.Canny(gray_raw, 45, 130)
+    edge_dens = cv2.boxFilter((edges_raw > 0).astype(np.float32), -1, (k18, k18))
+    solar_zone = ((edge_dens > 0.24) & (gray_raw < 126) & (roof_inner > 0)).astype(np.uint8) * 255
+
+    pv_close = max(5, int(round(5.0 * px_per_ft)) | 1)
+    solar_closed = cv2.morphologyEx(solar_zone, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (pv_close, pv_close)))
+    scnts, _ = cv2.findContours(solar_closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    solar_mask = np.zeros((h, w), dtype=np.uint8)
+    for sc in scnts:
+        if cv2.contourArea(sc) * (feet_per_px ** 2) > 420.0:
+            cv2.drawContours(solar_mask, [sc], -1, 255, -1)
+
+    solar_guard = ((solar_mask > 0) & (gray_raw < 142)).astype(np.uint8) * 255
+    active_zone = ((roof_inner > 0) & (solar_guard == 0)).astype(np.uint8) * 255
+
+    smooth = cv2.bilateralFilter(gray, 5, 25, 25)
+    bg_k = max(15, min(55, int(round(22 * px_per_ft)) | 1))
+    if h >= 64 and w >= 64:
+        smooth_ds = cv2.resize(smooth, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+        bg_k_ds = max(7, min(29, int(round(bg_k / 2.0)) | 1))
+        local_bg = cv2.resize(cv2.medianBlur(smooth_ds, bg_k_ds), (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        smooth_ds = None
+        local_bg = cv2.medianBlur(smooth, bg_k)
+
+    candidate_rects = []
+    k3 = np.ones((3, 3), np.uint8)
+    k5 = np.ones((5, 5), np.uint8)
+
+    # Camino A Universal: diferencias estructurales locales con ROIs acotados por boundingRect
+    diff_map = cv2.absdiff(smooth, local_bg)
+    diff_thresh = 16 if (is_dark_roof or roof_telemetry.get("correctionApplied")) else 18
+    contrast_bin = ((diff_map > diff_thresh) & (active_zone > 0)).astype(np.uint8) * 255
+    contrast_bin = cv2.morphologyEx(contrast_bin, cv2.MORPH_OPEN, k3)
+    close_k = max(3, int(round(1.3 * px_per_ft)) | 1)
+    prop_a = cv2.morphologyEx(contrast_bin, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_RECT, (close_k, close_k)))
+    cnts_a, _ = cv2.findContours(prop_a, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    sq_per_px = feet_per_px ** 2
+    for c in cnts_a:
+        area_px = cv2.contourArea(c)
+        area_sq = area_px * sq_per_px
+        if 20.0 <= area_sq <= 360.0:
+            bx, by, bw_c, bh_c = cv2.boundingRect(c)
+            c_roi = np.zeros((bh_c, bw_c), dtype=np.uint8)
+            cv2.drawContours(c_roi, [c], -1, 255, -1, offset=(-bx, -by))
+            sm_roi = smooth[by:by + bh_c, bx:bx + bw_c]
+            bg_roi = local_bg[by:by + bh_c, bx:bx + bw_c]
+            bg_local_c = float(np.median(bg_roi[c_roi > 0]))
+            lit_core = (c_roi > 0) & (sm_roi.astype(np.int16) >= int(bg_local_c - 26))
+            ys_l, xs_l = np.where(lit_core)
+            if len(ys_l) >= max(12, int(area_px * 0.28)) and (len(ys_l) * sq_per_px) >= 18.0:
+                xy_pts = np.column_stack((xs_l + bx, ys_l + by)).astype(np.int32)
+                candidate_rects.append(("A", cv2.minAreaRect(xy_pts), float(len(ys_l))))
+            else:
+                candidate_rects.append(("A", cv2.minAreaRect(c), area_px))
+        elif 360.0 < area_sq <= 1900.0:
+            bx, by, bw_c, bh_c = cv2.boundingRect(c)
+            c_roi = np.zeros((bh_c, bw_c), dtype=np.uint8)
+            cv2.drawContours(c_roi, [c], -1, 255, -1, offset=(-bx, -by))
+            sm_roi = smooth[by:by + bh_c, bx:bx + bw_c]
+            bg_roi = local_bg[by:by + bh_c, bx:bx + bw_c]
+            sub_bright = ((c_roi > 0) & (cv2.subtract(sm_roi, bg_roi) > 20)).astype(np.uint8) * 255
+            sub_bright = cv2.morphologyEx(sub_bright, cv2.MORPH_OPEN, k3)
+            sub_cnts, _ = cv2.findContours(sub_bright, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE, offset=(bx, by))
+            for sc in sub_cnts:
+                sa = cv2.contourArea(sc)
+                if 20.0 <= sa * sq_per_px <= 340.0:
+                    candidate_rects.append(("W", cv2.minAreaRect(sc), sa))
+
+    # Camino B: Unidades claras sobre techos oscuros/grises (aunque sean < 135 en crudo si destacan sobre local_bg)
+    if is_dark_roof:
+        bright_rel = ((cv2.subtract(smooth, local_bg) > 18) & (active_zone > 0)).astype(np.uint8) * 255
+        bright_abs = ((smooth > max(122, roof_med + 22)) & (active_zone > 0)).astype(np.uint8) * 255
+        bright_units = cv2.bitwise_or(bright_rel, bright_abs)
+        bright_clean = cv2.morphologyEx(bright_units, cv2.MORPH_OPEN, k3)
+        cnts_c, _ = cv2.findContours(bright_clean, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for c in cnts_c:
+            area_px = cv2.contourArea(c)
+            if 20.0 <= area_px * sq_per_px <= 360.0:
+                candidate_rects.append(("C", cv2.minAreaRect(c), area_px))
+
+    # Camino C: Detección directa por agrupación de círculos de ventiladores con ROI acotados
+    local_10k = max(9, min(31, int(round(10 * px_per_ft)) | 1))
+    if smooth_ds is not None:
+        local_10k_ds = max(5, min(17, int(round(local_10k / 2.0)) | 1))
+        local_10 = cv2.resize(cv2.medianBlur(smooth_ds, local_10k_ds), (w, h), interpolation=cv2.INTER_LINEAR)
+    else:
+        local_10 = cv2.medianBlur(smooth, local_10k)
+    fan_diff_req = 20 if (is_dark_roof or roof_telemetry.get("correctionApplied")) else 26
+    fan_spots = ((cv2.subtract(local_10, smooth) > fan_diff_req) & (active_zone > 0)).astype(np.uint8) * 255
+    fan_cnts, _ = cv2.findContours(fan_spots, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    fan_cluster_canvas = np.zeros((h, w), dtype=np.uint8)
+    ring_thresh = max(85.0, min(135.0, roof_med - 5.0))
+    for fc in fan_cnts:
+        fa = cv2.contourArea(fc)
+        fa_sqft = fa * sq_per_px
+        if not (0.8 <= fa_sqft <= 18.0):
+            continue
+        fp = cv2.arcLength(fc, True)
+        if fp <= 0:
+            continue
+        circ = (4.0 * math.pi * fa) / (fp * fp)
+        if circ < 0.26:
+            continue
+        bx, by, bw_f, bh_f = cv2.boundingRect(fc)
+        rx1, ry1 = max(0, bx - 2), max(0, by - 2)
+        rx2, ry2 = min(w, bx + bw_f + 2), min(h, by + bh_f + 2)
+        fmask_roi = np.zeros((ry2 - ry1, rx2 - rx1), dtype=np.uint8)
+        cv2.drawContours(fmask_roi, [fc], -1, 255, -1, offset=(-rx1, -ry1))
+        fring_roi = cv2.subtract(cv2.dilate(fmask_roi, k5), fmask_roi)
+        ring_vals = gray[ry1:ry2, rx1:rx2][fring_roi > 0]
+        if len(ring_vals) > 0 and float(np.mean(ring_vals > ring_thresh)) >= 0.55:
+            cv2.drawContours(fan_cluster_canvas, [fc], -1, 255, -1)
+
+    grp_k = max(5, int(round(3.8 * px_per_ft)) | 1)
+    grouped_fans = cv2.dilate(fan_cluster_canvas, cv2.getStructuringElement(cv2.MORPH_RECT, (grp_k, grp_k)))
+    cnts_b, _ = cv2.findContours(grouped_fans, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    for cb in cnts_b:
+        area_px = cv2.contourArea(cb)
+        if 20.0 <= area_px * sq_per_px <= 320.0:
+            (cx, cy), (rw, rh), angle = cv2.minAreaRect(cb)
+            pad_px_f = 1.4 * px_per_ft
+            rect = ((cx, cy), (rw + pad_px_f, rh + pad_px_f), angle)
+            candidate_rects.append(("B", rect, (rw + pad_px_f) * (rh + pad_px_f) * 0.80))
+
+    raw_rtus = []
+    pad_px = max(4, int(round(4.5 * px_per_ft)))
+    dil_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (pad_px * 2 + 1, pad_px * 2 + 1))
+    min_box_sqft = 21.0 if is_dark_roof else 26.0
+    min_rect = 0.44 if is_dark_roof else 0.48
+
+    for src, rect, area_px in candidate_rects:
+        (cx, cy), (rw, rh), angle = rect
+        l_px, w_px = max(rw, rh), min(rw, rh)
+        if w_px < 1:
+            continue
+        l_ft = l_px * feet_per_px
+        w_ft = w_px * feet_per_px
+        aspect = l_ft / w_ft
+        box_area_px = rw * rh
+        rectangularity = area_px / max(1.0, box_area_px)
+        box_area_sqft = l_ft * w_ft
+
+        if not (4.8 <= l_ft <= 28.0 and 3.2 <= w_ft <= 16.0 and box_area_sqft >= min_box_sqft and 1.0 <= aspect <= 3.1 and rectangularity >= min_rect):
+            continue
+
+        box_pts = np.int32(cv2.boxPoints(rect))
+        bx, by, bw_c, bh_c = cv2.boundingRect(box_pts)
+        rx1, ry1 = max(0, bx - pad_px), max(0, by - pad_px)
+        rx2, ry2 = min(w, bx + bw_c + pad_px), min(h, by + bh_c + pad_px)
+        if rx2 <= rx1 or ry2 <= ry1:
+            continue
+
+        cand_mask_roi = np.zeros((ry2 - ry1, rx2 - rx1), dtype=np.uint8)
+        cv2.drawContours(cand_mask_roi, [box_pts], 0, 255, -1, offset=(-rx1, -ry1))
+        if cv2.countNonZero(cand_mask_roi) == 0:
+            continue
+
+        inside_frac = float(np.mean(active_zone[ry1:ry2, rx1:rx2][cand_mask_roi > 0] > 0))
+        if inside_frac < 0.76:
+            continue
+
+        cand_vals = gray[ry1:ry2, rx1:rx2][cand_mask_roi > 0]
+        if len(cand_vals) == 0:
+            continue
+
+        sx1, sy1, sx2, sy2 = max(0, bx), max(0, by), min(w, bx + bw_c), min(h, by + bh_c)
+        if sx2 <= sx1 or sy2 <= sy1:
+            continue
+        hsv_roi = cv2.cvtColor(img_isolated[sy1:sy2, sx1:sx2], cv2.COLOR_BGR2HSV)
+        inner_mask = cand_mask_roi[sy1 - ry1:sy2 - ry1, sx1 - rx1:sx2 - rx1]
+        s_vals = hsv_roi[:, :, 1][inner_mask > 0]
+        if len(s_vals) == 0 or float(np.mean(s_vals)) > 110:
+            continue
+
+        dil_roi = cv2.dilate(cand_mask_roi, dil_kernel)
+        ring_roi = cv2.subtract(dil_roi, cand_mask_roi)
+        ring_vals = gray[ry1:ry2, rx1:rx2][ring_roi > 0]
+        if len(ring_vals) == 0:
+            continue
+
+        local_roof_lo, local_roof_med_r, local_roof_hi = [float(x) for x in np.percentile(ring_vals, [10, 50, 85])]
+        ext_shadow_drop = local_roof_hi - local_roof_lo
+        ext_shadow_frac = float(np.mean(ring_vals < (local_roof_hi - 25)))
+        c_p10, c_p80, c_p82 = [float(x) for x in np.percentile(cand_vals, [10, 80, 82])]
+        int_fan_contrast = c_p82 - c_p10
+        cabinet_lift = c_p80 - local_roof_med_r
+
+        if is_dark_roof:
+            if not ((ext_shadow_drop >= 20 and ext_shadow_frac >= 0.04) or int_fan_contrast >= 26 or cabinet_lift >= 16):
+                continue
+        else:
+            if not ((ext_shadow_drop >= 27 and ext_shadow_frac >= 0.06) or int_fan_contrast >= 36):
+                continue
+
+        u_lat, u_lon = pixel_to_latlon_grid(x0, y0, float(cx), float(cy), zoom_used)
+        theta_long = (float(angle) if rw >= rh else (float(angle) + 90.0)) % 180.0
+
+        raw_rtus.append({
+            "src": src,
+            "rect": rect,
+            "angleDeg": round(theta_long, 1),
+            "center_px": [round(float(cx), 1), round(float(cy), 1)],
+            "lat": u_lat,
+            "lon": u_lon,
+            "lengthFt": round(float(l_ft), 1),
+            "widthFt": round(float(w_ft), 1),
+            "areaSqFt": round(float(box_area_sqft), 1),
+            "aspectRatio": round(float(aspect), 2),
+            "rectangularity": float(rectangularity),
+            "extShadowDrop": float(ext_shadow_drop),
+            "intContrast": float(int_fan_contrast)
+        })
+
+    if gemini_future is not None:
+        try:
+            gemini_proposals = gemini_future.result(timeout=12.0)
+        except Exception as ge:
+            print("Advertencia propuestas Gemini Vision:", ge)
+        finally:
+            if gemini_executor is not None:
+                gemini_executor.shutdown(wait=False)
+
+    if gemini_proposals:
+        raw_rtus.extend(gemini_proposals)
+
+    if ai_keys.get("roboflow") and len(raw_rtus) < 2 and roof_area_sqft >= 1400.0:
+        rf_proposals = _roboflow_full_roof_proposals(
+            vision_img, roof_inner, ai_keys["roboflow"], ai_keys.get("roboflow_model", "hvac-detection/1"),
+            x0, y0, zoom_used, feet_per_px
+        )
+        if rf_proposals:
+            raw_rtus.extend(rf_proposals)
+
+    # [A4] Masked SAHI Z20 slice sweep en azoteas grandes o heterogéneas antes de Rotated WBF
+    if roof_area_sqft >= 2600.0 or len(raw_rtus) >= 6:
+        sahi_cands = _run_sahi_roof_sweep(
+            active_zone, smooth, img_isolated, x0, y0, zoom_used,
+            feet_per_px, px_per_ft, is_dark_roof, roof_telemetry
+        )
+        if sahi_cands:
+            raw_rtus.extend(sahi_cands)
+
+    # [A1+A2+A3] Contexto físico de la azotea: ejes del edificio, membrana Lab y vector solar global
+    roof_ctx = compute_roof_axes_and_membrane(img_isolated, roof_mask, roof_inner, outer_px, extra_px_list, px_per_ft)
+    s_vec, s_conf = estimate_roof_shadow_vector(gray, roof_mask, raw_rtus, px_per_ft)
+    roof_ctx["shadow_vec"] = s_vec
+    roof_ctx["shadow_conf"] = s_conf
+
+    # [A4] Rotated Weighted Boxes Fusion (reemplaza NMS greedy en Pasada 1)
+    nms_pass1 = _rotated_wbf_merge(raw_rtus, px_per_ft)
+
+    # --- PASADA 2 RÁPIDA EN PARALELO: Z21 + FILTRO ANTI-FALSOS-POSITIVOS + DETECCIÓN DE DUDAS PARA CAPTCHA ---
+    z21_survivors = []
+    doubtful_pool = []
+    doubtful_entries = []
+    has_primary_ai = any(bool((ai_keys or {}).get(k)) for k in PRIMARY_AI_PROVIDERS)
+    has_support_ai = any(bool((ai_keys or {}).get(k)) for k in SUPPORT_AI_PROVIDERS)
+    has_external_ai = has_primary_ai
+    with _MEMORY_LOCK:
+        aw = dict(_ensure_bank_schema(ACTIVE_BANK)["adaptive_weights"])
+    w_fan = float(aw.get("fan_weight", 1.0))
+    w_sh = float(aw.get("shadow_weight", 1.0))
+    w_rec = float(aw.get("rect_weight", 1.0))
+    w_con = float(aw.get("contrast_weight", 1.0))
+    thresh_off = float(aw.get("score_threshold_offset", 0.0))
+
+    # Permitir hasta 40 candidatos de Pasada 1 para cubrir techos industriales grandes paginados en lotes de 10
+    solar_dsm = fetch_solar_dsm_for_roof(c_lat, c_lon, ai_keys.get("maps", ""))
+    roof_telemetry["roofMaterial"] = roof_ctx.get("roof_material")
+    roof_telemetry["roofAxesDeg"] = roof_ctx.get("axes_deg")
+    roof_telemetry["solarDsmActive"] = bool(solar_dsm is not None)
+    top_pass1 = nms_pass1[:40]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(12, max(1, len(top_pass1)))) as pool:
+        z21_results = list(pool.map(
+            lambda r: verify_candidate_z21(
+                r["lat"], r["lon"], r["lengthFt"], r["widthFt"],
+                return_crop=True, area_sqft=r.get("areaSqFt"), cand_dict=r, roof_ctx=roof_ctx, dsm_bundle=solar_dsm
+            ),
+            top_pass1
+        ))
+
+    def _pack_doubtful(r_obj, z21_fans_v, reason_txt, crop_bgr, ai_votes=None, ai_sum=""):
+        if crop_bgr is None or crop_bgr.size == 0:
+            return None
+        rest_b = r_obj.get("_rest_bgr")
+        tel_d = r_obj.get("_unit_tel")
+        if rest_b is None or tel_d is None:
+            rest_b, _, tel_d = analyze_and_restore_image(crop_bgr)
+        raw_sq = cv2.resize(crop_bgr, (184, 184), interpolation=cv2.INTER_CUBIC)
+        rad_sq = cv2.resize(rest_b, (184, 184), interpolation=cv2.INTER_CUBIC)
+        ok_r, buf_r = cv2.imencode(".jpg", raw_sq, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        ok_d, buf_d = cv2.imencode(".jpg", rad_sq, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        return {
+            "lat": r_obj["lat"],
+            "lon": r_obj["lon"],
+            "lengthFt": r_obj["lengthFt"],
+            "widthFt": r_obj["widthFt"],
+            "buildingName": (building.get("name") if building else "Azotea Auditada")[:32],
+            "cvGuess": bool(z21_fans_v >= 1),
+            "z21Fans": int(z21_fans_v),
+            "sunShadowDrop": round(float(r_obj["extShadowDrop"]), 1),
+            "roofCondition": tel_d.get("condition", "Nítida HD"),
+            "doubtReason": reason_txt,
+            "rawB64": base64.b64encode(buf_r.tobytes()).decode("ascii") if ok_r else "",
+            "radiometricB64": base64.b64encode(buf_d.tobytes()).decode("ascii") if ok_d else "",
+            "aiPreGuess": None,
+            "aiPreSummary": ai_sum or reason_txt,
+            "aiPreVotes": ai_votes or {}
+        }
+
+    # Filtrar sombras proyectadas adyacentes y evaluar puntuación adaptativa sin recalcular active_learning_score
+    passed_prelim = []
+    for r, (ok_z21, z21_fans, z21_roi, z21_reason, unit_tel, crop_bgr) in zip(top_pass1, z21_results):
+        if not ok_z21:
+            continue
+        al_delta = r.get("_al_delta")
+        if al_delta is None:
+            al_delta, _ = active_learning_score(z21_roi, lat=r["lat"], lon=r["lon"], area_sqft=r.get("areaSqFt"))
+        if al_delta <= -22.0:
+            continue
+
+        score = 0.0
+        score += (35.0 if z21_fans >= 2 else (24.0 if z21_fans == 1 else 2.0)) * w_fan
+        score += min(30.0, r["extShadowDrop"] * 0.35) * w_sh
+        score += (20.0 if r["rectangularity"] >= 0.65 else 10.0) * w_rec
+        score += (18.0 if r["intContrast"] >= 50 else (11.0 if unit_tel.get("correctionApplied") else 6.0)) * w_con
+        if r.get("aspectRatio", 1.0) >= 1.35 and r.get("_align_err") is not None and float(r["_align_err"]) <= 8.5:
+            score += 5.0
+        if r.get("_shadow_vec_match") and float(r.get("_shadow_asym", 0.0)) >= 14.0:
+            score += 6.0
+        if r.get("_solar_dsm_height_m") is not None and float(r["_solar_dsm_height_m"]) >= 0.45:
+            score += 8.0
+        if int(r.get("_multi_src_cnt", 1)) >= 2:
+            score += min(6.0, 2.5 * float(int(r["_multi_src_cnt"]) - 1))
+        ml_prob_v = float(r.get("_ml_prob", 50.0)) / 100.0
+        score += (ml_prob_v - 0.48) * 28.0
+        if r["src"] == "GEM" and al_delta > -5.0 and ml_prob_v >= 0.42:
+            score += 5.0
+        score += al_delta
+        passed_prelim.append((r, z21_fans, score, al_delta, unit_tel, crop_bgr))
+
+    # [A5] Prior de colinealidad en filas/vigas de la azotea
+    passed_prelim = _apply_roof_row_prior(passed_prelim, roof_ctx, feet_per_px)
+
+    # Deduplicar sombras proyectadas sin ventiladores junto a un gabinete más nítido
+    clean_prelim = []
+    for idx_p, tup in enumerate(sorted(passed_prelim, key=lambda x: (x[1] > 0, x[2]), reverse=True)):
+        r, z21_fans, score, al_delta, unit_tel, crop_bgr = tup
+        is_cast_ghost = False
+        if z21_fans == 0 and al_delta < 14.0:
+            for kr, kz, _, _, _, _ in clean_prelim:
+                if kz >= 1 and _coord_distance_ft(r["lat"], r["lon"], kr["lat"], kr["lon"]) <= max(12.0, kr["lengthFt"] * 1.25):
+                    if r["intContrast"] < kr["intContrast"] - 8:
+                        is_cast_ghost = True
+                        break
+        if not is_cast_ghost:
+            clean_prelim.append(tup)
+
+    for r, z21_fans, score, al_delta, unit_tel, crop_bgr in clean_prelim:
+        ml_pct = float(r.get("_ml_prob", 50.0))
+        base_min = 60.0 if has_external_ai else (60.0 if (is_dark_roof or al_delta >= 14.0 or unit_tel.get("correctionApplied")) else 67.0)
+        min_accept_score = max(52.0, min(80.0, base_min + thresh_off))
+
+        # Filtro estricto anti-falsos positivos: ningún parche débil sin fans ni respaldo ML entra a ai_batch
+        has_3d_box_cues = (r["extShadowDrop"] >= 46 and r["intContrast"] >= 44 and 24.0 <= r["areaSqFt"] <= 220.0 and r["rectangularity"] >= 0.64)
+        zero_fan_weak = (z21_fans == 0 and ml_pct < 64.0 and al_delta < 14.0 and not has_3d_box_cues)
+
+        if zero_fan_weak:
+            if score >= 54.0 and r["extShadowDrop"] >= 34.0 and ml_pct >= 42.0 and len(doubtful_entries) < 12:
+                doubtful_entries.append({
+                    "r": r, "z21_fans": z21_fans, "cv_score": score, "unit_tel": unit_tel,
+                    "crop_bgr": crop_bgr, "reason": f"Posible RTU o Sombra (0 fans, ML={ml_pct:.0f}%)",
+                    "ai_votes": None, "ai_sum": "", "esri_ok": None, "prior_providers": []
+                })
+            continue
+
+        if score < min_accept_score:
+            if score >= (min_accept_score - 12.0) and ml_pct >= 42.0 and len(doubtful_entries) < 12 and (z21_fans >= 1 or r["extShadowDrop"] >= 38.0):
+                doubtful_entries.append({
+                    "r": r, "z21_fans": z21_fans, "cv_score": score, "unit_tel": unit_tel,
+                    "crop_bgr": crop_bgr, "reason": f"Caso límite en azotea (ML={ml_pct:.0f}%)",
+                    "ai_votes": None, "ai_sum": "", "esri_ok": None, "prior_providers": []
+                })
+            continue
+
+        if not is_dark_roof and r["areaSqFt"] >= 105.0 and z21_fans < 2 and ml_pct < 62.0 and al_delta < 14.0:
+            if len(doubtful_entries) < 12:
+                doubtful_entries.append({
+                    "r": r, "z21_fans": z21_fans, "cv_score": score, "unit_tel": unit_tel,
+                    "crop_bgr": crop_bgr, "reason": f"Equipo grande con <2 fans claros (ML={ml_pct:.0f}%)",
+                    "ai_votes": None, "ai_sum": "", "esri_ok": None, "prior_providers": []
+                })
+            continue
+
+        r_copy = dict(r)
+        r_copy["_z21_fans"] = z21_fans
+        r_copy["_cv_score"] = score
+        r_copy["_al_delta"] = al_delta
+        r_copy["_unit_tel"] = unit_tel
+        r_copy["_crop_bgr"] = crop_bgr
+        z21_survivors.append(r_copy)
+
+    # Enviar hasta 40 candidatos al Super Consenso paginado en lotes de 10
+    z21_survivors.sort(key=lambda x: (x["_z21_fans"] > 0, x["_cv_score"]), reverse=True)
+    ai_batch = z21_survivors[:40]
+
+    super_decisions, consensus_phases = (
+        run_super_consensus_3_phases(ai_batch, ai_keys)
+        if (has_external_ai and ai_batch)
+        else ({}, {"enabled": False, "providers": [], "phase1Unanimous": 0, "phase2Debated": 0, "phase2ResolvedYes": 0, "phase3Confirmed": 0, "batchesEvaluated": 0})
+    )
+    jury_providers = consensus_phases.get("providers", [])
+
+    # Deduplicar lecturas de tiles Z19 Esri si no pasó por Super Consenso
+    if not has_external_ai and z21_survivors:
+        esri_cache = _prefetch_esri_z19_tiles([(c["lat"], c["lon"]) for c in z21_survivors])
+        for r_item in z21_survivors:
+            r_item["_esri_ok"] = bool(check_esri_external_persistence(r_item["lat"], r_item["lon"], esri_tile_cache=esri_cache, cand_dict=r_item)[0])
+
+    def _build_verified_rtu_dict(r_obj, fan_cnt, z21_fans_v, conf_val, engine_lbl, badge_lbl, provs_list, acc_var, sh_filt, tel_u, esri_flag, idx_num):
+        f_out = int(fan_cnt)
+        if f_out == 0:
+            if r_obj["areaSqFt"] < 38:
+                f_out = 1
+            elif r_obj["areaSqFt"] < 72:
+                f_out = 2
+            elif r_obj["areaSqFt"] < 120:
+                f_out = 4
+            else:
+                f_out = 6
+        tonnage, brand, model, cost, fan_layout, ref_score = classify_against_reference_atlas(
+            r_obj["lengthFt"], r_obj["widthFt"], r_obj["areaSqFt"], f_out
+        )
+        circle_rad_ft = round(max(3.8, min(14.5, math.hypot(r_obj["lengthFt"], r_obj["widthFt"]) * 0.55)), 1)
+        return {
+            "id": f"RTU-{idx_num:02d}",
+            "engine": engine_lbl,
+            "equipmentClass": "rtu_package",
+            "confirmed": False,
+            "lat": r_obj["lat"],
+            "lon": r_obj["lon"],
+            "lengthFt": r_obj["lengthFt"],
+            "widthFt": r_obj["widthFt"],
+            "areaSqFt": r_obj["areaSqFt"],
+            "circleRadiusFt": circle_rad_ft,
+            "aspectRatio": r_obj["aspectRatio"],
+            "fanCount": int(f_out),
+            "fansDetectedVisually": int(z21_fans_v),
+            "fanLayout": fan_layout,
+            "candidateBrand": brand,
+            "candidateModel": model,
+            "estimatedTonnage": float(tonnage),
+            "replacementCost": int(cost),
+            "externalRefScore": ref_score,
+            "esriPersistence": bool(esri_flag),
+            "aiConsensus": badge_lbl,
+            "aiProviders": list(provs_list or []),
+            "accessoryVariant": acc_var,
+            "shadowFiltered": bool(sh_filt),
+            "axisAlignErr": r_obj.get("_align_err"),
+            "shadowVecMatch": r_obj.get("_shadow_vec_match"),
+            "solarDsmHeightFt": r_obj.get("_solar_dsm_height_ft"),
+            "multiDateScore": r_obj.get("_multi_date_score"),
+            "rowCollinear": bool(r_obj.get("_row_collinear", False)),
+            "multiSrcCount": int(r_obj.get("_multi_src_cnt", 1)),
+            "mlProbPct": r_obj.get("_ml_prob"),
+            "imageCondition": tel_u.get("condition", roof_telemetry.get("condition", "Nítida HD")),
+            "confidence": int(conf_val),
+        }
+
+    verified_rtus = []
+    for idx_s, r in enumerate(z21_survivors):
+        z21_fans = r["_z21_fans"]
+        cv_score = r["_cv_score"]
+        unit_tel = r["_unit_tel"]
+        dec = super_decisions.get(idx_s) if idx_s < len(ai_batch) else None
+
+        if dec is not None:
+            if not dec.get("keep", True):
+                if dec.get("doubtful") and len(doubtful_entries) < 12:
+                    doubtful_entries.append({
+                        "r": r, "z21_fans": z21_fans, "cv_score": cv_score, "unit_tel": unit_tel,
+                        "crop_bgr": r.get("_crop_bgr"), "reason": dec.get("doubtReason", "Duda Multi-IA"),
+                        "ai_votes": dec.get("aiPreVotes"), "ai_sum": dec.get("aiPreSummary", ""),
+                        "esri_ok": r.get("_esri_ok"), "prior_providers": dec.get("providers") or jury_providers
+                    })
+                continue
+            fan_count = dec.get("fans", z21_fans)
+            final_conf = dec.get("confidence", min(98, int(max(65, min(98, cv_score)))))
+            consensus_badge = dec.get("badge")
+            providers_list = dec.get("providers", [])
+            acc_variant = dec.get("accessoryVariant", "Gabinete Estándar")
+            shadow_filtered = bool(dec.get("shadowFiltered", False))
+        else:
+            fan_count = z21_fans
+            final_conf = min(98, int(max(65, min(98, cv_score))))
+            consensus_badge = None
+            providers_list = []
+            acc_variant = "Gabinete Estándar"
+            shadow_filtered = False
+
+        eng_lbl = f"super-consenso ({len(jury_providers)} IAs)" if jury_providers else "barrido-z21 + ref-atlas"
+        verified_rtus.append(_build_verified_rtu_dict(
+            r, fan_count, z21_fans, final_conf, eng_lbl, consensus_badge, providers_list,
+            acc_variant, shadow_filtered, unit_tel, r.get("_esri_ok", True), len(verified_rtus) + 1
+        ))
+
+    # --- CAPA DE SOPORTE AUTOMÁTICO ANTE DUDAS (MOONDREAM + ROBOFLOW) ---
+    doubtful_entries.sort(key=lambda e: (e.get("z21_fans", 0) > 0, e.get("cv_score", 0.0)), reverse=True)
+    if has_support_ai and doubtful_entries:
+        evaluated_doubts, doubt_support_stats = run_doubt_support_arbitration(doubtful_entries, ai_keys)
+        promo_coords = [
+            (ed["r"]["lat"], ed["r"]["lon"])
+            for ed in evaluated_doubts if ed["supportDecision"] == "approve" and ed.get("esri_ok") is None
+        ]
+        promo_esri_cache = _prefetch_esri_z19_tiles(promo_coords) if promo_coords else {}
+        for ed in evaluated_doubts:
+            r_obj = ed["r"]
+            if ed["supportDecision"] == "approve":
+                esri_v = ed.get("esri_ok")
+                if esri_v is None:
+                    esri_v = bool(check_esri_external_persistence(r_obj["lat"], r_obj["lon"], esri_tile_cache=promo_esri_cache, cand_dict=r_obj)[0])
+                sup_names = ed.get("supportProviders") or doubt_support_stats.get("providers", [])
+                provs_combined = list(dict.fromkeys((ed.get("prior_providers") or []) + [f"{p} (Soporte)" for p in sup_names]))
+                rtu_promoted = _build_verified_rtu_dict(
+                    r_obj, ed.get("supportFans", ed["z21_fans"]), ed["z21_fans"], ed["supportConfidence"],
+                    f"soporte-dudas ({'+'.join(sup_names)})", f"🛡️ Soporte Dudas ({' + '.join(sup_names)})",
+                    provs_combined, "Validado por Soporte Dudas", False, ed["unit_tel"], esri_v, len(verified_rtus) + 1
+                )
+                rtu_promoted["doubtResolvedBySupport"] = True
+                verified_rtus.append(rtu_promoted)
+            elif ed["supportDecision"] == "reject":
+                continue
+            else:
+                if len(doubtful_pool) < 9:
+                    d_sum = ed.get("supportSummary") or ed.get("ai_sum") or ed["reason"]
+                    d_item = _pack_doubtful(r_obj, ed["z21_fans"], ed["reason"], ed.get("crop_bgr"), ai_votes=ed.get("ai_votes"), ai_sum=d_sum)
+                    if d_item:
+                        if ed.get("supportSummary"):
+                            d_item["supportDiagnostic"] = ed["supportSummary"]
+                        doubtful_pool.append(d_item)
+        doubt_support_stats["escalatedToCaptcha"] = len(doubtful_pool)
+    else:
+        for ed in doubtful_entries[:9]:
+            d_item = _pack_doubtful(ed["r"], ed["z21_fans"], ed["reason"], ed.get("crop_bgr"), ai_votes=ed.get("ai_votes"), ai_sum=ed.get("ai_sum", ""))
+            if d_item:
+                doubtful_pool.append(d_item)
+        doubt_support_stats = {
+            "enabled": has_support_ai,
+            "providers": [n for n, k in (("Moondream", ai_keys.get("moondream")), ("Roboflow", ai_keys.get("roboflow"))) if k],
+            "reviewed": 0, "approved": 0, "rejected": 0, "escalatedToCaptcha": len(doubtful_pool),
+        }
+    consensus_phases["doubtSupport"] = doubt_support_stats
+
+    # Enumerar ordenadamente las dudas encontradas en este edificio para el modal Captcha
+    for d_idx, d_it in enumerate(doubtful_pool):
+        d_it["id"] = d_idx + 1
+
+    # Auto-mejora gradual: si varias IAs unánimes + ventiladores físicos confirman >=1 RTU con >94% confianza,
+    # guarda hasta 2 prototipos limpios nuevos para ir enriqueciendo el modelo automáticamente
+    auto_promoted = 0
+    if len(jury_providers) >= 2:
+        with _MEMORY_LOCK:
+            pos_snap = [(s["lat"], s["lon"]) for s in ACTIVE_BANK.get("positive_samples", [])]
+        for vu in verified_rtus:
+            if auto_promoted >= 2:
+                break
+            if vu["confidence"] >= 94 and vu.get("fansDetectedVisually", 0) >= 1 and len(vu.get("aiProviders", [])) >= 2:
+                near_existing = any(_coord_distance_ft(vu["lat"], vu["lon"], slat, slon) < 10.0 for slat, slon in pos_snap)
+                if not near_existing:
+                    if record_active_learning_sample(
+                        vu["lat"], vu["lon"], vu["lengthFt"], vu["widthFt"],
+                        label="rtu", equipment_class="rtu_package", count_as_session=False,
+                        auto_promoted=True, defer_save=True
+                    ):
+                        auto_promoted += 1
+                        pos_snap.append((vu["lat"], vu["lon"]))
+    if auto_promoted > 0:
+        _recalibrate_model_self_evolution("auto_consensus", ai_agree=auto_promoted)
+        save_active_bank()
+
+    with _MEMORY_LOCK:
+        train_sess_out = ACTIVE_BANK.get("training_sessions_count", 0)
+        self_evo_out = copy.deepcopy(ACTIVE_BANK.get("self_evolution", {}))
+
+    if jury_providers:
+        engine_summary = f"super-consenso-3F ({'+'.join(jury_providers)})"
+        if doubt_support_stats.get("approved", 0) > 0:
+            engine_summary += f" + soporte-dudas ({'+'.join(doubt_support_stats.get('providers', []))})"
+    elif doubt_support_stats.get("approved", 0) > 0:
+        engine_summary = f"barrido-z21 + soporte-dudas ({'+'.join(doubt_support_stats.get('providers', []))})"
+    else:
+        engine_summary = "barrido-z21 + ref-atlas"
+
+    return {
+        "status": "success",
+        "engineUsed": engine_summary,
+        "aiJuryProviders": jury_providers,
+        "consensusPhases": consensus_phases,
+        "imageTelemetry": roof_telemetry,
+        "trainingSessionsCount": train_sess_out,
+        "selfEvolution": self_evo_out,
+        "latitude": c_lat,
+        "longitude": c_lon,
+        "zoom": 21,
+        "scaleFeetPerPixel": round(float(feet_per_px / 2.0), 3),
+        "roofSource": roof_source,
+        "roofDelimited": True,
+        "roofAreaSqFt": int(round(roof_area_sqft)),
+        "roofPolygon": roof_poly,
+        "roofPartsPolygons": parts_polys,
+        "multiPartCount": len(parts_polys),
+        "innerPolygons": inner_polys,
+        "buildingInfo": building,
+        "totalUnitsDetected": len(verified_rtus),
+        "totalFansDetected": sum(u["fanCount"] for u in verified_rtus),
+        "units": verified_rtus,
+        "doubtfulUnits": doubtful_pool
+    }
+
+
+def _extract_active_learning_patch(lat, lon, length_ft=10.0, width_ft=6.0, return_v2=False):
+    span_ft = max(14.0, max(float(length_ft), float(width_ft)) + 4.0)
+    crop, _ = fetch_z21_crop(lat, lon, span_ft=span_ft)
+    if crop is None or crop.size == 0:
+        return (None, None) if return_v2 else None
+    rest_bgr, restored_gray, _ = analyze_and_restore_image(crop)
+    sig1 = extract_patch_signature(restored_gray)
+    if not return_v2:
+        return sig1
+    sig2 = extract_hybrid_signature_v2(rest_bgr, area_sqft=float(length_ft) * float(width_ft))
+    return sig1, sig2
+
+
+def record_active_learning_sample(
+    lat, lon, length_ft=10.0, width_ft=6.0, label="rtu", equipment_class="rtu_package",
+    count_as_session=False, auto_promoted=False, defer_save=False,
+    replace_lat=None, replace_lon=None, promote_golden=False, precomputed_sig=None,
+    ai_providers=None, precomputed_sig_v2=None
+):
+    """Extrae parche real en Zoom 21 + embedding sig_v2 [C2], actualiza fiabilidad de proveedores y recalibra ACTIVE_BANK."""
+    sig_v2 = precomputed_sig_v2
+    if precomputed_sig is not None:
+        sig = precomputed_sig
+    else:
+        sig, sig2_auto = _extract_active_learning_patch(lat, lon, length_ft, width_ft, return_v2=True)
+        if sig_v2 is None:
+            sig_v2 = sig2_auto
+    if sig is None:
+        return False
+
+    is_pos = (label == "rtu" or equipment_class == "rtu_package")
+    area_sqft = round(float(length_ft) * float(width_ft), 1)
+    entry = {
+        "lat": round(lat, 6),
+        "lon": round(lon, 6),
+        "lengthFt": round(float(length_ft), 1),
+        "widthFt": round(float(width_ft), 1),
+        "areaSqFt": area_sqft,
+        "equipmentClass": "rtu_package" if is_pos else equipment_class,
+        "autoPromoted": bool(auto_promoted),
+        "ts": int(time.time()),
+        "sig": sig
+    }
+    if sig_v2 is not None:
+        entry["sig_v2"] = sig_v2
+
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        if ai_providers:
+            pr_rel = ACTIVE_BANK["adaptive_weights"]["ai_provider_reliability"]
+            seen_provs = set()
+            for raw_p in (ai_providers if isinstance(ai_providers, list) else []):
+                low_p = str(raw_p).lower()
+                canon = next((cp for cp in ("Gemini", "Groq", "OpenRouter", "Mistral") if cp.lower() in low_p), None)
+                if not canon and "rol a" in low_p:
+                    canon = "Gemini"
+                elif not canon and "rol b" in low_p:
+                    canon = "Groq"
+                elif not canon and "rol c" in low_p:
+                    canon = "OpenRouter"
+                elif not canon and "rol d" in low_p:
+                    canon = "Mistral"
+                if canon and canon not in seen_provs:
+                    seen_provs.add(canon)
+                    rec_p = pr_rel.setdefault(canon, {"right": 0, "wrong": 0, "weight": 1.0})
+                    if is_pos:
+                        rec_p["right"] = int(rec_p.get("right", 0)) + 1
+                    else:
+                        rec_p["wrong"] = int(rec_p.get("wrong", 0)) + 1
+                    tot_p = rec_p["right"] + rec_p["wrong"]
+                    acc_p = (rec_p["right"] + 3.0) / (tot_p + 6.0)
+                    rec_p["weight"] = round(max(0.60, min(1.55, 0.55 + acc_p * 1.0)), 3)
+
+        if replace_lat is not None and replace_lon is not None:
+            rlat, rlon = float(replace_lat), float(replace_lon)
+            for k_rep in ("positive_samples", "negative_samples", "negative_spots"):
+                ACTIVE_BANK[k_rep] = [
+                    s for s in ACTIVE_BANK.get(k_rep, [])
+                    if _coord_distance_ft(rlat, rlon, float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) > 8.0
+                ]
+            ge_rep = ACTIVE_BANK.get("golden_examples", {"positive": [], "negative": []})
+            for gk in ("positive", "negative"):
+                ge_rep[gk] = [
+                    s for s in ge_rep.get(gk, [])
+                    if _coord_distance_ft(rlat, rlon, float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) > 8.0
+                ]
+
+        if is_pos:
+            ACTIVE_BANK["positive_samples"] = [
+                s for s in ACTIVE_BANK["positive_samples"]
+                if _coord_distance_ft(lat, lon, s.get("lat", 0.0), s.get("lon", 0.0)) > 6.0
+            ]
+            ACTIVE_BANK["negative_spots"] = [
+                s for s in ACTIVE_BANK.get("negative_spots", [])
+                if _coord_distance_ft(lat, lon, s.get("lat", 0.0), s.get("lon", 0.0)) > 6.0
+            ]
+            ACTIVE_BANK["positive_samples"].append(entry)
+            if promote_golden or (replace_lat is not None and replace_lon is not None):
+                ge = ACTIVE_BANK.setdefault("golden_examples", {"positive": [], "negative": []})
+                ge_pos = [
+                    p for p in ge.get("positive", [])
+                    if _coord_distance_ft(lat, lon, float(p.get("lat", 0.0)), float(p.get("lon", 0.0))) > 6.0
+                ]
+                ge_pos.append({
+                    "lat": round(lat, 6),
+                    "lon": round(lon, 6),
+                    "ts": entry["ts"],
+                    "hard": True,
+                    "repositioned": bool(replace_lat is not None and replace_lon is not None),
+                })
+                ge["positive"] = ge_pos[-16:]
+        else:
+            ACTIVE_BANK["negative_samples"] = [
+                s for s in ACTIVE_BANK["negative_samples"]
+                if _coord_distance_ft(lat, lon, s.get("lat", 0.0), s.get("lon", 0.0)) > 6.0
+            ]
+            ACTIVE_BANK["positive_samples"] = [
+                s for s in ACTIVE_BANK["positive_samples"]
+                if _coord_distance_ft(lat, lon, s.get("lat", 0.0), s.get("lon", 0.0)) > 6.0
+            ]
+            ACTIVE_BANK["negative_samples"].append(entry)
+            ACTIVE_BANK["negative_spots"] = [
+                s for s in ACTIVE_BANK.get("negative_spots", [])
+                if _coord_distance_ft(lat, lon, s.get("lat", 0.0), s.get("lon", 0.0)) > 6.0
+            ] + [{"lat": round(lat, 6), "lon": round(lon, 6), "equipmentClass": equipment_class, "ts": entry["ts"]}]
+            if promote_golden:
+                ge = ACTIVE_BANK.setdefault("golden_examples", {"positive": [], "negative": []})
+                ge_neg = [
+                    n for n in ge.get("negative", [])
+                    if _coord_distance_ft(lat, lon, float(n.get("lat", 0.0)), float(n.get("lon", 0.0))) > 6.0
+                ]
+                ge_neg.append({"lat": round(lat, 6), "lon": round(lon, 6), "equipmentClass": equipment_class, "ts": entry["ts"], "hard": True})
+                ge["negative"] = ge_neg[-16:]
+
+        ACTIVE_BANK["total_annotations_count"] = int(ACTIVE_BANK.get("total_annotations_count", 0)) + 1
+        _DIRTY_STATE["bank"] = True
+        if count_as_session:
+            ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
+            _recalibrate_model_self_evolution("user_annotation", hard_corr=(0 if is_pos else 1), ai_agree=(1 if is_pos else 0), miss_rtu=0)
+
+        _invalidate_al_cache()
+
+    if count_as_session:
+        _get_al_matrices_and_meta()
+
+    if not defer_save:
+        save_active_bank()
+    return True
+
+
+def delete_active_learning_sample(lat, lon, radius_ft=9.5, building_id=None):
+    """Elimina una marca/círculo de aprendizaje puesto por error del banco activo, atlas y auditoría."""
+    removed = 0
+    audits_changed = False
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        for key_name in ("positive_samples", "negative_samples", "negative_spots"):
+            before = len(ACTIVE_BANK.get(key_name, []))
+            ACTIVE_BANK[key_name] = [
+                s for s in ACTIVE_BANK.get(key_name, [])
+                if _coord_distance_ft(lat, lon, float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) > radius_ft
+            ]
+            removed += max(0, before - len(ACTIVE_BANK[key_name]))
+
+        ge = ACTIVE_BANK.get("golden_examples", {"positive": [], "negative": []})
+        for gk in ("positive", "negative"):
+            before = len(ge.get(gk, []))
+            ge[gk] = [
+                s for s in ge.get(gk, [])
+                if _coord_distance_ft(lat, lon, float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) > radius_ft
+            ]
+            removed += max(0, before - len(ge[gk]))
+
+        if building_id and str(building_id) in SAVED_AUDITS:
+            rec = SAVED_AUDITS[str(building_id)]
+            rec["trainingMarkers"] = [
+                m for m in (rec.get("trainingMarkers") or [])
+                if _coord_distance_ft(lat, lon, float(m.get("lat", 0.0)), float(m.get("lon", 0.0))) > radius_ft
+            ]
+            audits_changed = True
+
+        if removed > 0:
+            ACTIVE_BANK["total_annotations_count"] = max(0, int(ACTIVE_BANK.get("total_annotations_count", 0)) - 1)
+            _recalibrate_model_self_evolution("sample_deleted")
+        _invalidate_al_cache()
+
+    if audits_changed:
+        save_saved_audits()
+    save_active_bank()
+    if removed > 0:
+        build_golden_fewshot_strip()
+    return removed
+
+
+def _scrape_website_contacts(website_url):
+    """Extrae correos, teléfonos, JSON-LD de propietario/empresa y redes reales publicadas en la web oficial."""
+    found = {"email": "", "phone": "", "title": "", "owner": "", "company": ""}
+    if not website_url or not website_url.startswith(("http://", "https://")):
+        return found
+    base_u = website_url.rstrip("/")
+    try_urls = [website_url, base_u + "/contact", base_u + "/contact-us", base_u + "/about", base_u + "/about-us"]
+
+    def _fetch_page(u):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 (compatible; HVAC-Locator/6.0)"})
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                ctype = (resp.headers.get("Content-Type") or "").lower()
+                if "text/html" not in ctype and "text/plain" not in ctype:
+                    return ""
+                return resp.read(140_000).decode("utf-8", errors="ignore")
+        except Exception:
+            return ""
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        pages = list(pool.map(_fetch_page, try_urls))
+
+    for raw in pages:
+        if not raw:
+            continue
+        if not found["title"]:
+            tm = re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+            if tm:
+                found["title"] = re.sub(r"\s+", " ", tm.group(1)).strip()[:90]
+        # JSON-LD Organization / LocalBusiness
+        for ld_m in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', raw, re.I | re.S):
+            try:
+                ld_obj = json.loads(ld_m.strip())
+                objs = ld_obj if isinstance(ld_obj, list) else [ld_obj]
+                for obj in objs:
+                    if not isinstance(obj, dict):
+                        continue
+                    if not found["company"] and isinstance(obj.get("name"), str):
+                        found["company"] = obj["name"].strip()[:80]
+                    if not found["phone"] and isinstance(obj.get("telephone"), str):
+                        found["phone"] = obj["telephone"].strip()[:25]
+                    if not found["email"] and isinstance(obj.get("email"), str):
+                        found["email"] = obj["email"].strip()[:80]
+                    for person_k in ("founder", "employee", "director", "contactPoint"):
+                        pv = obj.get(person_k)
+                        if isinstance(pv, dict) and pv.get("name") and not found["owner"]:
+                            found["owner"] = str(pv["name"]).strip()[:65]
+                        elif isinstance(pv, list) and pv and isinstance(pv[0], dict) and pv[0].get("name") and not found["owner"]:
+                            found["owner"] = str(pv[0]["name"]).strip()[:65]
+            except Exception:
+                pass
+        if not found["email"]:
+            em = re.findall(r"(?:mailto:)?([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})", raw, re.I)
+            for candidate in em:
+                low = candidate.lower()
+                if any(skip in low for skip in ("example.com", "sentry.", "wixpress", "noreply", ".png", ".jpg", ".svg", "domain.com", "schema.org")):
+                    continue
+                found["email"] = candidate
+                break
+        if not found["phone"]:
+            tel_m = re.findall(r"href=[\"']tel:([+\d().\-\s]{7,20})[\"']", raw, re.I)
+            if tel_m:
+                found["phone"] = tel_m[0].strip()
+            else:
+                us_m = re.findall(r"(\(?\b[2-9]\d{2}\)?[-.\s]\d{3}[-.\s]\d{4}\b)", raw)
+                if us_m:
+                    found["phone"] = us_m[0].strip()
+        if found["email"] and found["phone"] and found["company"]:
+            break
+    return found
+
+
+def _search_online_business_by_location(name, address, city="Somerset", state="NJ"):
+    """Busca en línea empresa residente, web oficial y teléfono usando DuckDuckGo HTML público por dirección exacta."""
+    out = {"website": "", "phone": "", "title": "", "snippet": ""}
+    if not address and (not name or name.startswith(("Edificio", "Inmueble", "Área"))):
+        return out
+    q_parts = []
+    if name and not name.startswith(("Edificio", "Inmueble", "Área")):
+        q_parts.append(name)
+    if address and not address.startswith(("Somerset Corridor", "Coordenadas")):
+        q_parts.append(address)
+    q_parts.extend([city, state])
+    query_str = " ".join(q_parts).strip()
+    if len(query_str) < 6:
+        return out
+    try:
+        url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote(query_str)}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
+        with urllib.request.urlopen(req, timeout=5.0) as resp:
+            html = resp.read(140_000).decode("utf-8", errors="ignore")
+        # Detectar bloqueos anti-bot sin evadirlos
+        if "anomaly-modal" in html.lower() or "captcha" in html.lower():
+            return out
+        # Extraer primer título y enlace oficial (evitando agregadores si hay dominio propio)
+        agg_domains = ("yelp.com", "yellowpages.com", "mapquest.com", "facebook.com", "instagram.com", "linkedin.com", "loopnet.com", "manta.com", "bbb.org")
+        links = re.findall(r'class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>', html, re.I | re.S)
+        for href, raw_ttl in links[:6]:
+            if "uddg=" in href:
+                m_u = re.search(r"uddg=([^&]+)", href)
+                if m_u:
+                    href = urllib.parse.unquote(m_u.group(1))
+            if not href.startswith(("http://", "https://")):
+                continue
+            ttl_clean = re.sub(r"<[^>]+>", "", raw_ttl).strip()[:85]
+            if not out["title"] and ttl_clean:
+                out["title"] = ttl_clean.split(" - ")[0].split(" | ")[0].strip()
+            dom = urllib.parse.urlparse(href).netloc.lower()
+            if not any(ag in dom for ag in agg_domains):
+                out["website"] = href
+                break
+        if not out["website"]:
+            # Si solo aparecieron directorios, al menos rescatar teléfono del snippet
+            pass
+        us_m = re.findall(r"(\(?\b[2-9]\d{2}\)?[-.\s]\d{3}[-.\s]\d{4}\b)", re.sub(r"<[^>]+>", " ", html[:45000]))
+        if us_m:
+            out["phone"] = us_m[0].strip()
+    except Exception:
+        pass
+    return out
+
+
+def _bearing_deg(lat1, lon1, lat2, lon2):
+    """Calcula el rumbo en grados [0..360) desde un punto en calle hacia la fachada del edificio."""
+    r1 = math.radians(lat1)
+    r2 = math.radians(lat2)
+    dlon = math.radians(lon2 - lon1)
+    y = math.sin(dlon) * math.cos(r2)
+    x = math.cos(r1) * math.sin(r2) - math.sin(r1) * math.cos(r2) * math.cos(dlon)
+    return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+
+
+def analyze_street_imagery_and_signage(lat, lon, building_name="", ai_keys=None, maps_key=""):
+    """
+    Obtiene fotos reales a nivel de calle (Google Street View si hay key habilitada + KartaView pública gratuita)
+    apuntando hacia el edificio y usa Vision OCR multi-IA para leer rótulos, logos de fachada, teléfonos y webs.
+    """
+    out = {
+        "streetPhotosCount": 0,
+        "sources": [],
+        "streetSignage": [],
+        "detectedBusiness": "",
+        "phone": "",
+        "website": "",
+        "ownerClue": "",
+        "streetPreviewUrls": []
+    }
+    ai_keys = ai_keys or {}
+    sv_key = (maps_key or "").strip() or (ai_keys.get("gemini") or "").strip()
+    candidate_fetches = []  # list of (label, url, public_preview_url)
+
+    def _fetch_google_sv():
+        if not sv_key:
+            return []
+        try:
+            meta_url = (
+                f"https://maps.googleapis.com/maps/api/streetview/metadata"
+                f"?location={lat},{lon}&radius=120&source=outdoor&key={urllib.parse.quote(sv_key)}"
+            )
+            req = urllib.request.Request(meta_url, headers={"User-Agent": "HVAC-Locator/6.0"})
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                meta = json.loads(resp.read().decode("utf-8"))
+            if meta.get("status") != "OK":
+                return []
+            pano_loc = meta.get("location") or {}
+            p_lat = float(pano_loc.get("lat", lat))
+            p_lon = float(pano_loc.get("lng", lon))
+            heading = _bearing_deg(p_lat, p_lon, lat, lon)
+            views = []
+            for idx, h_off in enumerate((0.0, 22.0)):
+                hd = (heading + h_off) % 360.0
+                img_url = (
+                    f"https://maps.googleapis.com/maps/api/streetview"
+                    f"?size=640x480&location={p_lat},{p_lon}&heading={hd:.1f}&pitch=6&fov=65&source=outdoor&key={urllib.parse.quote(sv_key)}"
+                )
+                views.append((f"GSV-{idx + 1}", img_url, ""))
+            return views
+        except Exception:
+            return []
+
+    def _fetch_kartaview():
+        try:
+            kv_url = f"https://api.kartaview.org/2.0/photo/?lat={lat}&lng={lon}&radius=240"
+            req = urllib.request.Request(kv_url, headers={"User-Agent": "HVAC-Locator/6.0"})
+            with urllib.request.urlopen(req, timeout=3.5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            items = ((data.get("result") or {}).get("data")) or []
+            ranked = []
+            for p in items:
+                if not isinstance(p, dict):
+                    continue
+                try:
+                    plat = float(p.get("lat") or 0.0)
+                    plon = float(p.get("lng") or 0.0)
+                except Exception:
+                    continue
+                if plat == 0.0 or plon == 0.0:
+                    continue
+                d_m = math.hypot((plat - lat) * 111132.0, (plon - lon) * 84600.0)
+                if d_m > 230.0:
+                    continue
+                img_u = p.get("imageLthUrl") or p.get("imageProcUrl") or p.get("imageThUrl") or p.get("fileurlLTh") or p.get("fileurlProc") or p.get("fileurl") or p.get("lth_name") or p.get("filepath") or ""
+                if not img_u:
+                    continue
+                if not str(img_u).startswith("http"):
+                    img_u = "https://api.kartaview.org/" + str(img_u).lstrip("/")
+                ranked.append((d_m, str(img_u)))
+            ranked.sort(key=lambda x: x[0])
+            out_kv = []
+            seen_u = set()
+            for idx, (_, iu) in enumerate(ranked):
+                if iu in seen_u:
+                    continue
+                seen_u.add(iu)
+                out_kv.append((f"KV-{len(out_kv) + 1}", iu, iu))
+                if len(out_kv) >= 3:
+                    break
+            return out_kv
+        except Exception:
+            return []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_sv = pool.submit(_fetch_google_sv)
+        f_kv = pool.submit(_fetch_kartaview)
+        sv_hits = f_sv.result(timeout=3.5) if sv_key else []
+        kv_hits = f_kv.result(timeout=4.5)
+
+    candidate_fetches.extend(sv_hits)
+    for item in kv_hits:
+        if len(candidate_fetches) >= 4:
+            break
+        candidate_fetches.append(item)
+
+    if not candidate_fetches:
+        return out
+
+    def _dl_street_img(spec):
+        lbl, img_url, pub_url = spec
+        try:
+            req = urllib.request.Request(img_url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6.0) as resp:
+                raw = resp.read()
+            arr = np.frombuffer(raw, dtype=np.uint8)
+            bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+            if bgr is not None and bgr.size > 0:
+                return lbl, bgr, pub_url
+        except Exception:
+            pass
+        return None
+
+    downloaded = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for res in pool.map(_dl_street_img, candidate_fetches[:4]):
+            if res is not None:
+                downloaded.append(res)
+
+    if not downloaded:
+        return out
+
+    out["streetPhotosCount"] = len(downloaded)
+    if any(lbl.startswith("GSV") for lbl, _, _ in downloaded):
+        out["sources"].append("Google Street View")
+    if any(lbl.startswith("KV") for lbl, _, _ in downloaded):
+        out["sources"].append("KartaView Street")
+    out["streetPreviewUrls"] = [pu for _, _, pu in downloaded if pu][:3]
+
+    # Usar hasta 2 motores rápidos (Gemini + Groq, o Mistral/OpenRouter si faltan) para OCR en ~4-7s
+    fast_vision = {k: v for k, v in ai_keys.items() if k in ("gemini", "groq") and v}
+    if not fast_vision:
+        fast_vision = {k: v for k, v in ai_keys.items() if k in ("mistral", "openrouter") and v}
+    active_vision = fast_vision
+    if not active_vision:
+        return out
+
+    # Construir hoja de rótulos callejeros (480x360 por vista) para OCR Multi-IA
+    tile_w, tile_h = 480, 360
+    cols = min(2, len(downloaded))
+    rows = int(math.ceil(len(downloaded) / float(cols)))
+    sheet = np.full((rows * tile_h, cols * tile_w, 3), 18, dtype=np.uint8)
+    for idx, (lbl, bgr, _) in enumerate(downloaded):
+        r_i, c_i = idx // cols, idx % cols
+        tile = cv2.resize(bgr, (tile_w, tile_h), interpolation=cv2.INTER_AREA)
+        cv2.rectangle(tile, (4, 4), (92, 28), (15, 23, 42), -1)
+        cv2.putText(tile, lbl, (10, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (56, 240, 180), 2, cv2.LINE_AA)
+        sheet[r_i * tile_h:(r_i + 1) * tile_h, c_i * tile_w:(c_i + 1) * tile_w] = tile
+
+    b64_street = _encode_cv_jpg_b64(sheet, max_dim=1400, quality=90)
+    if not b64_street:
+        return out
+
+    sign_prompt = (
+        f"STREET-LEVEL SIGNAGE OCR for commercial building near ({lat:.5f}, {lon:.5f})"
+        + (f" (current hint: {building_name})" if building_name else "")
+        + ".\nExamine street-level facade photos carefully for ANY monument signs, marquee banners, storefront lettering, "
+        "building address numbers, phone numbers, websites, or company logos.\n"
+        "STRICT RULE: Extract ONLY verbatim text clearly readable on signs/facades. If signage is blurry or unreadable, return empty strings — NEVER guess.\n"
+        'Return JSON array: [{"id": 1, "business_name": "...", "sign_texts": ["exact sign line"], "phone": "...", "website": "...", "owner_or_operator": "...", "confidence": 85}]'
+    )
+    sys_ocr = "You are a commercial real-estate street-signage OCR specialist reading storefront and monument signs accurately without fabricating text."
+    vision_out = _dispatch_ai_providers_concurrent(
+        sign_prompt, b64_street, active_vision, phase_depth="fast",
+        custom_gemini_schema=_STREET_SIGN_SCHEMA, system_prompt=sys_ocr
+    )
+
+    signs_seen = []
+    biz_candidates = []
+    for prov, (items, _) in vision_out.items():
+        for obj in items:
+            if not isinstance(obj, dict):
+                continue
+            bname = str(obj.get("business_name") or "").strip()
+            if bname and len(bname) >= 3 and not bname.lower().startswith(("unknown", "none", "n/a", "unreadable", "sin ")):
+                biz_candidates.append(bname)
+            for st in (obj.get("sign_texts") or []):
+                st_clean = str(st or "").strip()
+                if st_clean and len(st_clean) >= 3 and not st_clean.lower().startswith(("none", "unreadable", "n/a")):
+                    if st_clean not in signs_seen:
+                        signs_seen.append(st_clean)
+            ph = str(obj.get("phone") or "").strip()
+            if not out["phone"] and re.search(r"\d{3}.*\d{4}", ph):
+                out["phone"] = ph
+            wb = str(obj.get("website") or "").strip()
+            if not out["website"] and ("." in wb and not wb.lower().startswith(("none", "n/a"))):
+                out["website"] = wb if wb.startswith("http") else f"https://{wb.lstrip('/')}"
+            own = str(obj.get("owner_or_operator") or "").strip()
+            if not out["ownerClue"] and len(own) >= 3 and not own.lower().startswith(("unknown", "none", "n/a")):
+                out["ownerClue"] = own
+
+    if biz_candidates:
+        out["detectedBusiness"] = biz_candidates[0]
+        if "Visión Rótulos Calle" not in out["sources"]:
+            out["sources"].append("Visión Rótulos Calle")
+    if signs_seen:
+        out["streetSignage"] = signs_seen[:6]
+        if "Visión Rótulos Calle" not in out["sources"]:
+            out["sources"].append("Visión Rótulos Calle")
+    return out
+
+
+def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, maps_key=""):
+    """Búsqueda paralela profunda de contacto, dueño y empresa residente (OSM + Street View OCR + Overpass + Nominatim + Web Oficial)."""
+    cache_key = (
+        f"id:{osm_id}" if osm_id else f"ll:{round(float(lat), 4)}:{round(float(lon), 4)}",
+        str(name_hint or "").strip().lower(),
+        bool(ai_keys),
+        bool(maps_key),
+    )
+    now_ts = time.time()
+    with _LOOKUP_CACHE_LOCK:
+        cached = _LOOKUP_CACHE.get(cache_key)
+        if cached and (now_ts - cached[0]) < _LOOKUP_TTL_SEC:
+            return copy.deepcopy(cached[1])
+
+    result = {
+        "name": name_hint or "",
+        "address": "",
+        "city": "Somerset",
+        "state": "NJ",
+        "zip": "08873",
+        "phone": "",
+        "email": "",
+        "website": "",
+        "operator": "",
+        "ownerName": "",
+        "sector": "",
+        "openingHours": "",
+        "tenants": [],
+        "streetSignage": [],
+        "streetPhotosCount": 0,
+        "streetPreviewUrls": [],
+        "googleMapsUrl": f"https://www.google.com/maps/search/?api=1&query={lat},{lon}",
+        "linkedinSearchUrl": "",
+        "sources": []
+    }
+
+    # 1. Tags ya cacheados del edificio en OSM
+    if osm_id and str(osm_id) in OSM_BY_ID:
+        ob = OSM_BY_ID[str(osm_id)]
+        if ob.get("name") and not ob["name"].startswith("Edificio"):
+            result["name"] = ob["name"]
+        if ob.get("address"):
+            result["address"] = ob["address"]
+        if ob.get("phone"):
+            result["phone"] = ob["phone"]
+        if ob.get("email"):
+            result["email"] = ob["email"]
+        if ob.get("website"):
+            result["website"] = ob["website"]
+        if ob.get("category"):
+            result["sector"] = ob["category"]
+        result["sources"].append("OSM Building")
+
+    # 2 y 3. Overpass POIs (110m), Nominatim Reverse y Street Signage OCR EN PARALELO
+    def _q_overpass():
+        q = (
+            f'[out:json][timeout:6];('
+            f'node(around:110,{lat},{lon})["name"];'
+            f'way(around:110,{lat},{lon})["name"];'
+            f'node(around:110,{lat},{lon})["phone"];'
+            f'node(around:110,{lat},{lon})["website"];'
+            f');out tags center;'
+        )
+        req = urllib.request.Request(
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+            data=q.encode("utf-8"), headers={"User-Agent": "HVAC-Somerset-Locator/6.0"}
+        )
+        with urllib.request.urlopen(req, timeout=6.5) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def _q_nominatim():
+        url = f"https://nominatim.openstreetmap.org/reverse?lat={lat}&lon={lon}&format=json&addressdetails=1&extratags=1&namedetails=1"
+        req = urllib.request.Request(url, headers={"User-Agent": "HVAC-Somerset-Locator/6.0"})
+        with urllib.request.urlopen(req, timeout=5.5) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        f_ov = pool.submit(_q_overpass)
+        f_nom = pool.submit(_q_nominatim)
+        f_st = pool.submit(analyze_street_imagery_and_signage, lat, lon, result["name"], ai_keys, maps_key)
+        try:
+            ov = f_ov.result(timeout=7.0)
+            tenants = []
+            for el in ov.get("elements", []):
+                tags = el.get("tags", {})
+                tname = tags.get("name") or tags.get("brand") or tags.get("operator") or ""
+                tphone = tags.get("phone") or tags.get("contact:phone") or ""
+                temail = tags.get("email") or tags.get("contact:email") or ""
+                tweb = tags.get("website") or tags.get("contact:website") or tags.get("url") or ""
+                if tname:
+                    tenants.append(tname)
+                if tname and (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))):
+                    result["name"] = tname
+                if not result["phone"] and tphone:
+                    result["phone"] = tphone
+                if not result["email"] and temail:
+                    result["email"] = temail
+                if not result["website"] and tweb:
+                    result["website"] = tweb
+                if not result["operator"] and (tags.get("operator") or tags.get("brand") or tags.get("owner")):
+                    result["operator"] = tags.get("operator") or tags.get("brand") or tags.get("owner")
+                if not result["openingHours"] and tags.get("opening_hours"):
+                    result["openingHours"] = tags.get("opening_hours")
+                if not result["address"] and tags.get("addr:street"):
+                    result["address"] = f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip()
+            if tenants:
+                result["tenants"] = list(dict.fromkeys(tenants))[:6]
+                result["sources"].append("Overpass POIs")
+        except Exception:
+            pass
+
+        try:
+            data = f_nom.result(timeout=6.0)
+            addr = data.get("address", {})
+            extra = data.get("extratags", {}) or {}
+            road = addr.get("road", "")
+            num = addr.get("house_number", "")
+            nom_addr = f"{num} {road}".strip() or data.get("display_name", "").split(",")[0]
+            nom_name = data.get("name") or addr.get("building") or addr.get("amenity") or addr.get("shop") or addr.get("office") or ""
+            if nom_name and (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))):
+                result["name"] = nom_name
+            if not result["address"] and nom_addr:
+                result["address"] = nom_addr
+            result["city"] = addr.get("town") or addr.get("city") or addr.get("suburb") or result["city"]
+            result["zip"] = addr.get("postcode") or result["zip"]
+            if not result["phone"]:
+                result["phone"] = extra.get("phone") or extra.get("contact:phone") or ""
+            if not result["email"]:
+                result["email"] = extra.get("email") or extra.get("contact:email") or ""
+            if not result["website"]:
+                result["website"] = extra.get("website") or extra.get("contact:website") or extra.get("url") or ""
+            if not result["operator"]:
+                result["operator"] = extra.get("operator") or extra.get("brand") or ""
+            result["sources"].append("Nominatim")
+        except Exception:
+            pass
+
+        try:
+            st_info = f_st.result(timeout=20.0)
+            result["streetPhotosCount"] = st_info.get("streetPhotosCount", 0)
+            result["streetPreviewUrls"] = st_info.get("streetPreviewUrls", [])
+            if st_info.get("streetSignage"):
+                result["streetSignage"] = st_info["streetSignage"]
+            for ssrc in st_info.get("sources", []):
+                result["sources"].append(ssrc)
+            if st_info.get("detectedBusiness"):
+                if not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área")):
+                    result["name"] = st_info["detectedBusiness"]
+                if st_info["detectedBusiness"] not in result["tenants"]:
+                    result["tenants"] = [st_info["detectedBusiness"]] + result["tenants"]
+            if st_info.get("phone") and not result["phone"]:
+                result["phone"] = st_info["phone"]
+            if st_info.get("website") and not result["website"]:
+                result["website"] = st_info["website"]
+            if st_info.get("ownerClue") and not result["ownerName"]:
+                result["ownerName"] = st_info["ownerClue"]
+        except Exception:
+            pass
+
+    # 4 y 5. Saltar DuckDuckGo y scrape de 5 páginas si website & phone ya están poblados; si faltan, paralelizar
+    has_site = bool(result["website"])
+    has_phone = bool(result["phone"])
+    generic_name = (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área")))
+    if not (has_site and has_phone):
+        need_ddg = (not has_site or not has_phone or generic_name)
+        web_hit = {}
+        scraped = None
+        if has_site and need_ddg:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool_ws:
+                f_ddg = pool_ws.submit(_search_online_business_by_location, result["name"], result["address"], result["city"], result["state"])
+                f_scr = pool_ws.submit(_scrape_website_contacts, result["website"])
+                try:
+                    web_hit = f_ddg.result(timeout=6.0)
+                except Exception:
+                    web_hit = {}
+                try:
+                    scraped = f_scr.result(timeout=8.0)
+                except Exception:
+                    scraped = None
+        elif has_site:
+            scraped = _scrape_website_contacts(result["website"])
+        elif need_ddg:
+            web_hit = _search_online_business_by_location(result["name"], result["address"], result["city"], result["state"])
+
+        if web_hit:
+            if web_hit.get("website") and not result["website"]:
+                result["website"] = web_hit["website"]
+                result["sources"].append("Búsqueda Web")
+            if web_hit.get("phone") and not result["phone"]:
+                result["phone"] = web_hit["phone"]
+                if "Búsqueda Web" not in result["sources"]:
+                    result["sources"].append("Búsqueda Web")
+            if web_hit.get("title") and (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))):
+                result["name"] = web_hit["title"]
+
+        if scraped is None and result["website"]:
+            scraped = _scrape_website_contacts(result["website"])
+        if scraped:
+            if not result["email"] and scraped["email"]:
+                result["email"] = scraped["email"]
+                result["sources"].append("Web Oficial")
+            if not result["phone"] and scraped["phone"]:
+                result["phone"] = scraped["phone"]
+                if "Web Oficial" not in result["sources"]:
+                    result["sources"].append("Web Oficial")
+            if scraped.get("owner") and not result["ownerName"]:
+                result["ownerName"] = scraped["owner"]
+            if scraped.get("company") and not result["operator"]:
+                result["operator"] = scraped["company"]
+            if (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))) and (scraped.get("company") or scraped.get("title")):
+                result["name"] = scraped.get("company") or scraped["title"]
+
+    q_name = result["operator"] or result["name"]
+    if q_name and not q_name.startswith(("Edificio", "Inmueble", "Área")):
+        result["linkedinSearchUrl"] = f"https://www.google.com/search?q={urllib.parse.quote(f'\"{q_name}\" Somerset NJ facilities maintenance manager OR owner')}"
+
+    result["sources"] = list(dict.fromkeys(result["sources"]))
+    with _LOOKUP_CACHE_LOCK:
+        if len(_LOOKUP_CACHE) >= 512:
+            expired = [k for k, (ts_v, _) in _LOOKUP_CACHE.items() if (now_ts - ts_v) >= _LOOKUP_TTL_SEC]
+            for ek in expired[:256]:
+                _LOOKUP_CACHE.pop(ek, None)
+            if len(_LOOKUP_CACHE) >= 512:
+                _LOOKUP_CACHE.pop(next(iter(_LOOKUP_CACHE)), None)
+        _LOOKUP_CACHE[cache_key] = (now_ts, copy.deepcopy(result))
+    return result
+
+
+import random
+from xml.sax.saxutils import escape as xml_escape
+
+_CAPTCHA_TILE_POOL = []
+
+
+def _select_diverse_golden_items(samples_list, is_positive=True, max_keep=4):
+    """[C1] Selecciona ejemplos dorados estratificados por arquetipo/tamaño/trampa en lugar de usar solo los últimos [-4:]."""
+    if not samples_list:
+        return []
+    uniq = []
+    for s in reversed(samples_list):
+        slat, slon = s.get("lat"), s.get("lon")
+        if slat is None or slon is None:
+            continue
+        if all(_coord_distance_ft(float(slat), float(slon), float(u["lat"]), float(u["lon"])) > 7.5 for u in uniq):
+            uniq.append(s)
+    if len(uniq) <= max_keep:
+        return uniq
+
+    chosen = []
+    if is_positive:
+        buckets = [
+            lambda x: float(x.get("areaSqFt") or 60) < 48.0,
+            lambda x: 48.0 <= float(x.get("areaSqFt") or 60) <= 95.0,
+            lambda x: float(x.get("areaSqFt") or 60) > 95.0,
+            lambda x: bool(x.get("repositioned") or x.get("hard")),
+        ]
+        for b_fn in buckets:
+            cand = next((u for u in uniq if b_fn(u) and u not in chosen), None)
+            if cand is not None:
+                chosen.append(cand)
+    else:
+        for cls_name in ("skylight", "shadow", "exhaust_fan", "roof_seam", "false_positive"):
+            cand = next((u for u in uniq if str(u.get("equipmentClass") or "false_positive") == cls_name and u not in chosen), None)
+            if cand is not None and len(chosen) < max_keep:
+                chosen.append(cand)
+    for u in uniq:
+        if len(chosen) >= max_keep:
+            break
+        if u not in chosen:
+            chosen.append(u)
+    return chosen[:max_keep]
+
+
+def build_golden_fewshot_strip(target_width=None):
+    """
+    Construye tira superior con arquetipos diversos del banco real
+    (Positivos Dorados SI:RTU por tamaño + Negativos Difíciles NO: por clase) y la cachea.
+    """
+    with _MEMORY_LOCK:
+        pos_pool = list(ACTIVE_BANK.get("golden_examples", {}).get("positive") or []) + list(ACTIVE_BANK.get("positive_samples") or [])
+        neg_pool = list(ACTIVE_BANK.get("golden_examples", {}).get("negative") or []) + list(ACTIVE_BANK.get("negative_samples") or [])
+        pos_list = _select_diverse_golden_items(pos_pool, is_positive=True, max_keep=4)
+        neg_list = _select_diverse_golden_items(neg_pool, is_positive=False, max_keep=4)
+
+    if len(pos_list) + len(neg_list) < 2:
+        return None
+
+    pos_sig_key = tuple(
+        (round(float(p.get("lat", 0.0)), 6), round(float(p.get("lon", 0.0)), 6), int(p.get("ts") or 0))
+        for p in pos_list
+    )
+    neg_sig_key = tuple(
+        (round(float(n.get("lat", 0.0)), 6), round(float(n.get("lon", 0.0)), 6), str(n.get("equipmentClass") or "FP"), int(n.get("ts") or 0))
+        for n in neg_list
+    )
+    cache_key = (pos_sig_key, neg_sig_key, int(target_width) if target_width is not None else None)
+    with _GOLDEN_STRIP_LOCK:
+        cached_strip = _GOLDEN_STRIP_CACHE.get(cache_key)
+        if cached_strip is not None:
+            return cached_strip.copy()
+
+    cell_h, cell_w = 104, 108
+    items = [(True, "SI:RTU", p) for p in pos_list] + [
+        (False, f"NO:{(n.get('equipmentClass') or 'FP')[:5].upper()}", n) for n in neg_list
+    ]
+    strip_w = max(target_width or (len(items) * cell_w + 8), cell_w + 8)
+    per_row = max(1, (strip_w - 8) // cell_w)
+    num_rows = math.ceil(len(items) / per_row)
+    strip = np.full((22 + num_rows * cell_h, strip_w, 3), 14, dtype=np.uint8)
+    cv2.putText(
+        strip,
+        "REFERENCIA DORADA CAPTCHA (NO EVALUAR):",
+        (6, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (250, 204, 21), 1, cv2.LINE_AA
+    )
+
+    def _build_golden_cell(arg):
+        idx_c, (is_pos_c, lbl_c, entry_c) = arg
+        lat, lon = entry_c.get("lat"), entry_c.get("lon")
+        if lat is None or lon is None:
+            return idx_c, None
+        crop, _ = fetch_z21_crop(float(lat), float(lon), span_ft=18.0)
+        if crop is None or crop.size == 0:
+            return idx_c, None
+        rest_bgr, _, _ = analyze_and_restore_image(crop)
+        tile = cv2.resize(rest_bgr, (cell_w - 6, cell_h - 6), interpolation=cv2.INTER_AREA)
+        color = (34, 197, 94) if is_pos_c else (68, 68, 239)
+        cv2.rectangle(tile, (0, 0), (cell_w - 7, cell_h - 7), color, 2)
+        cv2.rectangle(tile, (2, 2), (66, 19), (10, 15, 30), -1)
+        cv2.putText(tile, lbl_c, (5, 14), cv2.FONT_HERSHEY_SIMPLEX, 0.36, color, 1, cv2.LINE_AA)
+        return idx_c, tile
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(items))) as pool:
+        cell_results = list(pool.map(_build_golden_cell, enumerate(items)))
+
+    for idx, tile in cell_results:
+        if tile is None:
+            continue
+        r_idx = idx // per_row
+        c_idx = idx % per_row
+        x0 = 4 + c_idx * cell_w
+        y0 = 20 + r_idx * cell_h
+        if x0 + cell_w - 6 <= strip_w and y0 + cell_h - 6 <= strip.shape[0]:
+            strip[y0:y0 + cell_h - 6, x0:x0 + cell_w - 6] = tile
+
+    ok_jpg, jpg_buf = cv2.imencode(".jpg", strip, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    if ok_jpg:
+        jpg_bytes = jpg_buf.tobytes()
+        for dest_atlas in (GOLDEN_ATLAS_FILE, VAULT_ATLAS_FILE):
+            tmp_atlas = f"{dest_atlas}.{os.getpid()}.{threading.get_ident()}.{uuid.uuid4().hex[:8]}.tmp"
+            try:
+                os.makedirs(os.path.dirname(dest_atlas), exist_ok=True)
+                with open(tmp_atlas, "wb") as af:
+                    af.write(jpg_bytes)
+                os.replace(tmp_atlas, dest_atlas)
+            except Exception:
+                try:
+                    if os.path.exists(tmp_atlas):
+                        os.remove(tmp_atlas)
+                except Exception:
+                    pass
+
+    with _GOLDEN_STRIP_LOCK:
+        if len(_GOLDEN_STRIP_CACHE) >= 16:
+            _GOLDEN_STRIP_CACHE.clear()
+        _GOLDEN_STRIP_CACHE[cache_key] = strip.copy()
+    return strip
+
+
+def _is_captcha_coord_seen(lat, lon, seen_snapshot=None):
+    if seen_snapshot is None:
+        with _MEMORY_LOCK:
+            seen_snapshot = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+    for s in seen_snapshot:
+        if _coord_distance_ft(lat, lon, float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) < 16.0:
+            return True
+    return False
+
+
+def _fast_mine_building_tiles(b, max_rtus=4, seen_snapshot=None):
+    """Minado rápido Z20 sin Esri para generar muestras diversas en los 1,636+ edificios de Somerset NJ."""
+    extracted = []
+    bid = str(b.get("osm_id") or "")
+    try:
+        if seen_snapshot is None:
+            with _MEMORY_LOCK:
+                seen_snapshot = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+        img, outer_px, inner_px_list, patio_px_list, _, x0, y0, zoom_used = fetch_roof_mosaic(
+            b["polygon"], inner_polygons=b.get("inner_polygons", []), zoom=20
+        )
+        h, w = img.shape[:2]
+        c_lat, c_lon = b["center"]
+        meters_per_px = (40075016.686 * math.cos(math.radians(c_lat))) / (2 ** (zoom_used + 8))
+        feet_per_px = meters_per_px * 3.28084
+        px_per_ft = 1.0 / feet_per_px
+
+        roof_mask = np.zeros((h, w), dtype=np.uint8)
+        cv2.fillPoly(roof_mask, [outer_px], 255)
+        for ip in inner_px_list:
+            cv2.fillPoly(roof_mask, [ip], 0)
+        for pp in patio_px_list:
+            cv2.fillPoly(roof_mask, [pp], 0)
+        erode_k = max(3, int(round(2.4 * px_per_ft)) | 1)
+        ri = cv2.erode(roof_mask, cv2.getStructuringElement(cv2.MORPH_RECT, (erode_k, erode_k)))
+        if cv2.countNonZero(ri) < 60:
+            return []
+
+        _, restored_gray, _ = analyze_and_restore_image(img, mask=ri)
+        smooth = cv2.bilateralFilter(restored_gray, 5, 25, 25)
+        bg_k = max(15, min(55, int(round(22 * px_per_ft)) | 1))
+        if h >= 64 and w >= 64:
+            smooth_ds = cv2.resize(smooth, (w // 2, h // 2), interpolation=cv2.INTER_AREA)
+            bg_k_ds = max(7, min(29, int(round(bg_k / 2.0)) | 1))
+            local_bg = cv2.resize(cv2.medianBlur(smooth_ds, bg_k_ds), (w, h), interpolation=cv2.INTER_LINEAR)
+        else:
+            local_bg = cv2.medianBlur(smooth, bg_k)
+        diff_map = cv2.absdiff(smooth, local_bg)
+        cb = ((diff_map > 17) & (ri > 0)).astype(np.uint8) * 255
+        cb = cv2.morphologyEx(cb, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        cnts, _ = cv2.findContours(cb, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+        scored = []
+        for c in cnts:
+            area_px = cv2.contourArea(c)
+            area_sq = area_px * (feet_per_px ** 2)
+            if not (22.0 <= area_sq <= 340.0):
+                continue
+            rect = cv2.minAreaRect(c)
+            (cx, cy), (rw, rh), _ = rect
+            l_ft, w_ft = max(rw, rh) * feet_per_px, min(rw, rh) * feet_per_px
+            if l_ft < 4.8 or w_ft < 3.2 or (l_ft / max(0.5, w_ft)) > 3.2:
+                continue
+            lat, lon = pixel_to_latlon_grid(x0, y0, float(cx), float(cy), zoom_used)
+            if _is_captcha_coord_seen(lat, lon, seen_snapshot=seen_snapshot):
+                continue
+            bx, by, bw_b, bh_b = cv2.boundingRect(c)
+            roi = smooth[by:by + bh_b, bx:bx + bw_b]
+            drop = float(np.percentile(roi, 90) - np.percentile(roi, 10)) if roi.size > 8 else 24.0
+            _, _, ml_prob = active_learning_score(roi, lat=lat, lon=lon, area_sqft=area_sq, return_ml=True)
+            uncertainty = max(0.0, 1.0 - 2.0 * abs(float(ml_prob) - 0.50))
+            mine_priority = uncertainty * 68.0 + drop * 0.55 + min(24.0, area_sq * 0.14)
+            scored.append((mine_priority, {
+                "osm_id": bid,
+                "lat": lat,
+                "lon": lon,
+                "lengthFt": round(l_ft, 1),
+                "widthFt": round(w_ft, 1),
+                "buildingName": (b.get("name") or f"Inmueble Somerset ({b.get('category', 'comercial')})")[:32],
+                "cvGuess": bool(ml_prob >= 0.52 or drop >= 34.0),
+                "z21Fans": 1 if (drop >= 40.0 and area_sq >= 38.0) else 0,
+                "sunShadowDrop": round(drop, 1),
+                "mlProb": round(float(ml_prob), 3),
+                "uncertainty": round(float(uncertainty), 3),
+                "bucket": "uncertainty_border" if uncertainty >= 0.55 else ("rtu_candidate" if drop >= 34.0 else "hard_negative")
+            }))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+        for _, item in scored[:max_rtus]:
+            if all(_coord_distance_ft(item["lat"], item["lon"], e["lat"], e["lon"]) > 14.0 for e in extracted):
+                extracted.append(item)
+
+        # Agregar una trampa de borde/sombra o techo despejado en distinto edificio
+        poly = b.get("polygon") or []
+        if len(poly) >= 4:
+            pts_sample = random.sample(range(len(poly)), min(3, len(poly)))
+            for k_idx, pt_i in enumerate(pts_sample):
+                p = poly[pt_i]
+                blend = 0.25 if k_idx == 0 else 0.50
+                m_lat = round((c_lat * (1.0 - blend) + p[0] * blend), 6)
+                m_lon = round((c_lon * (1.0 - blend) + p[1] * blend), 6)
+                if _is_captcha_coord_seen(m_lat, m_lon, seen_snapshot=seen_snapshot):
+                    continue
+                if all(_coord_distance_ft(m_lat, m_lon, e["lat"], e["lon"]) > 15.0 for e in extracted):
+                    extracted.append({
+                        "osm_id": bid,
+                        "lat": m_lat,
+                        "lon": m_lon,
+                        "lengthFt": 10.0,
+                        "widthFt": 6.0,
+                        "buildingName": (b.get("name") or f"Inmueble Somerset ({b.get('category', 'comercial')})")[:32],
+                        "cvGuess": False,
+                        "z21Fans": 0,
+                        "sunShadowDrop": 28.0 if k_idx == 0 else 11.0,
+                        "bucket": "hard_negative" if k_idx == 0 else "roof_clean"
+                    })
+    except Exception:
+        pass
+    return extracted
+
+
+def _pick_diverse_unseen_buildings(n_picks=4):
+    """Recorre sistemáticamente TODOS los 1,636+ edificios de Somerset NJ antes de repetir alguno."""
+    if not OSM_BUILDINGS:
+        return []
+    with _MEMORY_LOCK:
+        seen_ids = set(str(x) for x in (ACTIVE_BANK.get("seen_captcha_buildings") or []))
+        unseen = [b for b in OSM_BUILDINGS if str(b.get("osm_id")) not in seen_ids]
+        if len(unseen) < n_picks:
+            ACTIVE_BANK["seen_captcha_buildings"] = []
+            seen_ids.clear()
+            unseen = list(OSM_BUILDINGS)
+
+    # Mezclar edificios nombrados, grandes, medianos (>=2,500 sqft) y de distintas categorías
+    cat_buckets = {}
+    for b in unseen:
+        cat = b.get("category") or "commercial"
+        cat_buckets.setdefault(cat, []).append(b)
+    picks = []
+    cats = list(cat_buckets.keys())
+    random.shuffle(cats)
+    for c in cats:
+        if len(picks) >= n_picks:
+            break
+        pool_c = cat_buckets[c]
+        # Preferir edificios >= 4000 sqft primero, pero incluir cualquiera de Somerset para cobertura 100%
+        big_or_all = [x for x in pool_c if x.get("area_sqft", 0) >= 4000] or pool_c
+        picks.append(random.choice(big_or_all))
+
+    while len(picks) < n_picks and len(unseen) > len(picks):
+        cand = random.choice(unseen)
+        if cand not in picks:
+            picks.append(cand)
+    return picks
+
+
+def _prewarm_captcha_pool_async():
+    """Pre-mina edificios en segundo plano si _CAPTCHA_TILE_POOL está vacío o corto."""
+    global _CAPTCHA_WARMING
+    if not OSM_BUILDINGS:
+        return
+    with _CAPTCHA_WARM_LOCK:
+        if _CAPTCHA_WARMING:
+            return
+        with _MEMORY_LOCK:
+            if len(_CAPTCHA_TILE_POOL) >= 12:
+                return
+            seen_snap = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+            fresh_b = _pick_diverse_unseen_buildings(4)
+        if not fresh_b:
+            return
+        _CAPTCHA_WARMING = True
+
+    def _bg_worker():
+        global _CAPTCHA_WARMING
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(fresh_b))) as pool:
+                res_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), fresh_b))
+            with _MEMORY_LOCK:
+                _ensure_bank_schema(ACTIVE_BANK)
+                cur_seen = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+                for b, lst in zip(fresh_b, res_lists):
+                    bid = str(b.get("osm_id") or "")
+                    if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
+                        ACTIVE_BANK["seen_captcha_buildings"].append(bid)
+                    for item in lst:
+                        if not _is_captcha_coord_seen(item["lat"], item["lon"], seen_snapshot=cur_seen):
+                            if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
+                                _CAPTCHA_TILE_POOL.append(item)
+                ACTIVE_BANK["seen_captcha_buildings"] = ACTIVE_BANK["seen_captcha_buildings"][-2000:]
+        except Exception:
+            pass
+        finally:
+            with _CAPTCHA_WARM_LOCK:
+                _CAPTCHA_WARMING = False
+
+    threading.Thread(target=_bg_worker, daemon=True).start()
+
+
+def _harvest_saved_audits_into_bank_async():
+    """Cosecha en segundo plano unidades confirmadas de SAVED_AUDITS que aún no están en ACTIVE_BANK."""
+    def _worker():
+        try:
+            with _MEMORY_LOCK:
+                aud_snapshot = list(SAVED_AUDITS.values())
+                pos_snap = [(float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) for s in ACTIVE_BANK.get("positive_samples", [])]
+                neg_snap = [(float(s.get("lat", 0.0)), float(s.get("lon", 0.0))) for s in ACTIVE_BANK.get("negative_samples", [])]
+
+            jobs = []
+            for rec in aud_snapshot:
+                for u in (rec.get("confirmedUnits") or []):
+                    coords = u.get("coordinates") or {}
+                    ulat = coords.get("lat", u.get("lat"))
+                    ulon = coords.get("lon", u.get("lon"))
+                    if ulat is None or ulon is None:
+                        continue
+                    ulat_f, ulon_f = float(ulat), float(ulon)
+                    if any(_coord_distance_ft(ulat_f, ulon_f, plat, plon) < 8.0 for plat, plon in pos_snap):
+                        continue
+                    dims = u.get("dimensions") or {}
+                    l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
+                    w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
+                    pos_snap.append((ulat_f, ulon_f))
+                    jobs.append(("pos", ulat_f, ulon_f, l_ft, w_ft, "rtu", "rtu_package"))
+
+                for tm in (rec.get("trainingMarkers") or []):
+                    mlat, mlon = tm.get("lat"), tm.get("lon")
+                    if mlat is None or mlon is None:
+                        continue
+                    mlat_f, mlon_f = float(mlat), float(mlon)
+                    if any(_coord_distance_ft(mlat_f, mlon_f, nlat, nlon) < 8.0 for nlat, nlon in neg_snap):
+                        continue
+                    neg_snap.append((mlat_f, mlon_f))
+                    jobs.append(("neg", mlat_f, mlon_f, 5.0, 5.0, "false_positive", str(tm.get("equipmentClass") or "exhaust_fan")))
+
+            if not jobs:
+                return
+
+            added = 0
+            def _do_harvest(j):
+                kind, jlat, jlon, jl, jw, lbl, cls = j
+                return record_active_learning_sample(
+                    jlat, jlon, jl, jw, label=lbl, equipment_class=cls,
+                    count_as_session=False, auto_promoted=True, defer_save=True
+                )
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, len(jobs))) as pool:
+                for ok in pool.map(_do_harvest, jobs[:32]):
+                    if ok:
+                        added += 1
+
+            if added > 0:
+                _recalibrate_model_self_evolution("audit_harvest", ai_agree=added)
+                save_active_bank()
+                print(f"[Combo1 Harvest] +{added} muestras cosechadas desde SAVED_AUDITS hacia ACTIVE_BANK.")
+        except Exception as e:
+            print("[Combo1 Harvest] Error:", e)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def backfill_hybrid_sig_v2(max_items=None):
+    """[C2] Genera sig_v2 (ONNX MobileNetV2 + HOG/HSV) en lotes para muestras del banco que aún no lo tienen."""
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        pos_miss = [(idx, s) for idx, s in enumerate(ACTIVE_BANK.get("positive_samples", [])) if not (isinstance(s.get("sig_v2"), list) and len(s["sig_v2"]) == 192)]
+        neg_miss = [(idx, s) for idx, s in enumerate(ACTIVE_BANK.get("negative_samples", [])) if not (isinstance(s.get("sig_v2"), list) and len(s["sig_v2"]) == 192)]
+    all_miss = [("pos", i, s) for i, s in pos_miss] + [("neg", i, s) for i, s in neg_miss]
+    if max_items is not None:
+        all_miss = all_miss[:int(max_items)]
+    if not all_miss:
+        return 0
+
+    def _fetch_crop(job):
+        kind, idx, s = job
+        try:
+            lat = float(s.get("lat"))
+            lon = float(s.get("lon"))
+            l_ft = float(s.get("lengthFt", 10.0))
+            w_ft = float(s.get("widthFt", 6.0))
+            span = max(14.0, max(l_ft, w_ft) + 4.0)
+            crop, _ = fetch_z21_crop(lat, lon, span_ft=span)
+            if crop is None or crop.size == 0:
+                return kind, idx, None, None
+            rest_bgr, _, _ = analyze_and_restore_image(crop)
+            return kind, idx, rest_bgr, l_ft * w_ft
+        except Exception:
+            return kind, idx, None, None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+        fetched = list(pool.map(_fetch_crop, all_miss))
+
+    valid_rows = [(k, i, bgr, ar) for k, i, bgr, ar in fetched if bgr is not None]
+    if not valid_rows:
+        return 0
+
+    imgs = [r[2] for r in valid_rows]
+    areas = [r[3] for r in valid_rows]
+    vecs_v2 = np.zeros((len(imgs), 192), dtype=np.float32)
+    for b0 in range(0, len(imgs), 32):
+        vecs_v2[b0:b0 + 32] = extract_hybrid_signatures_v2_batch(imgs[b0:b0 + 32], areas[b0:b0 + 32])
+
+    updated = 0
+    with _MEMORY_LOCK:
+        for (kind, idx, _, _), vec in zip(valid_rows, vecs_v2):
+            if float(np.linalg.norm(vec)) <= 1e-6:
+                continue
+            target_list = ACTIVE_BANK["positive_samples"] if kind == "pos" else ACTIVE_BANK["negative_samples"]
+            if 0 <= idx < len(target_list):
+                target_list[idx]["sig_v2"] = [round(float(x), 4) for x in vec]
+                updated += 1
+        if updated > 0:
+            _invalidate_al_cache()
+    if updated > 0:
+        _recalibrate_model_self_evolution("sig_v2_backfill", ai_agree=updated)
+        save_active_bank()
+        print(f"[Combo2 sig_v2 Backfill] +{updated} muestras vectorizadas con MobileNetV2 ONNX + HOG/HSV.")
+    return updated
+
+
+def _backfill_hybrid_sig_v2_async():
+    threading.Thread(target=lambda: backfill_hybrid_sig_v2(), daemon=True).start()
+
+
+def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_pos=24, max_neg=16):
+    """[C3] Sube muestras reales Z21 (RTUs de SAVED_AUDITS con bbox VOC + negativos duros como Null) a Roboflow."""
+    rf_key = (rf_key or "").strip()
+    rf_model = (rf_model or "hvac-detection/1").strip().strip("/")
+    if not rf_key:
+        return {"status": "error", "message": "Falta Roboflow API Key."}
+
+    parts = [p for p in rf_model.split("/") if p]
+    if len(parts) >= 3:
+        workspace, project = parts[0], parts[1]
+    elif len(parts) == 2 and not parts[1].isdigit():
+        workspace, project = parts[0], parts[1]
+    else:
+        workspace, project = "", (parts[0] if parts else "hvac-detection")
+
+    try:
+        r_ws = requests.get(f"https://api.roboflow.com/?api_key={urllib.parse.quote(rf_key)}", timeout=10)
+        ws_json = r_ws.json() if r_ws.status_code == 200 else {}
+        resolved_ws = str(ws_json.get("workspace") or "").strip()
+        if resolved_ws and not workspace:
+            workspace = resolved_ws
+    except Exception:
+        pass
+
+    pos_jobs, neg_jobs = [], []
+    with _MEMORY_LOCK:
+        seen_pos = []
+        for rec in SAVED_AUDITS.values():
+            for u in (rec.get("confirmedUnits") or []):
+                c = u.get("coordinates") or {}
+                ulat, ulon = c.get("lat", u.get("lat")), c.get("lon", u.get("lon"))
+                if ulat is None or ulon is None:
+                    continue
+                uf, wf = float(ulat), float(ulon)
+                if any(_coord_distance_ft(uf, wf, p[0], p[1]) < 8.0 for p in seen_pos):
+                    continue
+                dims = u.get("dimensions") or {}
+                pos_jobs.append((uf, wf, float(dims.get("lengthFt", u.get("lengthFt", 10.0))), float(dims.get("widthFt", u.get("widthFt", 6.0)))))
+                seen_pos.append((uf, wf))
+        if len(pos_jobs) < max_pos:
+            for p in ACTIVE_BANK.get("positive_samples", []):
+                uf, wf = float(p.get("lat", 0.0)), float(p.get("lon", 0.0))
+                if not any(_coord_distance_ft(uf, wf, sp[0], sp[1]) < 8.0 for sp in seen_pos):
+                    pos_jobs.append((uf, wf, float(p.get("lengthFt", 10.0)), float(p.get("widthFt", 6.0))))
+                    seen_pos.append((uf, wf))
+        for n in ACTIVE_BANK.get("negative_samples", []):
+            if n.get("hard") or n.get("equipmentClass") in ("skylight", "shadow", "exhaust_fan", "roof_seam", "ac_split"):
+                neg_jobs.append((float(n.get("lat", 0.0)), float(n.get("lon", 0.0)), str(n.get("equipmentClass") or "false_positive")))
+
+    pos_jobs = pos_jobs[:max_pos]
+    neg_jobs = neg_jobs[:max_neg]
+
+    up_pos, up_neg, errors = 0, 0, []
+    upload_url = f"https://api.roboflow.com/dataset/{urllib.parse.quote(project)}/upload?api_key={urllib.parse.quote(rf_key)}&batch=somerset_hvac"
+
+    for idx, (ulat, ulon, l_ft, w_ft) in enumerate(pos_jobs):
+        span_ft = max(24.0, max(l_ft, w_ft) + 12.0)
+        crop, px_per_ft = fetch_z21_crop(ulat, ulon, span_ft=span_ft)
+        if crop is None or crop.size == 0:
+            continue
+        ch, cw = crop.shape[:2]
+        bw = max(10, min(cw - 4, int(round(l_ft * px_per_ft))))
+        bh = max(10, min(ch - 4, int(round(w_ft * px_per_ft))))
+        xmin, ymin = max(1, cw // 2 - bw // 2), max(1, ch // 2 - bh // 2)
+        xmax, ymax = min(cw - 1, xmin + bw), min(ch - 1, ymin + bh)
+        ok_j, jbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        if not ok_j:
+            continue
+        fname = f"somerset_rtu_{idx}_{abs(hash((round(ulat,5), round(ulon,5)))) % 100000}.jpg"
+        voc_xml = (
+            f"<annotation><filename>{fname}</filename><size><width>{cw}</width><height>{ch}</height><depth>3</depth></size>"
+            f"<object><name>hvac_rtu</name><bndbox><xmin>{xmin}</xmin><ymin>{ymin}</ymin><xmax>{xmax}</xmax><ymax>{ymax}</ymax></bndbox></object></annotation>"
+        )
+        try:
+            r = requests.post(
+                upload_url,
+                files={"file": (fname, jbuf.tobytes(), "image/jpeg")},
+                data={"name": fname, "split": "train", "annotation": voc_xml},
+                timeout=12,
+            )
+            if r.status_code in (200, 201):
+                up_pos += 1
+            else:
+                errors.append(f"HTTP {r.status_code}: {r.text[:90]}")
+                if r.status_code in (401, 403, 404):
+                    break
+        except Exception as ue:
+            errors.append(str(ue)[:80])
+
+    if not errors or up_pos > 0:
+        for idx, (nlat, nlon, ncls) in enumerate(neg_jobs):
+            crop, _ = fetch_z21_crop(nlat, nlon, span_ft=22.0)
+            if crop is None or crop.size == 0:
+                continue
+            ok_j, jbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 88])
+            if not ok_j:
+                continue
+            fname = f"somerset_neg_{ncls}_{idx}.jpg"
+            try:
+                r = requests.post(
+                    upload_url,
+                    files={"file": (fname, jbuf.tobytes(), "image/jpeg")},
+                    data={"name": fname, "split": "train"},
+                    timeout=10,
+                )
+                if r.status_code in (200, 201):
+                    up_neg += 1
+                elif r.status_code in (401, 403, 404):
+                    break
+            except Exception:
+                pass
+
+    ver_generated = False
+    if (up_pos + up_neg) >= 5 and workspace and project:
+        try:
+            rg = requests.post(
+                f"https://api.roboflow.com/{urllib.parse.quote(workspace)}/{urllib.parse.quote(project)}/generate?api_key={urllib.parse.quote(rf_key)}",
+                json={"preprocessing": {"auto-orient": True, "resize": {"width": 640, "height": 640, "format": "Stretch to"}}, "augmentation": {"flip": {"horizontal": True, "vertical": True}}},
+                timeout=12,
+            )
+            ver_generated = (rg.status_code in (200, 201))
+        except Exception:
+            pass
+
+    if up_pos == 0 and up_neg == 0:
+        hint = "El proyecto parece de solo lectura (Universe público). Crea un proyecto propio en Roboflow para subir y entrenar tu dataset." if errors else "Sin conexión con Roboflow Upload API."
+        return {
+            "status": "error", "uploadedPos": 0, "uploadedNegNull": 0,
+            "workspace": workspace, "project": project, "versionGenerated": False,
+            "message": f"{hint} ({errors[0] if errors else ''})"
+        }
+
+    return {
+        "status": "success",
+        "uploadedPos": up_pos,
+        "uploadedNegNull": up_neg,
+        "workspace": workspace,
+        "project": project,
+        "versionGenerated": ver_generated,
+        "detail": f"+{up_pos} RTUs + {up_neg} Null Negatives subidos a {workspace or 'workspace'}/{project}" + (" · Versión generada" if ver_generated else ""),
+    }
+
+
+def generate_captcha_round(focus_mode="rtu_vs_all", round_size=9, ai_keys=None, use_ai_precheck=False):
+    """Genera una cuadrícula Captcha 3x3 real en Zoom 21 sin ciclos cortos, cubriendo todo Somerset NJ."""
+    global _CAPTCHA_TILE_POOL
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        seen_snap = list((ACTIVE_BANK.get("seen_captcha_coords") or [])[-3500:])
+        _CAPTCHA_TILE_POOL = [
+            t for t in _CAPTCHA_TILE_POOL
+            if not _is_captcha_coord_seen(t["lat"], t["lon"], seen_snapshot=seen_snap)
+        ]
+        fresh_buildings = _pick_diverse_unseen_buildings(4)
+
+    # Minar 3-4 edificios nuevos en paralelo
+    if fresh_buildings:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            res_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), fresh_buildings))
+        with _MEMORY_LOCK:
+            for b, lst in zip(fresh_buildings, res_lists):
+                bid = str(b.get("osm_id") or "")
+                if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
+                    ACTIVE_BANK["seen_captcha_buildings"].append(bid)
+                for item in lst:
+                    if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
+                        _CAPTCHA_TILE_POOL.append(item)
+
+    with _MEMORY_LOCK:
+        need_fallback = len(_CAPTCHA_TILE_POOL) < round_size
+        extra_b = _pick_diverse_unseen_buildings(4) if need_fallback else []
+
+    if extra_b:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(extra_b))) as pool:
+            extra_lists = list(pool.map(lambda b: _fast_mine_building_tiles(b, seen_snapshot=seen_snap), extra_b))
+        with _MEMORY_LOCK:
+            for b, lst in zip(extra_b, extra_lists):
+                bid = str(b.get("osm_id") or "")
+                if bid and bid not in ACTIVE_BANK["seen_captcha_buildings"]:
+                    ACTIVE_BANK["seen_captcha_buildings"].append(bid)
+                for item in lst:
+                    if all(_coord_distance_ft(item["lat"], item["lon"], x["lat"], x["lon"]) > 14.0 for x in _CAPTCHA_TILE_POOL):
+                        _CAPTCHA_TILE_POOL.append(item)
+
+    with _MEMORY_LOCK:
+        pool_snap = list(_CAPTCHA_TILE_POOL)
+        rtu_cands = [t for t in pool_snap if t["bucket"] == "rtu_candidate"]
+        hard_cands = [t for t in pool_snap if t["bucket"] == "hard_negative"]
+        clean_cands = [t for t in pool_snap if t["bucket"] == "roof_clean"]
+
+        chosen = []
+        building_cap = {}
+
+        def _try_pick_from(lst, limit):
+            shuffled = list(lst)
+            random.shuffle(shuffled)
+            picked = 0
+            for item in shuffled:
+                if picked >= limit or len(chosen) >= round_size:
+                    break
+                if item in chosen:
+                    continue
+                bkey = item.get("osm_id") or item.get("buildingName")
+                if building_cap.get(bkey, 0) >= 2:
+                    continue
+                chosen.append(item)
+                building_cap[bkey] = building_cap.get(bkey, 0) + 1
+                picked += 1
+
+        if focus_mode == "shadows_hard":
+            _try_pick_from(sorted(hard_cands, key=lambda x: x["sunShadowDrop"], reverse=True), 5)
+            _try_pick_from(rtu_cands, 3)
+            _try_pick_from(clean_cands, round_size)
+        else:
+            _try_pick_from(rtu_cands, 4)
+            _try_pick_from(hard_cands, 3)
+            _try_pick_from(clean_cands, round_size)
+
+        # Completar si faltaron por límite estricto de 2 por edificio
+        for item in pool_snap:
+            if len(chosen) >= round_size:
+                break
+            if item not in chosen:
+                chosen.append(item)
+
+        random.shuffle(chosen)
+        chosen = chosen[:round_size]
+
+        # Remover elegidos del pool en RAM y registrarlos en seen_captcha_coords para no repetir en la siguiente ronda
+        chosen_keys = {(round(c["lat"], 6), round(c["lon"], 6)) for c in chosen}
+        _CAPTCHA_TILE_POOL = [t for t in _CAPTCHA_TILE_POOL if (round(t["lat"], 6), round(t["lon"], 6)) not in chosen_keys]
+        now_i = int(time.time())
+        for c in chosen:
+            ACTIVE_BANK["seen_captcha_coords"].append({"lat": round(c["lat"], 6), "lon": round(c["lon"], 6), "ts": now_i})
+        ACTIVE_BANK["seen_captcha_coords"] = ACTIVE_BANK["seen_captcha_coords"][-4000:]
+        ACTIVE_BANK["seen_captcha_buildings"] = ACTIVE_BANK["seen_captcha_buildings"][-2000:]
+        pool_rem = len(_CAPTCHA_TILE_POOL)
+
+    save_active_bank()
+    if pool_rem < round_size:
+        _prewarm_captcha_pool_async()
+
+    def _render_captcha_tile(arg):
+        idx, tile_meta = arg
+        crop, _ = fetch_z21_crop(tile_meta["lat"], tile_meta["lon"], span_ft=20.0)
+        if crop is None or crop.size == 0:
+            return idx, None, None
+        rest_bgr, _, tel = analyze_and_restore_image(crop)
+        if focus_mode == "radiometric_hard" and not tel.get("correctionApplied"):
+            rest_bgr, _, tel = analyze_and_restore_image(np.clip(crop.astype(np.int16) + 25, 0, 255).astype(np.uint8))
+
+        raw_sq = cv2.resize(crop, (184, 184), interpolation=cv2.INTER_CUBIC)
+        rad_sq = cv2.resize(rest_bgr, (184, 184), interpolation=cv2.INTER_CUBIC)
+        ok_r, buf_r = cv2.imencode(".jpg", raw_sq, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        ok_d, buf_d = cv2.imencode(".jpg", rad_sq, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+        item_out = {
+            "id": idx + 1,
+            "lat": tile_meta["lat"],
+            "lon": tile_meta["lon"],
+            "lengthFt": tile_meta["lengthFt"],
+            "widthFt": tile_meta["widthFt"],
+            "buildingName": tile_meta["buildingName"],
+            "cvGuess": bool(tile_meta["cvGuess"]),
+            "z21Fans": int(tile_meta["z21Fans"]),
+            "sunShadowDrop": float(tile_meta["sunShadowDrop"]),
+            "roofCondition": tel.get("condition", "Nítida HD"),
+            "rawB64": base64.b64encode(buf_r.tobytes()).decode("ascii") if ok_r else "",
+            "radiometricB64": base64.b64encode(buf_d.tobytes()).decode("ascii") if ok_d else "",
+            "aiPreGuess": None,
+            "aiPreSummary": "",
+            "aiPreVotes": {}
+        }
+        return idx, item_out, rest_bgr
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=9) as pool:
+        rendered_results = list(pool.map(_render_captcha_tile, enumerate(chosen)))
+
+    rendered_items = []
+    sheet = np.full((3 * 168, 3 * 168, 3), 15, dtype=np.uint8) if (use_ai_precheck and ai_keys) else None
+
+    for idx, item_out, rest_bgr in sorted(rendered_results, key=lambda x: x[0]):
+        if item_out is None:
+            continue
+        pos_idx = len(rendered_items)
+        item_out["id"] = pos_idx + 1
+        rendered_items.append(item_out)
+        if sheet is not None and rest_bgr is not None and pos_idx < 9:
+            ry, rx = (pos_idx // 3) * 168, (pos_idx % 3) * 168
+            mini = cv2.resize(rest_bgr, (162, 162), interpolation=cv2.INTER_AREA)
+            cv2.rectangle(mini, (2, 2), (38, 22), (10, 15, 30), -1)
+            cv2.putText(mini, f"#{pos_idx + 1}", (6, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (56, 240, 180), 2, cv2.LINE_AA)
+            sheet[ry + 3:ry + 165, rx + 3:rx + 165] = mini
+
+    if sheet is not None and rendered_items and ai_keys:
+        b64_s = _encode_cv_jpg_b64(sheet, max_dim=1024, quality=90)
+        if b64_s:
+            prompt = (
+                f"Evaluate Captcha cells #1 to #{len(rendered_items)} (Zoom-21 centered). "
+                "Classify whether the center object is a real commercial HVAC Packaged RTU ('rtu_package') vs false positive ('skylight','shadow','roof_seam','exhaust_fan','empty'). "
+                'Return ONLY JSON array: [{"id": 1, "is_rtu": true, "category": "rtu_package", "confidence": 90}]'
+            )
+            ai_out = _dispatch_ai_providers_concurrent(prompt, b64_s, ai_keys)
+            v_map, _ = _normalize_vote_map(ai_out, set(range(len(rendered_items))))
+            for idx0, votes in v_map.items():
+                if votes:
+                    yes_c = sum(1 for v in votes if v["is_rtu"])
+                    rendered_items[idx0]["aiPreGuess"] = yes_c > (len(votes) - yes_c)
+                    rendered_items[idx0]["aiPreSummary"] = f"IA {yes_c}/{len(votes)}: {'RTU' if rendered_items[idx0]['aiPreGuess'] else votes[0]['category']}"
+                    rendered_items[idx0]["aiPreVotes"] = {v["provider"]: bool(v["is_rtu"]) for v in votes}
+
+    return rendered_items
+
+
+def submit_captcha_round(items):
+    """Entrena banco activo con sig + sig_v2 [C2], ajusta pesos adaptativos + fiabilidad por proveedor y Atlas Dorado."""
+    sigs = [None] * len(items)
+    sigs_v2 = [None] * len(items)
+    if items:
+        def _extract_item(arg):
+            idx_i, it = arg
+            try:
+                lat_i = float(it["lat"])
+                lon_i = float(it["lon"])
+                l_i = float(it.get("lengthFt", 10.0))
+                w_i = float(it.get("widthFt", 6.0))
+                s1, s2 = _extract_active_learning_patch(lat_i, lon_i, l_i, w_i, return_v2=True)
+                return idx_i, s1, s2
+            except Exception:
+                return idx_i, None, None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(9, len(items))) as pool:
+            for idx_i, sig_i, sig2_i in pool.map(_extract_item, enumerate(items)):
+                sigs[idx_i] = sig_i
+                sigs_v2[idx_i] = sig2_i
+
+    trained_pos = 0
+    trained_neg = 0
+    hard_corrections = 0
+    agreements_now = 0
+    missed_rtus = 0
+    details = []
+
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        cs = ACTIVE_BANK["captcha_stats"]
+        ge = ACTIVE_BANK["golden_examples"]
+        pr_rel = ACTIVE_BANK["adaptive_weights"]["ai_provider_reliability"]
+
+        for idx_i, item in enumerate(items):
+            lat = float(item["lat"])
+            lon = float(item["lon"])
+            l_ft = float(item.get("lengthFt", 10.0))
+            w_ft = float(item.get("widthFt", 6.0))
+            user_rtu = bool(item.get("userSelectedRtu"))
+            neg_cls = str(item.get("negativeClass") or "false_positive")
+            cv_guess = item.get("cvGuess")
+            ai_guess = item.get("aiPreGuess")
+            ref_guess = ai_guess if ai_guess is not None else cv_guess
+
+            # Actualizar fiabilidad individual de cada IA si participó en el pre-voto
+            ai_votes = item.get("aiPreVotes") or {}
+            for prov_name, pv in ai_votes.items():
+                rec_p = pr_rel.setdefault(prov_name, {"right": 0, "wrong": 0, "weight": 1.0})
+                if bool(pv) == user_rtu:
+                    rec_p["right"] = int(rec_p.get("right", 0)) + 1
+                else:
+                    rec_p["wrong"] = int(rec_p.get("wrong", 0)) + 1
+                tot_p = rec_p["right"] + rec_p["wrong"]
+                acc_p = (rec_p["right"] + 3.0) / (tot_p + 6.0)
+                rec_p["weight"] = round(max(0.65, min(1.50, 0.55 + acc_p * 0.95)), 3)
+
+            hard_corr = (ref_guess is not None) and (bool(ref_guess) != user_rtu)
+            if hard_corr:
+                hard_corrections += 1
+                if user_rtu and not bool(ref_guess):
+                    missed_rtus += 1
+            elif ref_guess is not None:
+                agreements_now += 1
+                cs["aiAgreements"] = cs.get("aiAgreements", 0) + 1
+
+            sig_i = sigs[idx_i]
+            sig2_i = sigs_v2[idx_i]
+            if sig_i is not None:
+                if user_rtu:
+                    if record_active_learning_sample(
+                        lat, lon, l_ft, w_ft, label="rtu", equipment_class="rtu_package",
+                        defer_save=True, precomputed_sig=sig_i, precomputed_sig_v2=sig2_i
+                    ):
+                        trained_pos += 1
+                        ge["positive"] = [p for p in ge["positive"] if _coord_distance_ft(lat, lon, p["lat"], p["lon"]) > 6.0]
+                        ge["positive"].append({"lat": round(lat, 6), "lon": round(lon, 6), "ts": int(time.time()), "hard": hard_corr})
+                        ge["positive"] = ge["positive"][-16:]
+                else:
+                    if record_active_learning_sample(
+                        lat, lon, l_ft, w_ft, label="false_positive", equipment_class=neg_cls,
+                        defer_save=True, precomputed_sig=sig_i, precomputed_sig_v2=sig2_i
+                    ):
+                        trained_neg += 1
+                        if hard_corr or neg_cls in ("skylight", "shadow", "exhaust_fan", "roof_seam"):
+                            ge["negative"] = [n for n in ge["negative"] if _coord_distance_ft(lat, lon, n["lat"], n["lon"]) > 6.0]
+                            ge["negative"].append({"lat": round(lat, 6), "lon": round(lon, 6), "equipmentClass": neg_cls, "ts": int(time.time()), "hard": hard_corr})
+                            ge["negative"] = ge["negative"][-16:]
+
+            details.append({
+                "hardCorrection": hard_corr,
+                "message": "⚡ Corrección crítica guardada en Atlas Dorado" if hard_corr else ("✓ RTU reforzada" if user_rtu else f"✓ Patrón {neg_cls} aprendido")
+            })
+
+        cs["rounds"] = cs.get("rounds", 0) + 1
+        cs["tilesSolved"] = cs.get("tilesSolved", 0) + len(items)
+        cs["hardCorrections"] = cs.get("hardCorrections", 0) + hard_corrections
+        ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
+        _recalibrate_model_self_evolution("captcha_round", hard_corr=hard_corrections, ai_agree=agreements_now, miss_rtu=missed_rtus)
+        _invalidate_al_cache()
+
+        out_payload = {
+            "status": "success",
+            "trainedPos": trained_pos,
+            "trainedNeg": trained_neg,
+            "hardCorrectionsNow": hard_corrections,
+            "goldenPosCount": len(ge["positive"]),
+            "goldenNegCount": len(ge["negative"]),
+            "captchaStats": copy.deepcopy(cs),
+            "trainingSessionsCount": ACTIVE_BANK["training_sessions_count"],
+            "totalAnnotationsCount": ACTIVE_BANK["total_annotations_count"],
+            "selfEvolution": copy.deepcopy(ACTIVE_BANK["self_evolution"]),
+            "adaptiveWeights": copy.deepcopy(ACTIVE_BANK["adaptive_weights"]),
+            "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
+            "totalBuildings": len(OSM_BUILDINGS),
+            "details": details
+        }
+
+    save_active_bank()
+    build_golden_fewshot_strip()
+    return out_payload
+
+
+def get_captcha_stats_payload():
+    with _MEMORY_LOCK:
+        _ensure_bank_schema(ACTIVE_BANK)
+        ge = ACTIVE_BANK.get("golden_examples", {"positive": [], "negative": []})
+        snap = {
+            "captchaStats": copy.deepcopy(ACTIVE_BANK.get("captcha_stats", {"rounds": 0, "tilesSolved": 0, "aiAgreements": 0, "hardCorrections": 0})),
+            "trainingSessionsCount": ACTIVE_BANK.get("training_sessions_count", 0),
+            "totalAnnotationsCount": ACTIVE_BANK.get("total_annotations_count", 0),
+            "selfEvolution": copy.deepcopy(ACTIVE_BANK.get("self_evolution", {})),
+            "adaptiveWeights": copy.deepcopy(ACTIVE_BANK.get("adaptive_weights", {})),
+            "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
+            "totalBuildings": len(OSM_BUILDINGS),
+            "goldenPosCount": len(ge.get("positive", [])),
+            "goldenNegCount": len(ge.get("negative", [])),
+            "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),
+            "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
+        }
+
+    atlas_b64 = ""
+    src_atlas = GOLDEN_ATLAS_FILE if os.path.exists(GOLDEN_ATLAS_FILE) else VAULT_ATLAS_FILE
+    if not os.path.exists(src_atlas):
+        build_golden_fewshot_strip()
+        src_atlas = GOLDEN_ATLAS_FILE if os.path.exists(GOLDEN_ATLAS_FILE) else VAULT_ATLAS_FILE
+    if os.path.exists(src_atlas):
+        try:
+            with open(src_atlas, "rb") as f:
+                atlas_b64 = base64.b64encode(f.read()).decode("ascii")
+        except Exception:
+            atlas_b64 = ""
+
+    return {
+        "status": "success",
+        **snap,
+        "vaultPath": PERSISTENT_VAULT_DIR,
+        "atlasPreviewB64": atlas_b64
+    }
+
+
+def _download_valid_photo_bytes(img_url, timeout_sec=5.0):
+    if not img_url or not img_url.startswith(("http://", "https://")):
+        return None
+    low = img_url.lower()
+    if any(skip in low for skip in (".svg", ".ico", "favicon", "sprite", "pixel", "1x1", "avatar", "spinner")):
+        return None
+    try:
+        req = urllib.request.Request(img_url, headers={"User-Agent": "Mozilla/5.0 (compatible; HVAC-Locator/6.0)"})
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if ctype and not ("image" in ctype or "octet-stream" in ctype):
+                return None
+            raw = resp.read(2_500_000)
+        if len(raw) < 6500:
+            return None
+        im = Image.open(io.BytesIO(raw)).convert("RGB")
+        w, h = im.size
+        if w < 220 or h < 140 or (max(w, h) / max(1, min(w, h))) > 4.2:
+            return None
+        im.thumbnail((900, 620), Image.Resampling.LANCZOS)
+        out_buf = io.BytesIO()
+        im.save(out_buf, format="JPEG", quality=88)
+        return out_buf.getvalue()
+    except Exception:
+        return None
+
+
+def fetch_building_internet_photos(name, address, lat, lon, website="", osm_id=None):
+    """Busca fotos reales del exterior/fachada en fuentes públicas (Wikimedia Commons, Wikipedia, OSM y Web Oficial)."""
+    candidates = []
+    seen_urls = set()
+
+    def _add_cand(url, title, source):
+        if url and url.startswith(("http://", "https://")) and url not in seen_urls:
+            seen_urls.add(url)
+            candidates.append((url, title, source))
+
+    # 1. OpenStreetMap image / wikimedia_commons / wikipedia tags si existen
+    if osm_id and str(osm_id) in OSM_BY_ID:
+        ob = OSM_BY_ID[str(osm_id)]
+        for tk in ("image", "wikimedia_commons"):
+            val = ob.get(tk) or ""
+            if val.startswith("http"):
+                _add_cand(val, ob.get("name", "Edificio"), "OpenStreetMap")
+
+    # 2. Sitio web oficial del inmueble (og:image / twitter:image / hero img)
+    if website and website.startswith(("http://", "https://")):
+        try:
+            req = urllib.request.Request(website, headers={"User-Agent": "Mozilla/5.0 (compatible; HVAC-Locator/6.0)"})
+            with urllib.request.urlopen(req, timeout=4.5) as resp:
+                html = resp.read(160_000).decode("utf-8", errors="ignore")
+            meta_imgs = re.findall(
+                r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]+content=["\']([^"\']+)["\']',
+                html, re.I
+            )
+            meta_imgs += re.findall(
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\']',
+                html, re.I
+            )
+            for m_url in meta_imgs[:3]:
+                abs_url = urllib.parse.urljoin(website, m_url.strip())
+                _add_cand(abs_url, name or "Sitio Web Oficial", "Web Oficial del Inmueble")
+        except Exception:
+            pass
+
+    # 3. Wikimedia Commons Geosearch (fotos georreferenciadas dentro de 180m)
+    try:
+        geo_url = (
+            f"https://commons.wikimedia.org/w/api.php?action=query&list=geosearch"
+            f"&gsnamespace=6&gscoord={lat}|{lon}&gsradius=180&gslimit=5&format=json"
+        )
+        req = urllib.request.Request(geo_url, headers={"User-Agent": "HVAC-Somerset-Report/1.0"})
+        with urllib.request.urlopen(req, timeout=4.5) as resp:
+            gdata = json.loads(resp.read().decode("utf-8"))
+        titles = [it["title"] for it in (gdata.get("query", {}).get("geosearch") or []) if it.get("title")]
+        if titles:
+            info_url = (
+                "https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo"
+                f"&iiprop=url&iiurlwidth=800&format=json&titles={urllib.parse.quote('|'.join(titles[:4]))}"
+            )
+            req2 = urllib.request.Request(info_url, headers={"User-Agent": "HVAC-Somerset-Report/1.0"})
+            with urllib.request.urlopen(req2, timeout=4.5) as resp2:
+                idata = json.loads(resp2.read().decode("utf-8"))
+            for pg in (idata.get("query", {}).get("pages") or {}).values():
+                ii = (pg.get("imageinfo") or [{}])[0]
+                img_u = ii.get("thumburl") or ii.get("url")
+                _add_cand(img_u, pg.get("title", "Wikimedia").replace("File:", ""), "Wikimedia Commons (Geo)")
+    except Exception:
+        pass
+
+    # 4. Wikimedia Commons búsqueda por nombre comercial si no es genérico
+    clean_name = (name or "").strip()
+    if clean_name and not clean_name.startswith(("Edificio", "Inmueble", "Área Seleccionada")):
+        try:
+            q = urllib.parse.quote(f"{clean_name} Somerset New Jersey")
+            sr_url = (
+                f"https://commons.wikimedia.org/w/api.php?action=query&generator=search"
+                f"&gsrnamespace=6&gsrsearch={q}&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=800&format=json"
+            )
+            req = urllib.request.Request(sr_url, headers={"User-Agent": "HVAC-Somerset-Report/1.0"})
+            with urllib.request.urlopen(req, timeout=4.5) as resp:
+                sdata = json.loads(resp.read().decode("utf-8"))
+            for pg in (sdata.get("query", {}).get("pages") or {}).values():
+                ii = (pg.get("imageinfo") or [{}])[0]
+                img_u = ii.get("thumburl") or ii.get("url")
+                _add_cand(img_u, pg.get("title", clean_name).replace("File:", ""), "Wikimedia Commons")
+        except Exception:
+            pass
+
+    photos = []
+    if candidates:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            futs = [(pool.submit(_download_valid_photo_bytes, u), u, ttl, src) for (u, ttl, src) in candidates[:6]]
+            for fut, u, ttl, src in futs:
+                try:
+                    raw_jpg = fut.result(timeout=6.0)
+                    if raw_jpg:
+                        photos.append({"url": u, "title": ttl[:70], "source": src, "jpegBytes": raw_jpg})
+                        if len(photos) >= 3:
+                            break
+                except Exception:
+                    continue
+    return photos
+
+
+def render_annotated_rooftop_jpeg(roof_poly, inner_polys, units, center_lat, center_lon):
+    """Genera imagen satelital HD de la azotea con el perímetro trazado y círculos numerados sobre cada RTU."""
+    if not roof_poly or len(roof_poly) < 3:
+        b, _ = find_building_for_coords(center_lat, center_lon)
+        if b and b.get("polygon"):
+            roof_poly = b["polygon"]
+            inner_polys = b.get("inner_polygons", [])
+        else:
+            roof_poly = fallback_cv_roof_polygon(center_lat, center_lon, zoom=20)
+            inner_polys = []
+
+    img, outer_px, inner_px_list, _, _, x0, y0, zoom_used = fetch_roof_mosaic(
+        roof_poly, inner_polygons=inner_polys, zoom=20
+    )
+    rest_img, _, tel = analyze_and_restore_image(img)
+    canvas = rest_img.copy() if tel.get("correctionApplied") else img.copy()
+
+    # Trazar perímetro de azotea en cian claro + recorte de patios interiores
+    cv2.polylines(canvas, [outer_px], True, (240, 210, 40), 2, cv2.LINE_AA)
+    for ip in inner_px_list:
+        cv2.polylines(canvas, [ip], True, (80, 140, 250), 2, cv2.LINE_AA)
+
+    meters_per_px = (40075016.686 * math.cos(math.radians(center_lat))) / (2 ** (zoom_used + 8))
+    px_per_ft = 1.0 / (meters_per_px * 3.28084)
+
+    for idx, u in enumerate(units or []):
+        coords = u.get("coordinates") or {}
+        ulat = coords.get("lat", u.get("lat"))
+        ulon = coords.get("lon", u.get("lon"))
+        if ulat is None or ulon is None:
+            continue
+        tx_f, ty_f = latlon_to_tile_float(float(ulat), float(ulon), zoom_used)
+        px = int(round((tx_f - x0) * 256.0))
+        py = int(round((ty_f - y0) * 256.0))
+        rad_ft = float(u.get("circleRadiusFt") or 6.5)
+        rad_px = max(10, min(32, int(round(rad_ft * px_per_ft))))
+        confirmed = bool(u.get("confirmed"))
+        ring_color = (94, 215, 34) if confirmed else (245, 200, 35)  # BGR verde o dorado
+        cv2.circle(canvas, (px, py), rad_px + 1, (15, 23, 42), 4, cv2.LINE_AA)
+        cv2.circle(canvas, (px, py), rad_px, ring_color, 2, cv2.LINE_AA)
+        lbl = f"#{idx + 1}"
+        cv2.rectangle(canvas, (px - 14, py - rad_px - 18), (px + 18, py - rad_px - 2), (15, 23, 42), -1)
+        cv2.putText(canvas, lbl, (px - 11, py - rad_px - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.44, ring_color, 1, cv2.LINE_AA)
+
+    # Recortar ajustado alrededor del polígono con margen de 32px
+    ys, xs = outer_px[:, 1], outer_px[:, 0]
+    h, w = canvas.shape[:2]
+    x_min = max(0, int(xs.min()) - 36)
+    x_max = min(w, int(xs.max()) + 36)
+    y_min = max(0, int(ys.min()) - 36)
+    y_max = min(h, int(ys.max()) + 36)
+    cropped = canvas[y_min:y_max, x_min:x_max]
+    if cropped.size == 0:
+        cropped = canvas
+
+    # Barra inferior técnica en la imagen
+    cw = max(cropped.shape[1], 560)
+    if cropped.shape[1] < cw:
+        pad = np.full((cropped.shape[0], cw - cropped.shape[1], 3), 15, dtype=np.uint8)
+        cropped = np.hstack([cropped, pad])
+    footer = np.full((26, cropped.shape[1], 3), 15, dtype=np.uint8)
+    cv2.putText(
+        footer,
+        f"Somerset NJ | Zoom {zoom_used} | Equipos marcados: {len(units or [])} (Verde=Confirmado, Cian=Detectado)",
+        (10, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (226, 232, 240), 1, cv2.LINE_AA
+    )
+    final_img = np.vstack([cropped, footer])
+    ok, buf = cv2.imencode(".jpg", final_img, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    return (buf.tobytes(), final_img.shape[1], final_img.shape[0], tel) if ok else (None, 0, 0, tel)
+
+
+def generate_building_pdf_report(payload):
+    """Genera un PDF profesional completo con foto anotada, datos del edificio, inventario y fotos externas."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import inch
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as RLImage, HRFlowable
+
+    name = str(payload.get("name") or "Inmueble Auditado")
+    bid = str(payload.get("buildingId") or payload.get("id") or "N/D")
+    osm_id = payload.get("osm_id")
+    address = str(payload.get("address") or "Somerset Corridor")
+    city = str(payload.get("city") or "Somerset")
+    state = str(payload.get("state") or "NJ")
+    zip_code = str(payload.get("zip") or "08873")
+    industry = str(payload.get("industry") or payload.get("badge") or "Comercial")
+
+    coords = payload.get("coordinates") or {}
+    lat = float(coords.get("lat", payload.get("lat", 40.532334)))
+    lon = float(coords.get("lon", payload.get("lon", -74.528674)))
+
+    metrics = payload.get("buildingMetrics") or {}
+    roof_sqft = int(metrics.get("roofSqFt") or 0)
+    total_sqft = int(metrics.get("totalSqFt") or round(roof_sqft * 1.15))
+
+    contact = payload.get("contact") or {}
+    phone = str(contact.get("phone") or "No listado públicamente")
+    email = str(contact.get("email") or "No listado públicamente")
+    website = str(contact.get("website") or "")
+    manager = str(contact.get("propertyManager") or "Administrador de Planta / Facilities")
+    role_title = str(contact.get("decisionMakerTitle") or "Operaciones & Mantenimiento")
+    leasing = str(contact.get("leasingCompany") or "Propietario Comercial")
+    tenants = contact.get("tenants") or []
+    sources = contact.get("sources") or ["OSM", "Fotogrametría Z21"]
+
+    units = payload.get("units") or payload.get("preAuditRTUs") or []
+    roof_poly = payload.get("roofPolygon")
+    inner_polys = payload.get("innerPolygons") or []
+
+    total_units = len(units)
+    confirmed_units = sum(1 for u in units if u.get("confirmed"))
+    total_tons = round(sum(float(u.get("estimatedTonnage") or 0) for u in units), 1)
+    total_pipeline = int(round(sum(float(u.get("estReplacementCost") or 0) for u in units)))
+    total_pm = int(round(sum(float(u.get("annualPmValue") or 0) for u in units)))
+
+    # Obtener imagen anotada y fotos reales de internet en paralelo
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        roof_fut = pool.submit(render_annotated_rooftop_jpeg, roof_poly, inner_polys, units, lat, lon)
+        web_fut = pool.submit(fetch_building_internet_photos, name, address, lat, lon, website, osm_id)
+        roof_jpg, rw_px, rh_px, roof_tel = roof_fut.result(timeout=18)
+        web_photos = web_fut.result(timeout=18)
+
+    pdf_buf = io.BytesIO()
+    doc = SimpleDocTemplate(
+        pdf_buf,
+        pagesize=letter,
+        leftMargin=0.52 * inch,
+        rightMargin=0.52 * inch,
+        topMargin=0.45 * inch,
+        bottomMargin=0.52 * inch,
+        title=f"Informe HVAC - {name}"
+    )
+
+    styles = getSampleStyleSheet()
+    s_title = ParagraphStyle("HTitle", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=16, textColor=colors.white, leading=20, spaceAfter=2)
+    s_sub = ParagraphStyle("HSub", parent=styles["Normal"], fontName="Helvetica", fontSize=9, textColor=colors.HexColor("#A7F3D0"), leading=12)
+    s_sec = ParagraphStyle("SecHdr", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, textColor=colors.HexColor("#0F172A"), spaceBefore=10, spaceAfter=5)
+    s_body = ParagraphStyle("BodyTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=8.8, textColor=colors.HexColor("#1E293B"), leading=12)
+    s_small = ParagraphStyle("SmallTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=7.8, textColor=colors.HexColor("#475569"), leading=10)
+    s_cell = ParagraphStyle("CellTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=7.8, textColor=colors.HexColor("#0F172A"), leading=10)
+    s_cell_hdr = ParagraphStyle("CellHdr", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.8, textColor=colors.white, leading=10)
+
+    with _MEMORY_LOCK:
+        ev = copy.deepcopy(ACTIVE_BANK.get("self_evolution", {}))
+        train_sess = ACTIVE_BANK.get("training_sessions_count", 0)
+    date_str = time.strftime("%Y-%m-%d %H:%M")
+
+    story = []
+
+    # 1. Banner Encabezado Ejecutivo
+    hdr_data = [[
+        [
+            Paragraph("INFORME TÉCNICO DE INSPECCIÓN HVAC ROOFTOP", s_sub),
+            Paragraph(xml_escape(name), s_title),
+            Paragraph(xml_escape(f"{address}, {city}, {state} {zip_code}  •  GPS: {lat:.6f}, {lon:.6f}"), s_sub),
+        ],
+        [
+            Paragraph(f"<b>Fecha:</b> {date_str}", ParagraphStyle("MR", parent=s_small, textColor=colors.white, alignment=2)),
+            Paragraph(f"<b>ID Inmueble:</b> {xml_escape(bid)}", ParagraphStyle("MR2", parent=s_small, textColor=colors.HexColor("#CBD5E1"), alignment=2)),
+            Paragraph(f"<b>IA:</b> Gen v{ev.get('generation', 1)} ({train_sess} entrenamientos)", ParagraphStyle("MR3", parent=s_small, textColor=colors.HexColor("#6EE7B7"), alignment=2)),
+        ]
+    ]]
+    hdr_tbl = Table(hdr_data, colWidths=[4.9 * inch, 2.55 * inch])
+    hdr_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 10),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ]))
+    story.append(hdr_tbl)
+    story.append(Spacer(1, 8))
+
+    # 2. Franja KPIs
+    kpi_data = [
+        [
+            Paragraph("<b>UNIDADES EN AZOTEA</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+            Paragraph("<b>CONFIRMADAS ✓</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+            Paragraph("<b>CAPACIDAD TOTAL</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+            Paragraph("<b>ÁREA AZOTEA</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+            Paragraph("<b>PIPELINE REEMPLAZO</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+        ],
+        [
+            Paragraph(f"<b>{total_units} RTUs</b>", ParagraphStyle("KV", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#0F172A"))),
+            Paragraph(f"<b>{confirmed_units} / {total_units}</b>", ParagraphStyle("KV2", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#059669"))),
+            Paragraph(f"<b>{total_tons} TR</b>", ParagraphStyle("KV3", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#0284C7"))),
+            Paragraph(f"<b>{roof_sqft:,} sq ft</b>", ParagraphStyle("KV4", parent=s_body, fontSize=11, alignment=1)),
+            Paragraph(f"<b>${total_pipeline:,}</b>", ParagraphStyle("KV5", parent=s_body, fontSize=11.5, alignment=1, textColor=colors.HexColor("#059669"))),
+        ]
+    ]
+    kpi_tbl = Table(kpi_data, colWidths=[1.49 * inch] * 5)
+    kpi_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(kpi_tbl)
+    story.append(Spacer(1, 8))
+
+    # 3. Ficha del Inmueble y Contacto Comercial (2 Columnas)
+    left_info = [
+        Paragraph("<b>DATOS DEL EDIFICIO & UBICACIÓN</b>", s_cell_hdr),
+        Paragraph(f"<b>Razón Social / Inmueble:</b> {xml_escape(name)}", s_cell),
+        Paragraph(f"<b>Dirección Completa:</b> {xml_escape(f'{address}, {city}, {state} {zip_code}')}", s_cell),
+        Paragraph(f"<b>Sector / Categoría:</b> {xml_escape(industry)}", s_cell),
+        Paragraph(f"<b>Área Edificio / Azotea:</b> {total_sqft:,} sq ft total / {roof_sqft:,} sq ft cubierta", s_cell),
+        Paragraph(f"<b>Estado Imagen Aérea:</b> {xml_escape(roof_tel.get('condition', 'Nítida HD'))}", s_cell),
+    ]
+    right_info = [
+        Paragraph("<b>CONTACTO COMERCIAL & PROPIETARIO</b>", s_cell_hdr),
+        Paragraph(f"<b>Responsable:</b> {xml_escape(manager)} ({xml_escape(role_title)})", s_cell),
+        Paragraph(f"<b>Empresa / Operador:</b> {xml_escape(leasing)}", s_cell),
+        Paragraph(f"<b>Teléfono Directo:</b> {xml_escape(phone)}", s_cell),
+        Paragraph(f"<b>Correo Electrónico:</b> {xml_escape(email)}", s_cell),
+        Paragraph(f"<b>Sitio Web:</b> {xml_escape(website or 'No listado públicamente')}", s_cell),
+    ]
+    if tenants:
+        right_info.append(Paragraph(f"<b>Inquilinos / POIs:</b> {xml_escape(', '.join(str(t) for t in tenants[:5]))}", s_cell))
+    right_info.append(Paragraph(f"<b>Fuentes:</b> {xml_escape(' + '.join(str(s) for s in sources))}", s_small))
+
+    info_tbl = Table([
+        [left_info[0], right_info[0]],
+        [left_info[1:], right_info[1:]]
+    ], colWidths=[3.65 * inch, 3.80 * inch])
+    info_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
+        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
+        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(info_tbl)
+    story.append(Spacer(1, 8))
+
+    # 4. Imagen Satelital Anotada con los Equipos Marcados
+    story.append(Paragraph("PLANO SATELITAL DE AZOTEA CON EQUIPOS MARCADOS", s_sec))
+    if roof_jpg and rw_px > 0 and rh_px > 0:
+        max_w = 7.35 * inch
+        max_h = 3.55 * inch
+        scale = min(max_w / rw_px, max_h / rh_px)
+        story.append(RLImage(io.BytesIO(roof_jpg), width=rw_px * scale, height=rh_px * scale))
+        story.append(Spacer(1, 6))
+    else:
+        story.append(Paragraph("No se pudo descargar el mosaico satelital de alta resolución para esta ubicación.", s_small))
+
+    # 5. Tabla Detallada de Equipos RTU
+    story.append(Paragraph(f"INVENTARIO DE UNIDADES TIPO PAQUETE DETECTADAS ({total_units})", s_sec))
+    if units:
+        rows_tbl = [[
+            Paragraph("# / ID", s_cell_hdr),
+            Paragraph("Estado", s_cell_hdr),
+            Paragraph("Marca / Serie Ref.", s_cell_hdr),
+            Paragraph("Cap. (TR)", s_cell_hdr),
+            Paragraph("Huella (ft)", s_cell_hdr),
+            Paragraph("Fans", s_cell_hdr),
+            Paragraph("Motor / Consenso", s_cell_hdr),
+            Paragraph("Reemplazo Est.", s_cell_hdr),
+        ]]
+        for idx, u in enumerate(units):
+            dims = u.get("dimensions") or {}
+            l_ft = dims.get("lengthFt", u.get("lengthFt", 10.0))
+            w_ft = dims.get("widthFt", u.get("widthFt", 6.0))
+            st_lbl = "✓ Confirmada" if u.get("confirmed") else "Detectada CV/IA"
+            brand_txt = f"{u.get('brand') or u.get('candidateBrand') or 'RTU'} {u.get('modelSeries') or u.get('candidateModel') or ''}".strip()
+            cons_txt = u.get("aiConsensus") or u.get("engine") or "Zoom-21 + Atlas"
+            cost_val = int(u.get("estReplacementCost") or u.get("replacementCost") or 0)
+            rows_tbl.append([
+                Paragraph(f"<b>#{idx + 1}</b> {xml_escape(str(u.get('id', '')))}", s_cell),
+                Paragraph(st_lbl, s_cell),
+                Paragraph(xml_escape(brand_txt[:34]), s_cell),
+                Paragraph(f"<b>{u.get('estimatedTonnage', 0)} TR</b>", s_cell),
+                Paragraph(f"{l_ft}×{w_ft}'", s_cell),
+                Paragraph(f"{u.get('fanCount', 0)}", s_cell),
+                Paragraph(xml_escape(str(cons_txt)[:30]), s_small),
+                Paragraph(f"${cost_val:,}", s_cell),
+            ])
+        eq_tbl = Table(rows_tbl, colWidths=[0.78*inch, 0.88*inch, 1.38*inch, 0.62*inch, 0.68*inch, 0.42*inch, 1.85*inch, 0.84*inch])
+        eq_tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
+            ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        story.append(eq_tbl)
+    else:
+        story.append(Paragraph("No se confirmaron unidades tipo paquete en esta azotea hasta la fecha del informe.", s_body))
+    story.append(Spacer(1, 8))
+
+    # 6. Fotos de Internet del Edificio (si existen en fuentes verificadas)
+    story.append(Paragraph("FOTOGRAFÍAS DEL EDIFICIO DISPONIBLES EN INTERNET", s_sec))
+    if web_photos:
+        img_cells = []
+        cap_cells = []
+        col_w = (7.45 * inch) / len(web_photos)
+        for ph in web_photos:
+            try:
+                pil_p = Image.open(io.BytesIO(ph["jpegBytes"]))
+                pw, ph_h = pil_p.size
+                sc = min((col_w - 10) / pw, (1.85 * inch) / ph_h)
+                img_cells.append(RLImage(io.BytesIO(ph["jpegBytes"]), width=pw * sc, height=ph_h * sc))
+                cap_cells.append(Paragraph(xml_escape(f"{ph['title']} ({ph['source']})"), s_small))
+            except Exception:
+                continue
+        if img_cells:
+            ph_tbl = Table([img_cells, cap_cells], colWidths=[col_w] * len(img_cells))
+            ph_tbl.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+                ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#CBD5E1")),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]))
+            story.append(ph_tbl)
+    else:
+        story.append(Paragraph(
+            "No se encontraron fotografías exteriores públicas para este inmueble en Wikimedia Commons ni en su sitio web oficial durante el escaneo actual.",
+            s_small
+        ))
+
+    story.append(Spacer(1, 8))
+    story.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#CBD5E1")))
+    story.append(Spacer(1, 4))
+    story.append(Paragraph(
+        f"<b>Cumplimiento EPA AIM Act & Contrato Preventivo:</b> Contrato preventivo anual sugerido: <b>${total_pm:,}/año</b>. "
+        "Las unidades con R-22 o R-410A mayores a 12 años son candidatas prioritarias a modernización hacia refrigerantes A2L (R-454B / R-32). "
+        f"Generado automáticamente por HVAC Somerset Locator (Memoria persistente: {PERSISTENT_VAULT_DIR}).",
+        s_small
+    ))
+
+    def _draw_page_num(canvas_obj, doc_obj):
+        canvas_obj.saveState()
+        canvas_obj.setFont("Helvetica", 7.5)
+        canvas_obj.setFillColor(colors.HexColor("#64748B"))
+        canvas_obj.drawRightString(7.98 * inch, 0.30 * inch, f"Página {canvas_obj.getPageNumber()}  •  Auditoría HVAC Somerset, NJ")
+        canvas_obj.restoreState()
+
+    doc.build(story, onFirstPage=_draw_page_num, onLaterPages=_draw_page_num)
+    return pdf_buf.getvalue()
+
+
+def _get_buildings_bytes(cat="all", min_area=0):
+    cache_k = ("buildings", str(cat), int(min_area))
+    with _API_CACHE_LOCK:
+        hit = _API_CACHE.get(cache_k)
+        if hit is not None:
+            return hit
+
+    priority_cats = {"industrial", "school", "church", "hall", "retail", "office", "medical_hospitality"}
+    filtered = []
+    for b in OSM_BUILDINGS:
+        bcat = b["category"]
+        if cat != "all" and bcat != cat:
+            continue
+        if min_area <= 0 or b["area_sqft"] >= min_area or bcat in priority_cats:
+            filtered.append(b)
+    filtered.sort(key=lambda x: (not x["name"].startswith("Edificio"), x["category"] in priority_cats, x["area_sqft"]), reverse=True)
+    raw_bytes = json.dumps({"status": "success", "count": len(filtered), "buildings": filtered}, cls=NumpyEncoder, separators=(",", ":")).encode("utf-8")
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+    with _API_CACHE_LOCK:
+        if len(_API_CACHE) > 64:
+            _API_CACHE.clear()
+        _API_CACHE[cache_k] = (raw_bytes, gz_bytes)
+    return raw_bytes, gz_bytes
+
+
+def _get_zones_bytes():
+    cache_k = ("zones",)
+    with _API_CACHE_LOCK:
+        hit = _API_CACHE.get(cache_k)
+        if hit is not None:
+            return hit
+    payload = {
+        "status": "success",
+        "parkingCount": len(ZONES_DATA.get("parking", [])),
+        "patioCount": len(ZONES_DATA.get("patios", [])),
+        "parking": ZONES_DATA.get("parking", [])[:250],
+        "patios": ZONES_DATA.get("patios", [])[:250],
+    }
+    raw_bytes = json.dumps(payload, cls=NumpyEncoder, separators=(",", ":")).encode("utf-8")
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+    with _API_CACHE_LOCK:
+        _API_CACHE[cache_k] = (raw_bytes, gz_bytes)
+    return raw_bytes, gz_bytes
+
+
+def _get_saved_audits_bytes():
+    cache_k = ("saved_audits",)
+    with _API_CACHE_LOCK:
+        hit = _API_CACHE.get(cache_k)
+        if hit is not None:
+            return hit
+    with _MEMORY_LOCK:
+        raw_bytes = json.dumps(
+            {"status": "success", "count": len(SAVED_AUDITS), "audits": SAVED_AUDITS},
+            cls=NumpyEncoder, separators=(",", ":")
+        ).encode("utf-8")
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+    with _API_CACHE_LOCK:
+        _API_CACHE[cache_k] = (raw_bytes, gz_bytes)
+    return raw_bytes, gz_bytes
+
+
+# Pre-serializar respuestas estáticas por defecto en memoria al arrancar
+_get_buildings_bytes("all", 0)
+_get_zones_bytes()
+
+
+class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=BASE_DIR, **kwargs)
+
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
+
+    def _accepts_gzip(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
+    def _write_safe(self, data_bytes):
+        try:
+            self.wfile.write(data_bytes)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
+
+    def _send_pre_serialized(self, code, raw_bytes, gz_bytes=None):
+        use_gz = (gz_bytes is not None) and self._accepts_gzip()
+        body_bytes = gz_bytes if use_gz else raw_bytes
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body_bytes)))
+        self.end_headers()
+        self._write_safe(body_bytes)
+
+    def _send_json(self, code, payload):
+        raw_bytes = json.dumps(payload, cls=NumpyEncoder, separators=(",", ":")).encode("utf-8")
+        use_gz = self._accepts_gzip() and len(raw_bytes) >= 512
+        body_bytes = gzip.compress(raw_bytes, compresslevel=5) if use_gz else raw_bytes
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(body_bytes)))
+        self.end_headers()
+        self._write_safe(body_bytes)
+
+    def _try_serve_static_gzip(self, parsed_path):
+        if not self._accepts_gzip():
+            return False
+        low_p = parsed_path.lower()
+        if not low_p.endswith((".js", ".css", ".json", ".html", ".htm", ".svg")):
+            return False
+        fpath = self.translate_path(self.path)
+        base_abs = os.path.abspath(BASE_DIR)
+        f_abs = os.path.abspath(fpath)
+        if not (f_abs == base_abs or f_abs.startswith(base_abs + os.sep)):
+            return False
+        if not os.path.isfile(f_abs):
+            return False
+        try:
+            st = os.stat(f_abs)
+        except OSError:
+            return False
+        if st.st_size < 512 or st.st_size > 20 * 1024 * 1024:
+            return False
+
+        cache_k = (f_abs, st.st_mtime_ns, st.st_size)
+        with _STATIC_GZ_LOCK:
+            gz_bytes = _STATIC_GZ_CACHE.get(cache_k)
+        if gz_bytes is None:
+            try:
+                with open(f_abs, "rb") as sf:
+                    raw = sf.read()
+            except OSError:
+                return False
+            gz_bytes = gzip.compress(raw, compresslevel=5)
+            with _STATIC_GZ_LOCK:
+                if len(_STATIC_GZ_CACHE) >= 128:
+                    _STATIC_GZ_CACHE.clear()
+                _STATIC_GZ_CACHE[cache_k] = gz_bytes
+
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(f_abs))
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(gz_bytes)))
+        self.send_header("Last-Modified", self.date_time_string(st.st_mtime))
+        self.end_headers()
+        self._write_safe(gz_bytes)
+        return True
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        length = int(self.headers.get("Content-Length") or "0")
+        raw_body = self.rfile.read(length) if length > 0 else b"{}"
+        try:
+            body = json.loads(raw_body.decode("utf-8"))
+        except Exception:
+            body = {}
+
+        if parsed.path == "/api/active-learn":
+            try:
+                lat = float(body["lat"])
+                lon = float(body["lon"])
+                label = body.get("label", "rtu")
+                eq_class = body.get("equipmentClass", "rtu_package" if label == "rtu" else "false_positive")
+                l_ft = float(body.get("lengthFt", 10.0))
+                w_ft = float(body.get("widthFt", 6.0))
+                rep_lat_raw = body.get("replaceLat", body.get("replace_lat"))
+                rep_lon_raw = body.get("replaceLon", body.get("replace_lon"))
+                replace_lat = float(rep_lat_raw) if rep_lat_raw is not None else None
+                replace_lon = float(rep_lon_raw) if rep_lon_raw is not None else None
+                ai_provs = body.get("aiProviders")
+                promote_golden = bool(
+                    body.get("priorityGolden")
+                    or body.get("priority_golden")
+                    or body.get("promoteGolden")
+                    or (label == "rtu" or eq_class == "rtu_package")
+                    or bool(ai_provs)
+                )
+                ok = record_active_learning_sample(
+                    lat, lon, l_ft, w_ft, label, eq_class,
+                    count_as_session=True,
+                    replace_lat=replace_lat,
+                    replace_lon=replace_lon,
+                    promote_golden=promote_golden,
+                    ai_providers=ai_provs,
+                )
+                with _MEMORY_LOCK:
+                    aux_counts = {}
+                    for s in ACTIVE_BANK["negative_samples"]:
+                        c = s.get("equipmentClass", "false_positive")
+                        aux_counts[c] = aux_counts.get(c, 0) + 1
+                    resp_payload = {
+                        "status": "success" if ok else "ignored",
+                        "positiveCount": len(ACTIVE_BANK["positive_samples"]),
+                        "negativeCount": len(ACTIVE_BANK["negative_samples"]),
+                        "negativeSpotsCount": len(ACTIVE_BANK.get("negative_spots", [])),
+                        "trainingSessionsCount": ACTIVE_BANK.get("training_sessions_count", 0),
+                        "selfEvolution": copy.deepcopy(ACTIVE_BANK.get("self_evolution", {})),
+                        "trainedModelMeta": copy.deepcopy(ACTIVE_BANK.get("trained_model_meta", {})),
+                        "byClass": aux_counts,
+                    }
+                self._send_json(200, resp_payload)
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/active-learn/delete":
+            try:
+                lat = float(body["lat"])
+                lon = float(body["lon"])
+                radius_ft = float(body.get("radiusFt", 9.5))
+                building_id = body.get("buildingId")
+                removed = delete_active_learning_sample(lat, lon, radius_ft=radius_ft, building_id=building_id)
+                with _MEMORY_LOCK:
+                    aux_counts = {}
+                    for s in ACTIVE_BANK["negative_samples"]:
+                        c = s.get("equipmentClass", "false_positive")
+                        aux_counts[c] = aux_counts.get(c, 0) + 1
+                    resp_payload = {
+                        "status": "success",
+                        "removedCount": removed,
+                        "positiveCount": len(ACTIVE_BANK["positive_samples"]),
+                        "negativeCount": len(ACTIVE_BANK["negative_samples"]),
+                        "negativeSpotsCount": len(ACTIVE_BANK.get("negative_spots", [])),
+                        "trainingSessionsCount": ACTIVE_BANK.get("training_sessions_count", 0),
+                        "selfEvolution": copy.deepcopy(ACTIVE_BANK.get("self_evolution", {})),
+                        "byClass": aux_counts,
+                    }
+                self._send_json(200, resp_payload)
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/save-building-audit":
+            try:
+                building_id = str(body.get("buildingId") or f"custom-{int(time.time())}")
+                confirmed_units = body.get("confirmedUnits") or []
+                pending_units = body.get("pendingUnits") or []
+                rejected_spots = body.get("rejectedSpots") or []
+                training_markers = body.get("trainingMarkers") or []
+
+                batch_jobs = []
+                for u in confirmed_units:
+                    coords = u.get("coordinates") or {}
+                    ulat = coords.get("lat", u.get("lat"))
+                    ulon = coords.get("lon", u.get("lon"))
+                    dims = u.get("dimensions") or {}
+                    l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
+                    w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
+                    if ulat is not None and ulon is not None:
+                        batch_jobs.append(("pos", float(ulat), float(ulon), l_ft, w_ft, "rtu", "rtu_package"))
+
+                for sp in rejected_spots:
+                    slat, slon = sp.get("lat"), sp.get("lon")
+                    if slat is not None and slon is not None:
+                        batch_jobs.append((
+                            "neg", float(slat), float(slon),
+                            float(sp.get("lengthFt", 8.0)), float(sp.get("widthFt", 6.0)),
+                            "false_positive", sp.get("equipmentClass", "false_positive")
+                        ))
+
+                for m in training_markers:
+                    mlat, mlon = m.get("lat"), m.get("lon")
+                    if mlat is not None and mlon is not None:
+                        batch_jobs.append(("aux", float(mlat), float(mlon), 5.0, 5.0, "false_positive", m.get("equipmentClass", "exhaust_fan")))
+
+                trained_pos = 0
+                trained_neg = 0
+                if batch_jobs:
+                    def _run_job(j):
+                        kind, jlat, jlon, jl, jw, lbl, cls = j
+                        ok = record_active_learning_sample(
+                            jlat, jlon, jl, jw, lbl, cls, defer_save=True, promote_golden=(kind == "pos")
+                        )
+                        return kind, ok
+
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(batch_jobs))) as pool:
+                        for kind, ok in pool.map(_run_job, batch_jobs):
+                            if ok:
+                                if kind == "pos":
+                                    trained_pos += 1
+                                elif kind == "neg":
+                                    trained_neg += 1
+
+                with _MEMORY_LOCK:
+                    _ensure_bank_schema(ACTIVE_BANK)
+                    ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
+                    _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
+                    _invalidate_al_cache()
+                save_active_bank()
+
+                audit_record = {
+                    "buildingId": building_id,
+                    "osm_id": body.get("osm_id"),
+                    "name": body.get("name", ""),
+                    "badge": body.get("badge", ""),
+                    "address": body.get("address", ""),
+                    "coordinates": body.get("coordinates"),
+                    "roofPolygon": body.get("roofPolygon"),
+                    "roofPartsPolygons": body.get("roofPartsPolygons"),
+                    "innerPolygons": body.get("innerPolygons", []),
+                    "contact": body.get("contact"),
+                    "buildingMetrics": body.get("buildingMetrics"),
+                    "hvacSummary": body.get("hvacSummary"),
+                    "imageTelemetry": body.get("imageTelemetry"),
+                    "confirmedUnits": confirmed_units,
+                    "pendingUnits": pending_units,
+                    "trainingMarkers": training_markers,
+                    "auditStatus": "saved",
+                    "updatedAt": int(time.time())
+                }
+                with _MEMORY_LOCK:
+                    SAVED_AUDITS[building_id] = audit_record
+                save_saved_audits()
+
+                with _MEMORY_LOCK:
+                    aux_counts = {}
+                    for s in ACTIVE_BANK["negative_samples"]:
+                        c = s.get("equipmentClass", "false_positive")
+                        aux_counts[c] = aux_counts.get(c, 0) + 1
+                    resp_payload = {
+                        "status": "success",
+                        "buildingId": building_id,
+                        "auditStatus": "saved",
+                        "trainedPositiveNow": trained_pos,
+                        "trainedNegativeNow": trained_neg,
+                        "savedPendingCount": len(pending_units),
+                        "positiveCount": len(ACTIVE_BANK["positive_samples"]),
+                        "negativeCount": len(ACTIVE_BANK["negative_samples"]),
+                        "negativeSpotsCount": len(ACTIVE_BANK.get("negative_spots", [])),
+                        "trainingSessionsCount": ACTIVE_BANK["training_sessions_count"],
+                        "selfEvolution": copy.deepcopy(ACTIVE_BANK.get("self_evolution", {})),
+                        "byClass": aux_counts,
+                        "savedAuditsCount": len(SAVED_AUDITS),
+                    }
+
+                self._send_json(200, resp_payload)
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/generate-building-pdf":
+            try:
+                pdf_bytes = generate_building_pdf_report(body)
+                safe_name = re.sub(r"[^A-Za-z0-9_\-]+", "_", str(body.get("name") or "Inmueble_Somerset")).strip("_")[:48] or "Edificio"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Disposition", f'attachment; filename="Informe_HVAC_{safe_name}.pdf"')
+                self.send_header("Content-Length", str(len(pdf_bytes)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self._write_safe(pdf_bytes)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/memory/import":
+            try:
+                in_bank = body.get("activeBank")
+                bank_updated = False
+                if isinstance(in_bank, dict):
+                    with _MEMORY_LOCK:
+                        merged_b = _merge_banks(ACTIVE_BANK, in_bank)
+                        ACTIVE_BANK.clear()
+                        ACTIVE_BANK.update(merged_b)
+                        _recalibrate_model_self_evolution("memory_import")
+                        _invalidate_al_cache()
+                    save_active_bank()
+                    bank_updated = True
+                if bank_updated:
+                    build_golden_fewshot_strip()
+
+                in_audits = body.get("savedAudits")
+                if isinstance(in_audits, dict):
+                    with _MEMORY_LOCK:
+                        for bid, rec in in_audits.items():
+                            prev = SAVED_AUDITS.get(bid)
+                            if not prev or int(rec.get("updatedAt", 0)) >= int(prev.get("updatedAt", 0)):
+                                SAVED_AUDITS[bid] = rec
+                    save_saved_audits()
+
+                with _MEMORY_LOCK:
+                    resp_payload = {
+                        "status": "success",
+                        "trainingSessionsCount": ACTIVE_BANK.get("training_sessions_count", 0),
+                        "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),
+                        "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
+                        "savedAuditsCount": len(SAVED_AUDITS),
+                    }
+                self._send_json(200, resp_payload)
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/captcha/generate-round":
+            try:
+                focus_mode = body.get("focusMode", "rtu_vs_all")
+                round_size = min(9, max(3, int(body.get("roundSize", 9))))
+                use_pre = bool(body.get("useAiPrecheck", False))
+                ai_keys = extract_ai_keys(self.headers, body) if use_pre else {}
+                items = generate_captcha_round(focus_mode, round_size, ai_keys=ai_keys, use_ai_precheck=use_pre)
+                self._send_json(200, {"status": "success", "items": items})
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/captcha/submit-round":
+            try:
+                items = body.get("items") or []
+                res = submit_captcha_round(items)
+                self._send_json(200, res)
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/test-ai-keys":
+            try:
+                ai_keys = extract_ai_keys(self.headers, body)
+                results = test_ai_providers(ai_keys)
+                self._send_json(200, {"status": "success", "results": results})
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/sync-ai-keys":
+            try:
+                saved = save_vault_ai_keys(body, replace=bool(body.get("replace", False)))
+                with _MEMORY_LOCK:
+                    prov_cfgs = copy.deepcopy(ACTIVE_BANK.get("ai_provider_configs", {}))
+                self._send_json(200, {
+                    "status": "success",
+                    "configuredProviders": sorted(saved.keys()),
+                    "providerConfigs": prov_cfgs,
+                })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/active-learn/checkpoint":
+            try:
+                _recalibrate_model_self_evolution("checkpoint")
+                _invalidate_al_cache()
+                _get_al_matrices_and_meta()
+                save_active_bank()
+                save_saved_audits()
+                synced = _sync_training_to_github_now() if _get_github_sync_cfg()[0] else False
+                with _MEMORY_LOCK:
+                    payload_chk = {
+                        "status": "success",
+                        "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),
+                        "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
+                        "savedAuditsCount": len(SAVED_AUDITS),
+                        "lastSavedAt": _DIRTY_STATE.get("lastSavedAt"),
+                        "remoteSynced": synced,
+                    }
+                self._send_json(200, payload_chk)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/roboflow/upload-and-train":
+            try:
+                ai_keys = extract_ai_keys(self.headers, body)
+                res_rf = upload_and_train_roboflow_dataset(
+                    ai_keys.get("roboflow", ""), ai_keys.get("roboflow_model", "hvac-detection/1")
+                )
+                self._send_json(200 if res_rf.get("status") == "success" else 400, res_rf)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/optimize-ai-configs":
+            try:
+                ai_keys = extract_ai_keys(self.headers, body)
+                results = optimize_connected_ai_apis(ai_keys)
+                with _MEMORY_LOCK:
+                    prov_cfgs = copy.deepcopy(ACTIVE_BANK.get("ai_provider_configs", {}))
+                self._send_json(200, {
+                    "status": "success",
+                    "results": results,
+                    "providerConfigs": prov_cfgs,
+                })
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/detect-rtus":
+            try:
+                lat = float(body.get("lat", 40.535462))
+                lon = float(body.get("lon", -74.540955))
+                zoom = int(body.get("zoom", 20))
+                osm_id = body.get("osm_id")
+                ai_keys = extract_ai_keys(self.headers, body, include_maps=True)
+                result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
+                self._send_json(200, result)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        self._send_json(404, {"status": "error", "message": "Not found"})
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        params = urllib.parse.parse_qs(parsed.query)
+
+        if parsed.path == "/api/health":
+            with _MEMORY_LOCK:
+                tok, repo, br = _get_github_sync_cfg()
+                health = {
+                    "status": "ok",
+                    "app": APP_NAME,
+                    "version": APP_VERSION,
+                    "persistence": {
+                        "vaultDir": PERSISTENT_VAULT_DIR,
+                        "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),
+                        "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
+                        "savedAuditsCount": len(SAVED_AUDITS),
+                        "lastSavedAt": _DIRTY_STATE.get("lastSavedAt"),
+                        "remoteSyncEnabled": bool(tok and repo),
+                        "remoteRepo": repo if tok else None,
+                        "remoteBranch": br if tok else None,
+                        "lastRemoteSyncAt": _DIRTY_STATE.get("lastRemoteSyncAt"),
+                    },
+                }
+            self._send_json(200, health)
+            return
+
+        if parsed.path == "/api/buildings":
+            cat = params.get("category", ["all"])[0]
+            min_area = int(params.get("min_area", ["0"])[0])
+            raw_b, gz_b = _get_buildings_bytes(cat, min_area)
+            self._send_pre_serialized(200, raw_b, gz_b)
+            return
+
+        if parsed.path == "/api/saved-audits":
+            raw_a, gz_a = _get_saved_audits_bytes()
+            self._send_pre_serialized(200, raw_a, gz_a)
+            return
+
+        if parsed.path == "/api/zones":
+            raw_z, gz_z = _get_zones_bytes()
+            self._send_pre_serialized(200, raw_z, gz_z)
+            return
+
+        if parsed.path == "/api/captcha/stats":
+            self._send_json(200, get_captcha_stats_payload())
+            return
+
+        if parsed.path == "/api/memory/export":
+            with _MEMORY_LOCK:
+                payload_mem = {
+                    "exportedAt": int(time.time()),
+                    "vaultDir": PERSISTENT_VAULT_DIR,
+                    "activeBank": copy.deepcopy(ACTIVE_BANK),
+                    "savedAudits": copy.deepcopy(SAVED_AUDITS),
+                }
+            raw = json.dumps(payload_mem, cls=NumpyEncoder, indent=2).encode("utf-8")
+            use_gz = self._accepts_gzip()
+            body_bytes = gzip.compress(raw, compresslevel=5) if use_gz else raw
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="hvac_ia_memory_backup.json"')
+            if use_gz:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(body_bytes)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self._write_safe(body_bytes)
+            return
+
+        if parsed.path == "/api/active-learn/stats":
+            _get_al_matrices_and_meta()
+            srv_keys = extract_ai_keys()
+            primary_srv = sorted(k for k in PRIMARY_AI_PROVIDERS if srv_keys.get(k))
+            support_srv = sorted(k for k in SUPPORT_AI_PROVIDERS if srv_keys.get(k))
+            with _MEMORY_LOCK:
+                _ensure_bank_schema(ACTIVE_BANK)
+                aux_counts = {}
+                for s in ACTIVE_BANK["negative_samples"]:
+                    c = s.get("equipmentClass", "false_positive")
+                    aux_counts[c] = aux_counts.get(c, 0) + 1
+                stats_payload = {
+                    "status": "success",
+                    "positiveCount": len(ACTIVE_BANK["positive_samples"]),
+                    "negativeCount": len(ACTIVE_BANK["negative_samples"]),
+                    "negativeSpotsCount": len(ACTIVE_BANK.get("negative_spots", [])),
+                    "trainingSessionsCount": ACTIVE_BANK.get("training_sessions_count", 0),
+                    "totalAnnotationsCount": ACTIVE_BANK.get("total_annotations_count", 0),
+                    "selfEvolution": copy.deepcopy(ACTIVE_BANK.get("self_evolution", {})),
+                    "trainedModelMeta": copy.deepcopy(ACTIVE_BANK.get("trained_model_meta", {})),
+                    "adaptiveWeights": copy.deepcopy(ACTIVE_BANK.get("adaptive_weights", {})),
+                    "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
+                    "totalBuildings": len(OSM_BUILDINGS),
+                    "vaultPath": PERSISTENT_VAULT_DIR,
+                    "byClass": aux_counts,
+                    "savedAuditsCount": len(SAVED_AUDITS),
+                    "hasServerGeminiKey": bool(srv_keys.get("gemini")),
+                    "serverAiProviders": primary_srv,
+                    "supportProviders": support_srv,
+                    "hasSupportAi": bool(support_srv),
+                    "roboflowModel": srv_keys.get("roboflow_model", "hvac-detection/1"),
+                }
+            self._send_json(200, stats_payload)
+            return
+
+        if parsed.path == "/api/detect-rtus":
+            try:
+                lat = float(params.get("lat", [40.535462])[0])
+                lon = float(params.get("lon", [-74.540955])[0])
+                zoom = int(params.get("zoom", [20])[0])
+                osm_id = params.get("osm_id", [None])[0]
+                ai_keys = extract_ai_keys(self.headers, include_maps=True)
+                result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
+                self._send_json(200, result)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/lookup-business":
+            try:
+                lat = float(params.get("lat", [40.535462])[0])
+                lon = float(params.get("lon", [-74.540955])[0])
+                osm_id = params.get("osm_id", [None])[0]
+                name_hint = params.get("name", [""])[0]
+                ai_bundle = extract_ai_keys(self.headers, include_maps=True)
+                maps_key = ai_bundle.pop("maps", "")
+                info = lookup_business_complete(lat, lon, osm_id=osm_id, name_hint=name_hint, ai_keys=ai_bundle, maps_key=maps_key)
+                self._send_json(200, {"status": "success", "info": info})
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if self._try_serve_static_gzip(parsed.path):
+            return
+
+        try:
+            return super().do_GET()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            self.close_connection = True
+
+
+class _HVACThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
+def start_server():
+    with _HVACThreadingHTTPServer((BIND_HOST, PORT), HVACServerHandler) as httpd:
+        print(f"{APP_NAME} v{APP_VERSION} escuchando en http://{BIND_HOST}:{PORT} (local: http://127.0.0.1:{PORT})")
+        threading.Thread(target=_pull_remote_training_state_once, daemon=True).start()
+        threading.Thread(target=_continuous_persistence_loop, daemon=True).start()
+        _prewarm_captcha_pool_async()
+        _harvest_saved_audits_into_bank_async()
+        _backfill_hybrid_sig_v2_async()
+        httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    start_server()

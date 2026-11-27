@@ -1,0 +1,61 @@
+{
+  "version": "1.0",
+  "description": "Atlas de Referencia Externa ASHRAE / Fabricantes Comerciales RTU para Comparacion Fotogrametrica en Zoom 21",
+  "manufacturerProfiles": [
+    {
+      "brand": "Trane",
+      "series": "Precedent (3 - 10 Tons)",
+      "lengthRangeFt": [5.8, 8.8],
+      "widthRangeFt": [3.8, 5.4],
+      "areaRangeSqFt": [24.0, 46.0],
+      "typicalFans": [1, 2],
+      "estimatedTonnage": 5.0,
+      "replacementCost": 13500,
+      "visualSignature": "Gabinete rectangular compacto gris pizarra con 1 ventilador cenital grande o 2 en linea"
+    },
+    {
+      "brand": "Lennox",
+      "series": "Landmark KG (7.5 - 12.5 Tons)",
+      "lengthRangeFt": [7.2, 10.5],
+      "widthRangeFt": [4.5, 6.2],
+      "areaRangeSqFt": [35.0, 62.0],
+      "typicalFans": [2],
+      "estimatedTonnage": 8.5,
+      "replacementCost": 19500,
+      "visualSignature": "Carcasa gris claro metalica con 2 orificios circulares longitudinales y compuertas laterales"
+    },
+    {
+      "brand": "Carrier",
+      "series": "WeatherMaster 48HC (12.5 - 20 Tons)",
+      "lengthRangeFt": [9.5, 13.5],
+      "widthRangeFt": [5.2, 7.2],
+      "areaRangeSqFt": [52.0, 90.0],
+      "typicalFans": [2, 3, 4],
+      "estimatedTonnage": 15.0,
+      "replacementCost": 33000,
+      "visualSignature": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada"
+    },
+    {
+      "brand": "Trane",
+      "series": "Voyager Commercial (20 - 30 Tons)",
+      "lengthRangeFt": [12.0, 16.5],
+      "widthRangeFt": [6.2, 8.8],
+      "areaRangeSqFt": [82.0, 135.0],
+      "typicalFans": [4],
+      "estimatedTonnage": 25.0,
+      "replacementCost": 48000,
+      "visualSignature": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros"
+    },
+    {
+      "brand": "AAON",
+      "series": "RN Series (30 - 50+ Tons)",
+      "lengthRangeFt": [13.0, 26.0],
+      "widthRangeFt": [8.0, 14.5],
+      "areaRangeSqFt": [125.0, 350.0],
+      "typicalFans": [4, 6, 8],
+      "estimatedTonnage": 40.0,
+      "replacementCost": 92000,
+      "visualSignature": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion"
+    }
+  ]
+}
