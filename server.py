@@ -6665,11 +6665,44 @@ def _extract_active_learning_patch(lat, lon, length_ft=10.0, width_ft=6.0, retur
     return sig1, sig2
 
 
+_BG_RETRAIN_LOCK = threading.Lock()
+_BG_RETRAIN_TIMER = None
+
+
+def _run_bg_retrain_and_persist(need_golden_atlas=False):
+    global _BG_RETRAIN_TIMER
+    with _BG_RETRAIN_LOCK:
+        _BG_RETRAIN_TIMER = None
+    try:
+        _recalibrate_model_self_evolution("user_annotation_async", hard_corr=0, ai_agree=0, miss_rtu=0)
+        _get_al_matrices_and_meta()
+        if need_golden_atlas:
+            build_golden_fewshot_strip()
+        save_active_bank()
+    except Exception as e:
+        print("Advertencia reentrenamiento diferido:", e)
+
+
+def _schedule_bg_retrain(delay_sec=1.1, need_golden_atlas=False):
+    """Agrupa múltiples clics rápidos (✓/✕/🗑) en segundo plano para responder <40ms en cada pulsación móvil."""
+    global _BG_RETRAIN_TIMER
+    with _BG_RETRAIN_LOCK:
+        if _BG_RETRAIN_TIMER is not None:
+            try:
+                _BG_RETRAIN_TIMER.cancel()
+            except Exception:
+                pass
+        t = threading.Timer(float(delay_sec), _run_bg_retrain_and_persist, kwargs={"need_golden_atlas": need_golden_atlas})
+        t.daemon = True
+        _BG_RETRAIN_TIMER = t
+        t.start()
+
+
 def record_active_learning_sample(
     lat, lon, length_ft=10.0, width_ft=6.0, label="rtu", equipment_class="rtu_package",
     count_as_session=False, auto_promoted=False, defer_save=False,
     replace_lat=None, replace_lon=None, promote_golden=False, precomputed_sig=None,
-    ai_providers=None, precomputed_sig_v2=None
+    ai_providers=None, precomputed_sig_v2=None, bg_recalibrate=False
 ):
     """Extrae parche real en Zoom 21 + embedding sig_v2 [C2], actualiza fiabilidad de proveedores y recalibra ACTIVE_BANK."""
     sig_v2 = precomputed_sig_v2
@@ -6790,19 +6823,28 @@ def record_active_learning_sample(
         _DIRTY_STATE["bank"] = True
         if count_as_session:
             ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
-            _recalibrate_model_self_evolution("user_annotation", hard_corr=(0 if is_pos else 1), ai_agree=(1 if is_pos else 0), miss_rtu=0)
+            if not bg_recalibrate:
+                _recalibrate_model_self_evolution("user_annotation", hard_corr=(0 if is_pos else 1), ai_agree=(1 if is_pos else 0), miss_rtu=0)
+            else:
+                cs = ACTIVE_BANK.setdefault("captcha_stats", {})
+                if is_pos:
+                    ACTIVE_BANK["adaptive_weights"]["rect_weight"] = round(min(1.32, float(ACTIVE_BANK["adaptive_weights"].get("rect_weight", 1.0)) + 0.005), 3)
+                else:
+                    ACTIVE_BANK["adaptive_weights"]["shadow_weight"] = round(min(1.40, float(ACTIVE_BANK["adaptive_weights"].get("shadow_weight", 1.0)) + 0.01), 3)
 
         _invalidate_al_cache()
 
-    if count_as_session:
-        _get_al_matrices_and_meta()
-
-    if not defer_save:
-        save_active_bank()
+    if bg_recalibrate:
+        _schedule_bg_retrain(delay_sec=1.1, need_golden_atlas=False)
+    else:
+        if count_as_session:
+            _get_al_matrices_and_meta()
+        if not defer_save:
+            save_active_bank()
     return True
 
 
-def delete_active_learning_sample(lat, lon, radius_ft=9.5, building_id=None):
+def delete_active_learning_sample(lat, lon, radius_ft=9.5, building_id=None, bg_recalibrate=False):
     """Elimina una marca/círculo de aprendizaje puesto por error del banco activo, atlas y auditoría."""
     removed = 0
     audits_changed = False
@@ -6835,14 +6877,19 @@ def delete_active_learning_sample(lat, lon, radius_ft=9.5, building_id=None):
 
         if removed > 0:
             ACTIVE_BANK["total_annotations_count"] = max(0, int(ACTIVE_BANK.get("total_annotations_count", 0)) - 1)
-            _recalibrate_model_self_evolution("sample_deleted")
+            if not bg_recalibrate:
+                _recalibrate_model_self_evolution("sample_deleted")
         _invalidate_al_cache()
 
     if audits_changed:
         save_saved_audits()
-    save_active_bank()
-    if removed > 0:
-        build_golden_fewshot_strip()
+    if bg_recalibrate:
+        if removed > 0 or audits_changed:
+            _schedule_bg_retrain(delay_sec=1.1, need_golden_atlas=True)
+    else:
+        save_active_bank()
+        if removed > 0:
+            build_golden_fewshot_strip()
     return removed
 
 
@@ -9252,6 +9299,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     replace_lon=replace_lon,
                     promote_golden=promote_golden,
                     ai_providers=ai_provs,
+                    bg_recalibrate=True,
                 )
                 with _MEMORY_LOCK:
                     aux_counts = {}
@@ -9279,7 +9327,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 lon = float(body["lon"])
                 radius_ft = float(body.get("radiusFt", 9.5))
                 building_id = body.get("buildingId")
-                removed = delete_active_learning_sample(lat, lon, radius_ft=radius_ft, building_id=building_id)
+                removed = delete_active_learning_sample(lat, lon, radius_ft=radius_ft, building_id=building_id, bg_recalibrate=True)
                 with _MEMORY_LOCK:
                     aux_counts = {}
                     for s in ACTIVE_BANK["negative_samples"]:

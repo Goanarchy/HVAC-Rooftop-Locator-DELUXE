@@ -226,6 +226,10 @@
                 class="tool-btn text-cyan-400 justify-start"><span>🛰️</span><span>Vista 3D</span></button>
               <button id="toolBtnHeatmap" onclick="HVACApp.toggleWeatheringLayer()"
                 class="tool-btn justify-start"><span>🔥</span><span>Desgaste</span></button>
+              <button id="toolBtnSomersetBounds" onclick="HVACMapManager.toggleSomersetBounds()"
+                class="tool-btn active justify-start"><span>🗺️</span><span>Límite Somerset</span></button>
+              <button onclick="HVACMapManager.fitSomersetZone()"
+                class="tool-btn text-cyan-300 justify-start"><span>🎯</span><span>Ver Toda Zona</span></button>
             </div>
           </div>
         </div>
@@ -284,6 +288,14 @@
           <button onclick="HVACMapManager.toggleCaliperMode(false)"
             class="px-2.5 py-1 bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-800/40 rounded text-xs transition">Cerrar</button>
         </div>
+      </div>
+
+      <!-- Indicador en vivo de Zona Somerset NJ -->
+      <div id="somersetZoneBadge" onclick="event.stopPropagation(); HVACMapManager.fitSomersetZone();"
+        class="flex absolute bottom-[52px] left-2 sm:bottom-11 sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/90 border border-cyan-500/45 text-[10px] font-bold text-cyan-200 shadow-lg backdrop-blur-sm transition hover:border-cyan-400"
+        title="Clic para ver el perímetro completo de Somerset / Franklin Twp y Condado Somerset NJ">
+        <span>🟢</span>
+        <span id="somersetZoneBadgeText">Somerset (08873)</span>
       </div>
 
       <!-- Botón Principal de Escaneo Aislado y Resaltado -->

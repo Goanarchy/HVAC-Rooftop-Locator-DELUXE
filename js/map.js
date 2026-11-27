@@ -10,6 +10,9 @@ const HVACMapManager = {
   activeBuilding: null,
   buildingsOverlayLayerGroup: null,
   zonesOverlayLayerGroup: null,
+  somersetBoundaryLayerGroup: null,
+  isSomersetBoundsVisible: true,
+  _somersetBoundaries: null,
   activeLayerGroup: null,
   caliperLayerGroup: null,
   boundingBoxLayerGroup: null,
@@ -40,16 +43,20 @@ const HVACMapManager = {
   initMap(containerId = "map") {
     const somersetCenter = [40.532334, -74.528674];
 
-    this.canvasRenderer = L.canvas({ padding: 0.5 });
+    this.canvasRenderer = L.canvas({ padding: 0.35 });
 
     this.map = L.map(containerId, {
       center: somersetCenter,
       zoom: 20,
       maxZoom: 21,
-      minZoom: 13,
+      minZoom: 11,
       zoomControl: false,
       preferCanvas: true,
-      renderer: this.canvasRenderer
+      renderer: this.canvasRenderer,
+      tapTolerance: 18,
+      zoomSnap: 0.5,
+      wheelDebounceTime: 40,
+      inertiaDeceleration: 2800
     });
 
     L.control.zoom({ position: 'bottomright' }).addTo(this.map);
@@ -81,6 +88,7 @@ const HVACMapManager = {
     this.layers.googleSatellite.addTo(this.map);
 
     // Grupos de capas
+    this.somersetBoundaryLayerGroup = L.layerGroup().addTo(this.map);
     this.zonesOverlayLayerGroup = L.layerGroup().addTo(this.map);
     this.buildingsOverlayLayerGroup = L.layerGroup().addTo(this.map);
     this.activeLayerGroup = L.layerGroup().addTo(this.map);
@@ -89,11 +97,14 @@ const HVACMapManager = {
     this.heatmapLayerGroup = L.layerGroup();
     this.solarLayerGroup = L.layerGroup();
 
+    this.loadSomersetBoundaries();
+    this.map.on('moveend', () => this._updateSomersetZoneBadge());
+
     // Filtro de nitidez
     this.setTileFilter('sharp');
 
     // Eventos — bloquear propagación desde toolbars y botones flotantes para que nunca disparen escaneos accidentales
-    ['mapFloatingToolbar', 'isolatedScanBar', 'addCircleBanner', 'caliperBanner', 'mapToolsPopover', 'rooftopLoupe'].forEach(domId => {
+    ['mapFloatingToolbar', 'isolatedScanBar', 'addCircleBanner', 'caliperBanner', 'mapToolsPopover', 'rooftopLoupe', 'somersetZoneBadge'].forEach(domId => {
       const el = document.getElementById(domId);
       if (el && L && L.DomEvent) {
         L.DomEvent.disableClickPropagation(el);
@@ -274,6 +285,133 @@ const HVACMapManager = {
     } else {
       if (this.map.hasLayer(this.zonesOverlayLayerGroup)) this.map.removeLayer(this.zonesOverlayLayerGroup);
       if (btn) btn.classList.remove("active");
+    }
+  },
+
+  async loadSomersetBoundaries() {
+    if (!this.map || !this.somersetBoundaryLayerGroup) return;
+    try {
+      const resp = await fetch('/data/somerset_boundaries.json');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      this._somersetBoundaries = data;
+      this.somersetBoundaryLayerGroup.clearLayers();
+
+      const countyRings = (data.somerset_county && data.somerset_county.rings) || [];
+      const franklinRings = (data.somerset_franklin && data.somerset_franklin.rings) || [];
+
+      // Sombreado sutil exterior fuera de Somerset / Franklin Twp (08873) para saber al instante si cruzaste el límite
+      if (franklinRings.length > 0 && franklinRings[0].length >= 3) {
+        const worldOuter = [[39.0, -76.5], [39.0, -72.5], [42.0, -72.5], [42.0, -76.5]];
+        L.polygon([worldOuter, ...franklinRings], {
+          renderer: this.canvasRenderer,
+          stroke: false,
+          fillColor: '#020617',
+          fillOpacity: 0.16,
+          interactive: false
+        }).addTo(this.somersetBoundaryLayerGroup);
+      }
+
+      // Límite exterior Condado de Somerset, NJ (Ámbar discontinuo)
+      countyRings.forEach(ring => {
+        if (!ring || ring.length < 3) return;
+        L.polygon(ring, {
+          renderer: this.canvasRenderer,
+          color: '#f59e0b',
+          weight: 2.5,
+          opacity: 0.8,
+          dashArray: '8, 7',
+          fill: false,
+          interactive: false
+        }).addTo(this.somersetBoundaryLayerGroup);
+      });
+
+      // Límite principal Somerset / Franklin Twp 08873 (Cian brillante)
+      franklinRings.forEach(ring => {
+        if (!ring || ring.length < 3) return;
+        const p = L.polygon(ring, {
+          renderer: this.canvasRenderer,
+          color: '#06b6d4',
+          weight: 3.5,
+          opacity: 0.95,
+          dashArray: '12, 6',
+          fill: false,
+          interactive: false
+        }).addTo(this.somersetBoundaryLayerGroup);
+        this._somersetFranklinBounds = p.getBounds();
+      });
+
+      this._updateSomersetZoneBadge();
+    } catch (e) {
+      console.warn('No se pudieron cargar límites de Somerset NJ:', e);
+    }
+  },
+
+  toggleSomersetBounds(forceState = null) {
+    this.isSomersetBoundsVisible = forceState !== null ? forceState : !this.isSomersetBoundsVisible;
+    const btn = document.getElementById("toolBtnSomersetBounds");
+    if (this.isSomersetBoundsVisible) {
+      if (this.somersetBoundaryLayerGroup && !this.map.hasLayer(this.somersetBoundaryLayerGroup)) {
+        this.somersetBoundaryLayerGroup.addTo(this.map);
+      }
+      if (btn) btn.classList.add("active");
+    } else {
+      if (this.somersetBoundaryLayerGroup && this.map.hasLayer(this.somersetBoundaryLayerGroup)) {
+        this.map.removeLayer(this.somersetBoundaryLayerGroup);
+      }
+      if (btn) btn.classList.remove("active");
+    }
+  },
+
+  fitSomersetZone() {
+    if (!this.map) return;
+    if (!this.isSomersetBoundsVisible) this.toggleSomersetBounds(true);
+    if (this._somersetFranklinBounds) {
+      this.map.fitBounds(this._somersetFranklinBounds, { padding: [24, 24], maxZoom: 13, animate: true });
+      this._showToast("🗺️ Mostrando perímetro completo de Somerset / Franklin Twp (08873) y Condado Somerset.");
+    } else {
+      this.map.setView([40.532334, -74.528674], 13, { animate: true });
+    }
+  },
+
+  _pointInRingLatLon(lat, lon, rings) {
+    if (!Array.isArray(rings)) return false;
+    for (let r = 0; r < rings.length; r++) {
+      const poly = rings[r];
+      if (!poly || poly.length < 3) continue;
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const yi = poly[i][0], xi = poly[i][1];
+        const yj = poly[j][0], xj = poly[j][1];
+        const intersect = ((yi > lat) !== (yj > lat)) && (lon < ((xj - xi) * (lat - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      if (inside) return true;
+    }
+    return false;
+  },
+
+  _updateSomersetZoneBadge() {
+    if (!this.map || !this._somersetBoundaries) return;
+    const badge = document.getElementById("somersetZoneBadge");
+    const txtEl = document.getElementById("somersetZoneBadgeText");
+    if (!badge || !txtEl) return;
+    const c = this.map.getCenter();
+    const inFranklin = this._pointInRingLatLon(c.lat, c.lng, (this._somersetBoundaries.somerset_franklin || {}).rings);
+    const inCounty = inFranklin || this._pointInRingLatLon(c.lat, c.lng, (this._somersetBoundaries.somerset_county || {}).rings);
+
+    if (inFranklin) {
+      badge.className = "flex absolute bottom-[52px] left-2 sm:bottom-11 sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/90 border border-cyan-500/55 text-[10px] font-bold text-cyan-200 shadow-lg backdrop-blur-sm transition";
+      badge.firstElementChild.textContent = "🟢";
+      txtEl.textContent = "Somerset (08873)";
+    } else if (inCounty) {
+      badge.className = "flex absolute bottom-[52px] left-2 sm:bottom-11 sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/90 border border-amber-500/65 text-[10px] font-bold text-amber-200 shadow-lg backdrop-blur-sm transition";
+      badge.firstElementChild.textContent = "🟡";
+      txtEl.textContent = "Condado Somerset (Fuera 08873)";
+    } else {
+      badge.className = "flex absolute bottom-[52px] left-2 sm:bottom-11 sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-rose-950/95 border border-rose-500/75 text-[10px] font-bold text-rose-200 shadow-lg backdrop-blur-sm transition";
+      badge.firstElementChild.textContent = "🔴";
+      txtEl.textContent = "Fuera de Somerset NJ";
     }
   },
 
@@ -803,14 +941,15 @@ const HVACMapManager = {
 
   _createCtrlIcon(u) {
     const isConfirmed = !!u.confirmed;
+    const isCoarse = (typeof window !== 'undefined') && (window.innerWidth <= 767 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
     const tons = u.estimatedTonnage || 0;
     const ctrlHtml = isConfirmed
-      ? `<div class="rtu-circle-ctrl confirmed" title="${u.id} Confirmada — Arrastra para mover o clic para Zoom 21">
-           <span onclick="event.stopPropagation(); if (performance.now() >= (HVACMapManager._suppressMapClickUntil || 0)) HVACMapManager.focusUnitById('${u.id}');">✓ ${tons}T</span>
-           <button type="button" class="rtu-ctrl-btn reject" style="width:16px;height:16px;font-size:9px;" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}');">🗑</button>
+      ? `<div class="rtu-circle-ctrl confirmed" title="${u.id} Confirmada — Arrastra para mover">
+           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">✓ ${tons}T</span>
+           <button type="button" class="rtu-ctrl-btn reject" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}');">🗑</button>
          </div>`
       : `<div class="rtu-circle-ctrl pending" title="${u.id} — Arrastra para ajustar área o pulsa ✓/✕">
-           <span class="rtu-ctrl-ton" title="Hacer Zoom 21 para inspeccionar" onclick="event.stopPropagation(); if (performance.now() >= (HVACMapManager._suppressMapClickUntil || 0)) HVACMapManager.focusUnitById('${u.id}');">${tons}T</span>
+           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">${tons}T</span>
            <button type="button" class="rtu-ctrl-btn check" title="Confirmar unidad real (pasa a Confirmados)" onclick="event.stopPropagation(); HVACApp.confirmRTUUnit('${u.id}');">✓</button>
            <button type="button" class="rtu-ctrl-btn reject" title="Falso positivo — Eliminar y entrenar IA" onclick="event.stopPropagation(); HVACApp.rejectFalsePositiveRTU('${u.id}');">✕</button>
          </div>`;
@@ -818,8 +957,8 @@ const HVACMapManager = {
     return L.divIcon({
       className: 'rtu-circle-ctrl-wrapper',
       html: ctrlHtml,
-      iconSize: isConfirmed ? [68, 22] : [76, 24],
-      iconAnchor: [-16, 12]
+      iconSize: isCoarse ? (isConfirmed ? [96, 40] : [126, 42]) : (isConfirmed ? [78, 28] : [98, 30]),
+      iconAnchor: isCoarse ? [-14, 20] : [-14, 15]
     });
   },
 
@@ -829,9 +968,32 @@ const HVACMapManager = {
     el.querySelectorAll('.rtu-circle-ctrl button, .rtu-ctrl-btn').forEach(btn => {
       L.DomEvent.disableClickPropagation(btn);
       ['mousedown', 'touchstart', 'pointerdown', 'dblclick'].forEach(evtName => {
-        L.DomEvent.on(btn, evtName, L.DomEvent.stopPropagation);
+        L.DomEvent.on(btn, evtName, (ev) => {
+          L.DomEvent.stopPropagation(ev);
+          this._suppressMapClickUntil = performance.now() + 260;
+          if (marker.dragging && marker.dragging.enabled()) {
+            marker.dragging.disable();
+            clearTimeout(marker._reDragTimer);
+            marker._reDragTimer = setTimeout(() => {
+              try { if (marker.dragging && marker._map) marker.dragging.enable(); } catch (e) {}
+            }, 320);
+          }
+        });
       });
     });
+    const tonEl = el.querySelector('.rtu-ctrl-ton[data-unit-focus]');
+    if (tonEl) {
+      L.DomEvent.disableClickPropagation(tonEl);
+      L.DomEvent.on(tonEl, 'click', (ev) => {
+        L.DomEvent.stopPropagation(ev);
+        const uid = tonEl.getAttribute('data-unit-focus');
+        const entry = uid && this._unitLayers ? this._unitLayers.get(uid) : null;
+        if (entry && entry.circle && performance.now() >= (this._suppressMapClickUntil || 0)) {
+          if (entry.circle.isPopupOpen()) entry.circle.closePopup();
+          else entry.circle.openPopup();
+        }
+      });
+    }
   },
 
   _focusUnitLatLng(lat, lon) {
@@ -839,9 +1001,9 @@ const HVACMapManager = {
     const curZoom = this.map.getZoom();
     const pt = this.map.latLngToContainerPoint([lat, lon]);
     const size = this.map.getSize();
-    const padX = Math.min(150, size.x * 0.25);
-    const padTop = Math.min(220, size.y * 0.35);
-    const padBottom = Math.min(110, size.y * 0.22);
+    const padX = Math.min(100, size.x * 0.22);
+    const padTop = Math.min(140, size.y * 0.28);
+    const padBottom = Math.min(90, size.y * 0.20);
     const nearEdge = pt.x < padX || pt.x > (size.x - padX) || pt.y < padTop || pt.y > (size.y - padBottom);
 
     if (curZoom < 21) {
@@ -864,6 +1026,16 @@ const HVACMapManager = {
     if (!u || !u.coordinates) return;
     this._scrollToMapIfMobile();
     this._focusUnitLatLng(u.coordinates.lat, u.coordinates.lon);
+  },
+
+  removeUnitLayerInPlace(unitId) {
+    if (!this._unitLayers || !this.boundingBoxLayerGroup) return false;
+    const entry = this._unitLayers.get(unitId);
+    if (!entry) return false;
+    if (entry.circle) this.boundingBoxLayerGroup.removeLayer(entry.circle);
+    if (entry.marker) this.boundingBoxLayerGroup.removeLayer(entry.marker);
+    this._unitLayers.delete(unitId);
+    return true;
   },
 
   showGpsLocation(lat, lon, accuracyM = 18) {
@@ -954,7 +1126,6 @@ const HVACMapManager = {
           this._handleMapClick(e);
           return;
         }
-        this._focusUnitLatLng(u.coordinates.lat, u.coordinates.lon);
       });
 
       const ctrlMarker = L.marker([lat, lon], {
@@ -1035,10 +1206,10 @@ const HVACMapManager = {
           className: 'rtu-circle-ctrl-wrapper',
           html: `<div class="rtu-circle-ctrl aux" style="border-color:${cfg.color};">
                    <span>${cfg.tag}</span>
-                   <button type="button" class="rtu-ctrl-btn reject" style="width:16px;height:16px;font-size:9px;" title="Eliminar este círculo de aprendizaje" onclick="event.stopPropagation(); HVACApp.deleteLearningMarker(${auxIdx});">✕</button>
+                   <button type="button" class="rtu-ctrl-btn reject" title="Eliminar este círculo de aprendizaje" onclick="event.stopPropagation(); HVACApp.deleteLearningMarker(${auxIdx});">✕</button>
                  </div>`,
-          iconSize: [74, 20],
-          iconAnchor: [-10, 10]
+          iconSize: [100, 36],
+          iconAnchor: [-12, 18]
         }),
         interactive: true
       }).addTo(this.boundingBoxLayerGroup);

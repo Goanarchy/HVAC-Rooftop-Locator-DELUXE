@@ -1516,6 +1516,23 @@ const HVACApp = {
     HVACMapManager._showToast(`🔍 Inspeccionando ${pending.id} (${pending.estimatedTonnage || 0} TR) en Zoom 21.`);
   },
 
+  _scheduleBuildingsListRefresh(delayMs = 320) {
+    clearTimeout(this._listRefreshTimer);
+    this._listRefreshTimer = setTimeout(() => {
+      requestAnimationFrame(() => {
+        this.renderBuildingsList();
+        this.renderGlobalStats();
+      });
+    }, delayMs);
+  },
+
+  _scheduleActiveStatsRefresh(delayMs = 420) {
+    clearTimeout(this._statsRefreshTimer);
+    this._statsRefreshTimer = setTimeout(() => {
+      this.refreshActiveLearningStats();
+    }, delayMs);
+  },
+
   async sendActiveLearningSample(lat, lon, lengthFt, widthFt, label, equipmentClass = null, extra = {}) {
     try {
       const resp = await fetch('/api/active-learn', {
@@ -1537,7 +1554,11 @@ const HVACApp = {
       }
       const data = await resp.json();
       if (data.status === 'success') {
-        await this.refreshActiveLearningStats();
+        if (!extra.deferStatsRefresh) {
+          await this.refreshActiveLearningStats();
+        } else {
+          this._scheduleActiveStatsRefresh(450);
+        }
         return true;
       }
       if (data.status === 'error') {
@@ -1590,6 +1611,7 @@ const HVACApp = {
 
     this._unitActionLocks.add(lockKey);
     try {
+      // Actualización optimista instantánea (<5ms)
       u.confirmed = true;
       u.conditionTier = "Tier 2: Confirmada Visualmente (IA Activa)";
       if (HVACMapManager.activeBuilding === b) {
@@ -1600,7 +1622,8 @@ const HVACApp = {
       if (this.currentBuilding === b) {
         this.renderProspectDrawer(b);
       }
-      this.renderBuildingsList();
+      this._scheduleBuildingsListRefresh(350);
+      HVACMapManager._showToast(`✅ ${u.id} confirmada — entrenando IA...`);
 
       const dims = u.dimensions || {};
       const ok = await this.sendActiveLearningSample(
@@ -1610,11 +1633,10 @@ const HVACApp = {
         dims.widthFt || 6.0,
         'rtu',
         'rtu_package',
-        { priorityGolden: true, aiProviders: u.aiProviders || [] }
+        { priorityGolden: true, aiProviders: u.aiProviders || [], deferStatsRefresh: true }
       );
       if (ok) {
         u._trainedCoords = { lat: u.coordinates.lat, lon: u.coordinates.lon };
-        HVACMapManager._showToast(`✅ ${u.id} pasó a Equipos Confirmados y entrenó la IA.`);
       }
     } finally {
       this._unitActionLocks.delete(lockKey);
@@ -1627,33 +1649,38 @@ const HVACApp = {
     const lockKey = `${b.id}::${unitId}`;
     if (this._unitActionLocks.has(lockKey)) return;
 
+    const u = b.preAuditRTUs.find(item => item.id === unitId);
+    if (!u) return;
+
     this._unitActionLocks.add(lockKey);
     try {
-      const u = b.preAuditRTUs.find(item => item.id === unitId);
-      if (u && u.coordinates) {
-        const dims = u.dimensions || {};
+      const lat = u.coordinates ? u.coordinates.lat : null;
+      const lon = u.coordinates ? u.coordinates.lon : null;
+      const dims = u.dimensions || {};
+      const aiProvs = u.aiProviders || [];
+      if (lat !== null && lon !== null) {
         b.rejectedSpots = b.rejectedSpots || [];
         b.rejectedSpots.push({
-          lat: u.coordinates.lat,
-          lon: u.coordinates.lon,
+          lat, lon,
           lengthFt: dims.lengthFt || 8.0,
           widthFt: dims.widthFt || 6.0,
           equipmentClass: 'false_positive'
         });
-        const ok = await this.sendActiveLearningSample(
-          u.coordinates.lat,
-          u.coordinates.lon,
+      }
+      // Remover del mapa y resumen al instante sin esperar al servidor ni redibujar 1,636 edificios
+      this.deleteRTUUnit(unitId, b);
+      HVACMapManager._showToast(`✕ ${unitId} descartada — IA aprendió.`);
+
+      if (lat !== null && lon !== null) {
+        this.sendActiveLearningSample(
+          lat, lon,
           dims.lengthFt || 8.0,
           dims.widthFt || 6.0,
           'false_positive',
           'false_positive',
-          { aiProviders: u.aiProviders || [] }
-        );
-        if (ok) {
-          HVACMapManager._showToast(`🗑️ ${u.id} eliminada — IA aprendió a no confundir zonas similares.`);
-        }
+          { aiProviders: aiProvs, deferStatsRefresh: true }
+        ).catch(() => {});
       }
-      this.deleteRTUUnit(unitId, b);
     } finally {
       this._unitActionLocks.delete(lockKey);
     }
@@ -1674,13 +1701,14 @@ const HVACApp = {
       annualMaintenanceContractEst: totalPm
     };
     if (HVACMapManager.activeBuilding === b) {
-      HVACMapManager._drawUnitCirclesOnMap();
+      if (!HVACMapManager.removeUnitLayerInPlace(unitId)) {
+        HVACMapManager._drawUnitCirclesOnMap();
+      }
     }
     if (this.currentBuilding === b) {
       this.renderProspectDrawer(b);
     }
-    this.renderBuildingsList();
-    this.renderGlobalStats();
+    this._scheduleBuildingsListRefresh(320);
   },
 
   async deleteMistakenRTU(unitId, targetBuilding = null) {
@@ -1689,31 +1717,27 @@ const HVACApp = {
     const lockKey = `${b.id}::${unitId}`;
     if (this._unitActionLocks.has(lockKey)) return;
 
+    const u = b.preAuditRTUs.find(item => item.id === unitId);
+    if (!u) return;
+
     this._unitActionLocks.add(lockKey);
     try {
-      const u = b.preAuditRTUs.find(item => item.id === unitId);
-      if (u && u.coordinates) {
-        try {
-          const resp = await fetch('/api/active-learn/delete', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              lat: u.coordinates.lat,
-              lon: u.coordinates.lon,
-              buildingId: b.id
-            })
-          });
-          if (!resp.ok) {
-            HVACMapManager._showToast(`⚠️ Error limpiando muestra del banco (HTTP ${resp.status}).`);
-          } else {
-            await this.refreshActiveLearningStats();
-          }
-        } catch (e) {
-          HVACMapManager._showToast("⚠️ Error de red al revertir muestra en el banco.");
-        }
-      }
+      const coords = u.coordinates ? { lat: u.coordinates.lat, lon: u.coordinates.lon } : null;
+      // Borrado visual instantáneo (<5ms)
       this.deleteRTUUnit(unitId, b);
-      HVACMapManager._showToast(`🗑️ Círculo ${unitId} eliminado (sin marcar falso positivo).`);
+      HVACMapManager._showToast(`🗑️ Círculo ${unitId} eliminado.`);
+
+      if (coords) {
+        fetch('/api/active-learn/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat: coords.lat, lon: coords.lon, buildingId: b.id })
+        })
+          .then(resp => {
+            if (resp.ok) this._scheduleActiveStatsRefresh(450);
+          })
+          .catch(() => {});
+      }
     } finally {
       this._unitActionLocks.delete(lockKey);
     }
@@ -1743,26 +1767,18 @@ const HVACApp = {
       if (b && this.currentBuilding === b) {
         this.renderProspectDrawer(b);
       }
-      try {
-        const resp = await fetch('/api/active-learn/delete', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            lat: target.lat,
-            lon: target.lon,
-            buildingId: b ? b.id : null
-          })
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        if (data.status === 'success') {
-          await this.refreshActiveLearningStats();
-        }
-        const removed = data.removedCount ?? data.removedFromBank ?? 0;
-        HVACMapManager._showToast(`🗑️ Círculo de aprendizaje eliminado (${removed} registro(s) limpiados del banco).`);
-      } catch (e) {
-        HVACMapManager._showToast("⚠️ Círculo eliminado del mapa (no se pudo confirmar limpieza en servidor).");
-      }
+      HVACMapManager._showToast(`🗑️ Marca eliminada del mapa.`);
+      fetch('/api/active-learn/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lat: target.lat,
+          lon: target.lon,
+          buildingId: b ? b.id : null
+        })
+      })
+        .then(r => { if (r.ok) this._scheduleActiveStatsRefresh(450); })
+        .catch(() => {});
     } finally {
       this._unitActionLocks.delete(lockKey);
     }
