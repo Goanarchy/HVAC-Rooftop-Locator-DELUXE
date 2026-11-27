@@ -7449,7 +7449,7 @@ def generate_captcha_round(focus_mode="rtu_vs_all", round_size=9, ai_keys=None, 
 
     with _MEMORY_LOCK:
         pool_snap = list(_CAPTCHA_TILE_POOL)
-        rtu_cands = [t for t in pool_snap if t["bucket"] == "rtu_candidate"]
+        rtu_cands = [t for t in pool_snap if t["bucket"] in ("rtu_candidate", "uncertainty_border")]
         hard_cands = [t for t in pool_snap if t["bucket"] == "hard_negative"]
         clean_cands = [t for t in pool_snap if t["bucket"] == "roof_clean"]
 
