@@ -18179,5 +18179,1838 @@
     "pendingCount": 0,
     "auditStatus": "saved",
     "updatedAt": 1795821409
+  },
+  "osm-460182337": {
+    "buildingId": "osm-460182337",
+    "osm_id": 460182337,
+    "name": "Randolph Road",
+    "badge": "Zona Industrial / Bodega",
+    "address": "Randolph Road",
+    "coordinates": {
+      "lat": 40.537594,
+      "lon": -74.555555
+    },
+    "roofPolygon": [
+      [
+        40.538093,
+        -74.556083
+      ],
+      [
+        40.538081,
+        -74.554943
+      ],
+      [
+        40.53737,
+        -74.554959
+      ],
+      [
+        40.53696,
+        -74.555158
+      ],
+      [
+        40.536966,
+        -74.556104
+      ],
+      [
+        40.538093,
+        -74.556083
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.538093,
+          -74.556083
+        ],
+        [
+          40.538081,
+          -74.554943
+        ],
+        [
+          40.53737,
+          -74.554959
+        ],
+        [
+          40.53696,
+          -74.555158
+        ],
+        [
+          40.536966,
+          -74.556104
+        ],
+        [
+          40.538093,
+          -74.556083
+        ]
+      ]
+    ],
+    "innerPolygons": [],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "altPhone": "N/D",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "propertyManager": "Administrador de Planta / Facilities",
+      "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "leasingCompany": "Zona Industrial / Bodega",
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "Wikimedia / Web Fotos"
+      ],
+      "streetPhotosCount": 0,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.537594,-74.555555",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Randolph%20Road%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "buildingPhotos": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/2/25/Mayors_of_New_Brunswick_in_The_Central_New_Jersey_Home_News_of_New_Brunswick%2C_New_Jersey_on_19_December_1937.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "title": "Mayors of New Brunswick in The Central New Jersey Home News of New Bru",
+          "source": "Wikimedia Commons"
+        }
+      ]
+    },
+    "buildingMetrics": {
+      "yearBuilt": 2002,
+      "totalSqFt": 144533,
+      "roofSqFt": 125681,
+      "roofMembrane": "Cubierta Comercial Identificada",
+      "stories": 1,
+      "roofAreaSqFt": 125681
+    },
+    "hvacSummary": {
+      "totalUnits": 33,
+      "totalTonnage": 830,
+      "estimatedPipelineValue": 1656500,
+      "annualMaintenanceContractEst": 62525,
+      "pendingCVScan": false
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 15.3,
+      "blurScore": 3773.1,
+      "dynamicRange": 170,
+      "correctionApplied": false,
+      "roofMaterial": "TPO_WHITE",
+      "roofAxesDeg": [
+        0
+      ],
+      "solarDsmActive": true,
+      "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+      "roofHardNegativesFiltered": 0
+    },
+    "confirmedUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-01 (10' \u00d7 9.4', 2F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 9.4,
+          "heightFt": 4.5,
+          "areaSqFt": 94.3
+        },
+        "circleRadiusFt": 7.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5380454,
+          "lon": -74.5557205
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.5,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 76.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5380454,
+          "lon": -74.5557205
+        }
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (10.6' \u00d7 9.8', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 9.8,
+          "heightFt": 4.5,
+          "areaSqFt": 103.4
+        },
+        "circleRadiusFt": 7.9,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5375474,
+          "lon": -74.5555116
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 76.6,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5375474,
+          "lon": -74.5555116
+        }
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-03 (10.6' \u00d7 10', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 10,
+          "heightFt": 4.5,
+          "areaSqFt": 106.2
+        },
+        "circleRadiusFt": 8,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5375508,
+          "lon": -74.5557303
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 75.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 89,
+        "_trainedCoords": {
+          "lat": 40.5375508,
+          "lon": -74.5557303
+        }
+      },
+      {
+        "id": "RTU-04",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-04 (10.1' \u00d7 9.9', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.1,
+          "widthFt": 9.9,
+          "heightFt": 4.5,
+          "areaSqFt": 100.1
+        },
+        "circleRadiusFt": 7.8,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5379068,
+          "lon": -74.5557207
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 83,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 75,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 86,
+        "_trainedCoords": {
+          "lat": 40.5379068,
+          "lon": -74.5557207
+        }
+      },
+      {
+        "id": "RTU-05",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-05 (11.3' \u00d7 10.6', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.3,
+          "widthFt": 10.6,
+          "heightFt": 4.5,
+          "areaSqFt": 119.5
+        },
+        "circleRadiusFt": 8.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5377386,
+          "lon": -74.5555094
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 76.9,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5377386,
+          "lon": -74.5555094
+        }
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-06 (10.9' \u00d7 9.9', 3F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.9,
+          "widthFt": 9.9,
+          "heightFt": 4.5,
+          "areaSqFt": 108
+        },
+        "circleRadiusFt": 8.1,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5377413,
+          "lon": -74.555966
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 89,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.5,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 76.4,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 90,
+        "_trainedCoords": {
+          "lat": 40.5377413,
+          "lon": -74.555966
+        }
+      },
+      {
+        "id": "RTU-07",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-07 (10.4' \u00d7 9.7', 3F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.4,
+          "widthFt": 9.7,
+          "heightFt": 4.5,
+          "areaSqFt": 100.7
+        },
+        "circleRadiusFt": 7.8,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5377349,
+          "lon": -74.5550677
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 75.4,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5377349,
+          "lon": -74.5550677
+        }
+      },
+      {
+        "id": "RTU-08",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-08 (9.8' \u00d7 9.2', 2F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 9.8,
+          "widthFt": 9.2,
+          "heightFt": 4.5,
+          "areaSqFt": 90.4
+        },
+        "circleRadiusFt": 7.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537902,
+          "lon": -74.5553203
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.2,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.537902,
+          "lon": -74.5553203
+        }
+      },
+      {
+        "id": "RTU-09",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-09 (10' \u00d7 9.5', 4F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 9.5,
+          "heightFt": 4.5,
+          "areaSqFt": 95.1
+        },
+        "circleRadiusFt": 7.6,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5380413,
+          "lon": -74.555322
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 0.25,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 77.4,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5380413,
+          "lon": -74.555322
+        }
+      },
+      {
+        "id": "RTU-10",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-10 (11.5' \u00d7 10.5', 3F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.5,
+          "widthFt": 10.5,
+          "heightFt": 4.5,
+          "areaSqFt": 120.5
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5375524,
+          "lon": -74.555973
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": true,
+        "mlProbPct": 76.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5375524,
+          "lon": -74.555973
+        }
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (12.9' \u00d7 9.9', 5F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 12.9,
+          "widthFt": 9.9,
+          "heightFt": 4.5,
+          "areaSqFt": 128
+        },
+        "circleRadiusFt": 8.9,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5379103,
+          "lon": -74.5559677
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 33.4,
+        "shadowVecMatch": false,
+        "mlProbPct": 74,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5379103,
+          "lon": -74.5559677
+        }
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (11.2' \u00d7 10', 4F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.2,
+          "widthFt": 10,
+          "heightFt": 4.5,
+          "areaSqFt": 112.7
+        },
+        "circleRadiusFt": 8.3,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5380452,
+          "lon": -74.5559629
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 91,
+        "esriPersistence": null,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 0,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 77.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.5380452,
+          "lon": -74.5559629
+        }
+      },
+      {
+        "id": "RTU-13",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-13 (13.1' \u00d7 10.6', 3F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 13.1,
+          "widthFt": 10.6,
+          "heightFt": 4.5,
+          "areaSqFt": 138.7
+        },
+        "circleRadiusFt": 9.3,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5380433,
+          "lon": -74.555501
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 84,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.25,
+        "rowCollinear": true,
+        "axisAlignErr": 12.5,
+        "shadowVecMatch": false,
+        "mlProbPct": 70.7,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 84,
+        "_trainedCoords": {
+          "lat": 40.5380433,
+          "lon": -74.555501
+        }
+      },
+      {
+        "id": "RTU-14",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-14 (11.4' \u00d7 11.4', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.4,
+          "widthFt": 11.4,
+          "heightFt": 4.5,
+          "areaSqFt": 130.8
+        },
+        "circleRadiusFt": 8.9,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537195,
+          "lon": -74.555906
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 82,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": true,
+        "mlProbPct": 74.8,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537195,
+          "lon": -74.555906
+        }
+      },
+      {
+        "id": "RTU-15",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-15 (11.5' \u00d7 10.7', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.5,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 123
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5374072,
+          "lon": -74.5553374
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 74,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 85,
+        "_trainedCoords": {
+          "lat": 40.5374072,
+          "lon": -74.5553374
+        }
+      },
+      {
+        "id": "RTU-16",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-16 (13.1' \u00d7 10.6', 4F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 13.1,
+          "widthFt": 10.6,
+          "heightFt": 4.5,
+          "areaSqFt": 139.3
+        },
+        "circleRadiusFt": 9.3,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5377354,
+          "lon": -74.5553334
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 17.3,
+        "shadowVecMatch": false,
+        "mlProbPct": 71.6,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.5377354,
+          "lon": -74.5553334
+        }
+      },
+      {
+        "id": "RTU-17",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-17 (11.5' \u00d7 9.8', 4F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.5,
+          "widthFt": 9.8,
+          "heightFt": 4.5,
+          "areaSqFt": 113.3
+        },
+        "circleRadiusFt": 8.3,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5377391,
+          "lon": -74.5557221
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 92,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 73.8,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.5377391,
+          "lon": -74.5557221
+        }
+      },
+      {
+        "id": "RTU-18",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-18 (18.7' \u00d7 10.7', 3F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 18.7,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 200.4
+        },
+        "circleRadiusFt": 11.8,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537548,
+          "lon": -74.5553254
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 91,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 1.3,
+        "shadowVecMatch": false,
+        "mlProbPct": 63.7,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.537548,
+          "lon": -74.5553254
+        }
+      },
+      {
+        "id": "RTU-19",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-19 (11.1' \u00d7 10.3', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 10.3,
+          "heightFt": 4.5,
+          "areaSqFt": 113.8
+        },
+        "circleRadiusFt": 8.3,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537907,
+          "lon": -74.555504
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.6,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.537907,
+          "lon": -74.555504
+        }
+      },
+      {
+        "id": "RTU-20",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-20 (14.5' \u00d7 12.2', 2F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 14.5,
+          "widthFt": 12.2,
+          "heightFt": 4.5,
+          "areaSqFt": 177.3
+        },
+        "circleRadiusFt": 10.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5372806,
+          "lon": -74.5553431
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 77,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 67.8,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5372806,
+          "lon": -74.5553431
+        }
+      },
+      {
+        "id": "RTU-21",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-21 (10.9' \u00d7 10', 5F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.9,
+          "widthFt": 10,
+          "heightFt": 4.5,
+          "areaSqFt": 108.8
+        },
+        "circleRadiusFt": 8.1,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5378989,
+          "lon": -74.5550656
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 89,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.3,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5378989,
+          "lon": -74.5550656
+        }
+      },
+      {
+        "id": "RTU-22",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-22 (11.1' \u00d7 10.9', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 10.9,
+          "heightFt": 4.5,
+          "areaSqFt": 120.1
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537125,
+          "lon": -74.555533
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 73.5,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537125,
+          "lon": -74.555533
+        }
+      },
+      {
+        "id": "RTU-23",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-23 (10.9' \u00d7 10.7', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.9,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 115.9
+        },
+        "circleRadiusFt": 8.4,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537278,
+          "lon": -74.555718
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 73.9,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537278,
+          "lon": -74.555718
+        }
+      },
+      {
+        "id": "RTU-24",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-24 (10.9' \u00d7 10.7', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.9,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 115.9
+        },
+        "circleRadiusFt": 8.4,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537189,
+          "lon": -74.555163
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 75.9,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537189,
+          "lon": -74.555163
+        }
+      },
+      {
+        "id": "RTU-25",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-25 (11.1' \u00d7 10.9', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 10.9,
+          "heightFt": 4.5,
+          "areaSqFt": 120.1
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537125,
+          "lon": -74.55572
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 75.5,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537125,
+          "lon": -74.55572
+        }
+      },
+      {
+        "id": "RTU-26",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-26 (10.9' \u00d7 10.7', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.9,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 115.9
+        },
+        "circleRadiusFt": 8.4,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537358,
+          "lon": -74.55553
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 75.6,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537358,
+          "lon": -74.55553
+        }
+      },
+      {
+        "id": "RTU-27",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-27 (11.1' \u00d7 10.9', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 10.9,
+          "heightFt": 4.5,
+          "areaSqFt": 120.1
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.53736,
+          "lon": -74.555903
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.3,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.53736,
+          "lon": -74.555903
+        }
+      },
+      {
+        "id": "RTU-28",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-28 (13.2' \u00d7 10.7', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 13.2,
+          "widthFt": 10.7,
+          "heightFt": 4.5,
+          "areaSqFt": 140.4
+        },
+        "circleRadiusFt": 9.3,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537432,
+          "lon": -74.555715
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 83,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 69.8,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537432,
+          "lon": -74.555715
+        }
+      },
+      {
+        "id": "RTU-29",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-29 (10.7' \u00d7 10.3', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 10.7,
+          "widthFt": 10.3,
+          "heightFt": 4.5,
+          "areaSqFt": 109.8
+        },
+        "circleRadiusFt": 8.2,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537121,
+          "lon": -74.555346
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.1,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537121,
+          "lon": -74.555346
+        }
+      },
+      {
+        "id": "RTU-30",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-30 (13.3' \u00d7 13', 1F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 13.3,
+          "widthFt": 13,
+          "heightFt": 4.5,
+          "areaSqFt": 173.3
+        },
+        "circleRadiusFt": 10.2,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5375509,
+          "lon": -74.5550791
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 74,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.4,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 67.5,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5375509,
+          "lon": -74.5550791
+        }
+      },
+      {
+        "id": "RTU-31",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-31 (11.1' \u00d7 10.9', 1F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 10.9,
+          "heightFt": 4.5,
+          "areaSqFt": 120.1
+        },
+        "circleRadiusFt": 8.6,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.537355,
+          "lon": -74.555161
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 72.6,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.537355,
+          "lon": -74.555161
+        }
+      },
+      {
+        "id": "RTU-32",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-32 (10.2' \u00d7 9', 2F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.2,
+          "widthFt": 9,
+          "heightFt": 4.5,
+          "areaSqFt": 91.9
+        },
+        "circleRadiusFt": 7.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5380619,
+          "lon": -74.5551259
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 0,
+        "shadowVecMatch": false,
+        "mlProbPct": 72.5,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5380619,
+          "lon": -74.5551259
+        }
+      },
+      {
+        "id": "RTU-33",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-33 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.537118,
+          "lon": -74.556048
+        },
+        "_trainedCoords": {
+          "lat": 40.537118,
+          "lon": -74.556048
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      }
+    ],
+    "pendingUnits": [],
+    "trainingMarkers": [],
+    "aiHitCount": 33,
+    "manualAddedCount": 0,
+    "rejectedCount": 0,
+    "pendingCount": 0,
+    "auditStatus": "saved",
+    "updatedAt": 1795821629
   }
 }
