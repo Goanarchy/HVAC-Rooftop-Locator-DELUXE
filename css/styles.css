@@ -173,6 +173,7 @@ body {
   border-radius: 12px;
   padding: 14px;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   position: relative;
   overflow: hidden;
@@ -754,10 +755,14 @@ body {
 }
 
 @media (max-width: 767px) {
-  body {
+  html, body {
     overflow-y: auto !important;
-    overflow-x: hidden !important;
-    padding-bottom: 62px;
+    overflow-x: clip !important;
+    height: auto !important;
+    min-height: 100vh;
+  }
+  body {
+    padding-bottom: 72px;
   }
   button, .tool-btn, .filter-chip, .captcha-tile, .rtu-circle-ctrl {
     touch-action: manipulation;
@@ -822,9 +827,11 @@ body {
     font-size: 11px;
   }
   #mapToolsPopover {
-    left: 0;
-    right: auto;
-    width: min(295px, calc(100vw - 24px));
+    right: 0;
+    left: auto;
+    width: min(305px, calc(100vw - 24px));
+    max-height: 62vh;
+    overflow-y: auto;
   }
   .isolated-scan-bar {
     bottom: 12px;
@@ -833,6 +840,13 @@ body {
     min-width: 175px;
     padding: 9px 16px;
     font-size: 11.5px;
+  }
+  .map-toast {
+    bottom: 68px;
+    max-width: calc(100vw - 24px);
+    padding: 7px 14px;
+    font-size: 11px;
+    text-align: center;
   }
   .modal-card {
     width: 97vw;

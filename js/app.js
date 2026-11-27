@@ -2116,9 +2116,13 @@ const HVACApp = {
       ? '.map-viewport-container'
       : (section === 'drawer' ? '#prospectDrawerContent' : '.sidebar-buildings');
     const el = document.querySelector(mapSel);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!el) return;
+    if (section === 'map') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+    const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 6);
+    window.scrollTo({ top: targetTop, behavior: 'smooth' });
   },
 
   locateUserOnMap() {

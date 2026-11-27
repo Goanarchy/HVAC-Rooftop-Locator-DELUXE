@@ -361,10 +361,7 @@ const HVACMapManager = {
     } else {
       this.renderRTUMarkers();
     }
-    if (window.innerWidth <= 767) {
-      const vp = document.querySelector('.map-viewport-container');
-      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    this._scrollToMapIfMobile();
   },
 
   /**
@@ -786,14 +783,16 @@ const HVACMapManager = {
     }
   },
 
+  _scrollToMapIfMobile() {
+    if (window.innerWidth > 767) return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+
   focusUnitById(unitId) {
     if (!this.activeBuilding || !Array.isArray(this.activeBuilding.preAuditRTUs)) return;
     const u = this.activeBuilding.preAuditRTUs.find(item => item.id === unitId);
     if (!u || !u.coordinates) return;
-    if (window.innerWidth <= 767) {
-      const vp = document.querySelector('.map-viewport-container');
-      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    this._scrollToMapIfMobile();
     this._focusUnitLatLng(u.coordinates.lat, u.coordinates.lon);
   },
 
@@ -820,10 +819,7 @@ const HVACMapManager = {
       fillOpacity: 1
     }).bindPopup('<strong>📍 Tu Ubicación GPS Actual</strong>').addTo(this._gpsLayerGroup);
     this.map.setView([lat, lon], 20, { animate: true });
-    if (window.innerWidth <= 767) {
-      const vp = document.querySelector('.map-viewport-container');
-      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    this._scrollToMapIfMobile();
   },
 
   updateUnitInPlace(u) {
