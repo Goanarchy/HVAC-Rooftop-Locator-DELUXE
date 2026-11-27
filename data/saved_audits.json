@@ -8929,88 +8929,88 @@
   "osm-460182296": {
     "buildingId": "osm-460182296",
     "osm_id": 460182296,
-    "name": "Pierce Street",
+    "name": "Edificio Comercial #460182296",
     "badge": "Inmueble Comercial",
-    "address": "Pierce Street",
+    "address": "Somerset Corridor",
     "coordinates": {
       "lat": 40.535618,
       "lon": -74.545275
     },
     "roofPolygon": [
       [
-        40.535458,
-        -74.545144
+        40.536486,
+        -74.545623
       ],
       [
-        40.535423,
-        -74.545
+        40.53632,
+        -74.544937
       ],
       [
-        40.534691,
-        -74.545309
+        40.535903,
+        -74.545113
       ],
       [
-        40.534925,
-        -74.546273
+        40.53587,
+        -74.544976
       ],
       [
-        40.536496,
-        -74.545611
+        40.535452,
+        -74.545153
       ],
       [
-        40.536329,
-        -74.544923
+        40.535418,
+        -74.545015
       ],
       [
-        40.535906,
-        -74.545101
+        40.534685,
+        -74.545325
       ],
       [
-        40.535874,
-        -74.544969
+        40.534921,
+        -74.546284
       ],
       [
-        40.535458,
-        -74.545144
+        40.536486,
+        -74.545623
       ]
     ],
     "roofPartsPolygons": [
       [
         [
-          40.535458,
-          -74.545144
+          40.536486,
+          -74.545623
         ],
         [
-          40.535423,
-          -74.545
+          40.53632,
+          -74.544937
         ],
         [
-          40.534691,
-          -74.545309
+          40.535903,
+          -74.545113
         ],
         [
-          40.534925,
-          -74.546273
+          40.53587,
+          -74.544976
         ],
         [
-          40.536496,
-          -74.545611
+          40.535452,
+          -74.545153
         ],
         [
-          40.536329,
-          -74.544923
+          40.535418,
+          -74.545015
         ],
         [
-          40.535906,
-          -74.545101
+          40.534685,
+          -74.545325
         ],
         [
-          40.535874,
-          -74.544969
+          40.534921,
+          -74.546284
         ],
         [
-          40.535458,
-          -74.545144
+          40.536486,
+          -74.545623
         ]
       ]
     ],
@@ -9036,13 +9036,14 @@
       "totalSqFt": 171820,
       "roofSqFt": 149409,
       "roofMembrane": "Cubierta Comercial Identificada",
-      "stories": 1
+      "stories": 1,
+      "roofAreaSqFt": 148820
     },
     "hvacSummary": {
-      "totalUnits": 20,
-      "totalTonnage": 472,
-      "estimatedPipelineValue": 1014500,
-      "annualMaintenanceContractEst": 35951,
+      "totalUnits": 21,
+      "totalTonnage": 487,
+      "estimatedPipelineValue": 1048000,
+      "annualMaintenanceContractEst": 37351,
       "pendingCVScan": false
     },
     "imageTelemetry": {
@@ -9645,6 +9646,43 @@
         "estReplacementCost": 33500,
         "annualPmValue": 1400,
         "confidence": 99
+      },
+      {
+        "id": "RTU-21",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-21 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.535811,
+          "lon": -74.545454
+        },
+        "_trainedCoords": {
+          "lat": 40.535811,
+          "lon": -74.545454
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
       }
     ],
     "pendingUnits": [
@@ -9884,8 +9922,12 @@
       }
     ],
     "trainingMarkers": [],
+    "aiHitCount": 15,
+    "manualAddedCount": 0,
+    "rejectedCount": 0,
+    "pendingCount": 6,
     "auditStatus": "saved",
-    "updatedAt": 1795758597
+    "updatedAt": 1795821115
   },
   "osm-204460736": {
     "buildingId": "osm-204460736",
