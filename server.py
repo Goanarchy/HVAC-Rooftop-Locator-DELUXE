@@ -18,6 +18,7 @@ Provee:
 import http.server
 import socketserver
 import atexit
+import subprocess
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -456,12 +457,64 @@ for _aud_src in (_LOCAL_AUDITS_RAW, _VAULT_AUDITS_RAW):
 _DIRTY_STATE = {"bank": False, "audits": False, "lastSavedAt": int(time.time()), "lastRemoteSyncAt": 0, "lastRemoteError": ""}
 _REMOTE_SYNC_LOCK = threading.Lock()
 _REMOTE_SYNC_TIMER = None
+_GITHUB_TOKEN_MEM = {"checked": False, "token": ""}
+
+
+def _read_dotenv_var(var_name):
+    env_p = os.path.join(BASE_DIR, ".env")
+    if not os.path.isfile(env_p):
+        return ""
+    try:
+        with open(env_p, "r", encoding="utf-8", errors="ignore") as ef:
+            for ln in ef:
+                s = ln.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                k, v = s.split("=", 1)
+                if k.strip() == var_name:
+                    return v.strip().strip('"').strip("'")
+    except Exception:
+        pass
+    return ""
+
+
+def _resolve_local_git_credential_token():
+    vault_cfg = os.path.join(PERSISTENT_VAULT_DIR, "github_sync.json")
+    data = _load_json_safe(vault_cfg)
+    if isinstance(data, dict) and str(data.get("token") or "").strip():
+        return str(data["token"]).strip()
+    if os.environ.get("RENDER") or os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("FLY_APP_NAME"):
+        return ""
+    try:
+        proc = subprocess.run(
+            ["git", "credential", "fill"],
+            input="protocol=https\nhost=github.com\n\n",
+            text=True, capture_output=True, timeout=4
+        )
+        if proc.returncode == 0:
+            vals = dict(line.split("=", 1) for line in proc.stdout.strip().splitlines() if "=" in line)
+            pw = (vals.get("password") or "").strip()
+            user = (vals.get("username") or "").strip().lower()
+            if pw and user == "goanarchy":
+                try:
+                    _atomic_write_json(vault_cfg, {"username": vals.get("username"), "token": pw, "savedAt": int(time.time())}, indent=2)
+                except Exception:
+                    pass
+                return pw
+    except Exception:
+        pass
+    return ""
 
 
 def _get_github_sync_cfg():
-    tok = (os.environ.get("HVAC_GITHUB_SYNC_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
-    repo = (os.environ.get("HVAC_GITHUB_SYNC_REPO") or "Goanarchy/HVAC-Rooftop-Locator-DELUXE").strip()
-    branch = (os.environ.get("HVAC_GITHUB_SYNC_BRANCH") or "training-state").strip()
+    tok = (os.environ.get("HVAC_GITHUB_SYNC_TOKEN") or os.environ.get("GITHUB_TOKEN") or _read_dotenv_var("HVAC_GITHUB_SYNC_TOKEN")).strip()
+    if not tok:
+        if not _GITHUB_TOKEN_MEM["checked"]:
+            _GITHUB_TOKEN_MEM["token"] = _resolve_local_git_credential_token()
+            _GITHUB_TOKEN_MEM["checked"] = True
+        tok = _GITHUB_TOKEN_MEM["token"]
+    repo = (os.environ.get("HVAC_GITHUB_SYNC_REPO") or _read_dotenv_var("HVAC_GITHUB_SYNC_REPO") or "Goanarchy/HVAC-Rooftop-Locator-DELUXE").strip()
+    branch = (os.environ.get("HVAC_GITHUB_SYNC_BRANCH") or _read_dotenv_var("HVAC_GITHUB_SYNC_BRANCH") or "training-state").strip()
     return tok, repo, branch
 
 
