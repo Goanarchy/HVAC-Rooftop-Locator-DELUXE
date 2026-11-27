@@ -2343,12 +2343,31 @@ def _nystrom_rbf_expand(X, landmarks, gamma=1.75):
     return np.ascontiguousarray(np.hstack([X.astype(np.float32), rbf * np.float32(0.45)]))
 
 
-def _train_v2_nonlinear_classifier(v2_pos_mat, v2_neg_mat, pos_groups=None, neg_groups=None, pos_weights=None, neg_weights=None):
-    """[C2] Clasificador no lineal Nyström RBF + L2 Logístico sobre sig_v2 (192-d) con OOF espacial 5-Fold y Platt."""
+def _compute_kmeans_prototypes(X, k_target=6):
+    """[Propuesta #4] Calcula centroides prototipo L2-normalizados para contraste RTU vs Skylight/Falso Positivo."""
+    if X is None or len(X) == 0:
+        return None
+    X32 = np.asarray(X, dtype=np.float32)
+    k = min(int(k_target), len(X32))
+    if k <= 1:
+        c = np.mean(X32, axis=0, keepdims=True)
+        return np.ascontiguousarray((c / np.maximum(1e-6, np.linalg.norm(c, axis=1, keepdims=True))).astype(np.float32))
+    try:
+        criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 25, 1e-4)
+        _, _, centers = cv2.kmeans(X32, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
+        centers = centers / np.maximum(1e-6, np.linalg.norm(centers, axis=1, keepdims=True))
+        return np.ascontiguousarray(centers.astype(np.float32))
+    except Exception:
+        idx = np.linspace(0, len(X32) - 1, k, dtype=np.int32)
+        return np.ascontiguousarray(X32[idx].astype(np.float32))
+
+
+def _train_v2_nonlinear_classifier(v2_pos_mat, v2_neg_mat, pos_groups=None, neg_groups=None, pos_weights=None, neg_weights=None, hard_neg_count=0):
+    """[C2 + Propuesta #4] Clasificador Nyström RBF + Prototipos K-Means ONNX + Barrido OOF de umbral óptimo."""
     n_pos = 0 if v2_pos_mat is None else int(v2_pos_mat.shape[0])
     n_neg = 0 if v2_neg_mat is None else int(v2_neg_mat.shape[0])
     if v2_pos_mat is None or v2_neg_mat is None or n_pos < 6 or n_neg < 6:
-        return None, 0.0, 1.0, 0.0, None, {"v2Trained": False, "v2PosCount": n_pos, "v2NegCount": n_neg}
+        return None, 0.0, 1.0, 0.0, None, None, None, 0.50, {"v2Trained": False, "v2PosCount": n_pos, "v2NegCount": n_neg}
 
     pw = np.ones(n_pos, dtype=np.float32) if pos_weights is None else np.asarray(pos_weights, dtype=np.float32)
     nw = np.ones(n_neg, dtype=np.float32) if neg_weights is None else np.asarray(neg_weights, dtype=np.float32)
@@ -2416,23 +2435,43 @@ def _train_v2_nonlinear_classifier(v2_pos_mat, v2_neg_mat, pos_groups=None, neg_
 
     ps = 1.0 / (1.0 + np.exp(-np.clip(pa * oof_p + pb, -15.0, 15.0)))
     ns = 1.0 / (1.0 + np.exp(-np.clip(pa * oof_n + pb, -15.0, 15.0)))
-    tp = int(np.sum(ps >= 0.50))
-    tn = int(np.sum(ns < 0.50))
-    fp = int(n_neg - tn)
-    tpr = tp / max(1.0, float(n_pos))
-    tnr = tn / max(1.0, float(n_neg))
+
+    # Barrido OOF espacial de umbral óptimo (0.42..0.60) balanceando acierto RTU y rechazo de falsos positivos
+    best_th = 0.50
+    best_score = -1.0
+    best_tp, best_fp, best_tn = 0, n_neg, 0
+    for cand_th in (0.42, 0.45, 0.48, 0.50, 0.52, 0.55, 0.58):
+        tp_c = int(np.sum(ps >= cand_th))
+        tn_c = int(np.sum(ns < cand_th))
+        tpr_c = tp_c / max(1.0, float(n_pos))
+        tnr_c = tn_c / max(1.0, float(n_neg))
+        obj = 0.46 * tpr_c + 0.54 * tnr_c
+        if obj > best_score:
+            best_score = obj
+            best_th = float(cand_th)
+            best_tp, best_fp, best_tn = tp_c, int(n_neg - tn_c), tn_c
+
+    tpr = best_tp / max(1.0, float(n_pos))
+    tnr = best_tn / max(1.0, float(n_neg))
+    pos_proto = _compute_kmeans_prototypes(v2_pos_mat, k_target=6)
+    neg_proto = _compute_kmeans_prototypes(v2_neg_mat, k_target=6)
+    proto_cnt = int((0 if pos_proto is None else len(pos_proto)) + (0 if neg_proto is None else len(neg_proto)))
+
     v2_meta = {
         "v2Trained": True,
         "v2ValidationType": "5-fold-spatial-OOF" if oof_ok else "in-sample",
         "v2PosCount": n_pos,
         "v2NegCount": n_neg,
         "v2OofAccuracyPct": round(100.0 * 0.5 * (tpr + tnr), 1),
-        "v2OofPrecisionPct": round(100.0 * tp / max(1, tp + fp), 1),
+        "v2OofPrecisionPct": round(100.0 * best_tp / max(1, best_tp + best_fp), 1),
         "v2OofNegRejectionPct": round(100.0 * tnr, 1),
         "v2Platt": [pa, pb],
         "v2ModelDim": int(X_all.shape[1]),
+        "optimalThreshold": best_th,
+        "prototypesCount": proto_cnt,
+        "hardNegCount": int(hard_neg_count),
     }
-    return np.ascontiguousarray(w.astype(np.float32)), float(b), pa, pb, landmarks, v2_meta
+    return np.ascontiguousarray(w.astype(np.float32)), float(b), pa, pb, landmarks, pos_proto, neg_proto, best_th, v2_meta
 
 
 def _recalibrate_model_self_evolution(trigger_reason="manual", hard_corr=0, ai_agree=0, miss_rtu=0):
@@ -2580,7 +2619,8 @@ def _get_al_matrices_and_meta():
                         sn = valid_neg[j]
                         cls_n = sn.get("equipmentClass", "false_positive")
                         grp_n = f"{round(float(sn.get('lat', 0)) * 800)}:{round(float(sn.get('lon', 0)) * 800)}"
-                        wt_n = 2.2 if sn.get("hard") else 1.0
+                        is_hard_roof = bool(sn.get("hard") or cls_n in ("skylight", "exhaust_fan", "roof_seam", "shadow"))
+                        wt_n = 2.5 if is_hard_roof else 1.0
                         neg_meta.append(cls_n)
                         neg_groups.append(grp_n)
                         neg_weights.append(wt_n)
@@ -2597,9 +2637,14 @@ def _get_al_matrices_and_meta():
                 pos_weights=pos_weights, neg_weights=neg_weights
             )
 
+            hard_neg_cnt = sum(
+                1 for sn in neg_list
+                if sn.get("hard") or sn.get("equipmentClass") in ("skylight", "exhaust_fan", "roof_seam", "shadow")
+            )
             v2_pos_mat = None
             v2_neg_mat = None
             v2_w, v2_b, v2_pa, v2_pb, v2_lm = None, 0.0, 1.0, 0.0, None
+            v2_pos_proto, v2_neg_proto, v2_opt_thresh = None, None, 0.50
             if len(v2_pos_vecs) >= 6 and len(v2_neg_vecs) >= 6:
                 vp_a = np.asarray(v2_pos_vecs, dtype=np.float32)
                 vn_a = np.asarray(v2_neg_vecs, dtype=np.float32)
@@ -2607,17 +2652,18 @@ def _get_al_matrices_and_meta():
                 vn_a = vn_a / np.maximum(1e-6, np.linalg.norm(vn_a, axis=1, keepdims=True))
                 v2_pos_mat = np.ascontiguousarray(vp_a.astype(np.float32))
                 v2_neg_mat = np.ascontiguousarray(vn_a.astype(np.float32))
-                v2_w, v2_b, v2_pa, v2_pb, v2_lm, v2_meta = _train_v2_nonlinear_classifier(
+                v2_w, v2_b, v2_pa, v2_pb, v2_lm, v2_pos_proto, v2_neg_proto, v2_opt_thresh, v2_meta = _train_v2_nonlinear_classifier(
                     v2_pos_mat, v2_neg_mat,
                     pos_groups=v2_pos_grp, neg_groups=v2_neg_grp,
-                    pos_weights=v2_pos_w, neg_weights=v2_neg_w
+                    pos_weights=v2_pos_w, neg_weights=v2_neg_w,
+                    hard_neg_count=hard_neg_cnt,
                 )
                 trained_meta.update(v2_meta)
                 if v2_meta.get("v2Trained") and len(v2_pos_vecs) >= min(24, max(8, len(pos_list) // 3)):
                     trained_meta["accuracyPct"] = v2_meta["v2OofAccuracyPct"]
                     trained_meta["precisionPct"] = v2_meta["v2OofPrecisionPct"]
                     trained_meta["negRejectionPct"] = v2_meta["v2OofNegRejectionPct"]
-                    trained_meta["modelBackbone"] = "MobileNetV2-ONNX + HOG/HSV + Nyström-RBF"
+                    trained_meta["modelBackbone"] = "MobileNetV2-ONNX + KMeans-Proto + Nyström-RBF"
 
             ACTIVE_BANK["trained_model_meta"] = trained_meta
             if len(pos_areas) >= 4:
@@ -2644,6 +2690,9 @@ def _get_al_matrices_and_meta():
             _AL_CACHE["v2_platt_a"] = v2_pa
             _AL_CACHE["v2_platt_b"] = v2_pb
             _AL_CACHE["v2_landmarks"] = v2_lm
+            _AL_CACHE["v2_pos_proto"] = v2_pos_proto
+            _AL_CACHE["v2_neg_proto"] = v2_neg_proto
+            _AL_CACHE["v2_opt_thresh"] = float(v2_opt_thresh)
             _AL_CACHE["spot_lats"] = spot_lats
             _AL_CACHE["spot_lons"] = spot_lons
             _AL_CACHE["spot_classes"] = spot_classes
@@ -2688,6 +2737,9 @@ def _get_v2_al_bundle():
             float(_AL_CACHE.get("v2_platt_a", 1.0)),
             float(_AL_CACHE.get("v2_platt_b", 0.0)),
             _AL_CACHE.get("v2_landmarks"),
+            _AL_CACHE.get("v2_pos_proto"),
+            _AL_CACHE.get("v2_neg_proto"),
+            float(_AL_CACHE.get("v2_opt_thresh", 0.50)),
         )
 
 
@@ -2762,7 +2814,8 @@ def active_learning_score(gray_roi, lat=None, lon=None, area_sqft=None, return_m
         v1_prob = margin_prob
 
     ml_prob = v1_prob
-    v2_pos_mat, v2_neg_mat, v2_neg_meta, v2_w, v2_b, v2_pa, v2_pb, v2_lm = _get_v2_al_bundle()
+    v2_opt_thresh = 0.50
+    v2_pos_mat, v2_neg_mat, v2_neg_meta, v2_w, v2_b, v2_pa, v2_pb, v2_lm, v2_pos_proto, v2_neg_proto, v2_opt_thresh = _get_v2_al_bundle()
     if v2_pos_mat is not None and v2_w is not None and v2_lm is not None:
         src_v2 = bgr_roi if (bgr_roi is not None and bgr_roi.size >= 16) else gray_roi
         v2_list = extract_hybrid_signature_v2(src_v2, area_sqft=area_sqft)
@@ -2784,13 +2837,20 @@ def active_learning_score(gray_roi, lat=None, lon=None, area_sqft=None, return_m
                     best_neg = v2_best_n
                     best_neg_class = v2_neg_meta[int(top_n2_idx[0])]
 
+            # Contraste directo contra Prototipos K-Means (Positivos vs Skylights/Negativos Duros)
+            proto_prob = 0.50
+            if v2_pos_proto is not None and v2_neg_proto is not None:
+                pp_max = float(np.max((v2_pos_proto @ q2.T).ravel()))
+                np_max = float(np.max((v2_neg_proto @ q2.T).ravel()))
+                proto_prob = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, 6.2 * (pp_max - np_max)))))
+
             q2_exp = _nystrom_rbf_expand(q2, v2_lm)
             z2 = v2_pa * float((q2_exp @ v2_w + v2_b)[0]) + v2_pb
             v2_rbf_p = 1.0 / (1.0 + math.exp(-max(-15.0, min(15.0, z2))))
             v2_mrg_p = 1.0 / (1.0 + math.exp(-max(-10.0, min(10.0, 5.5 * (v2_eff_p - v2_eff_n)))))
-            v2_prob = 0.65 * v2_rbf_p + 0.35 * v2_mrg_p
+            v2_prob = 0.58 * v2_rbf_p + 0.27 * v2_mrg_p + 0.15 * proto_prob
 
-            ml_prob = 0.72 * v2_prob + 0.28 * v1_prob
+            ml_prob = 0.75 * v2_prob + 0.25 * v1_prob
             eff_pos = 0.62 * max(eff_pos, v2_eff_p) + 0.38 * v2_eff_p
             eff_neg = 0.62 * max(eff_neg, v2_eff_n) + 0.38 * v2_eff_n
 
@@ -2812,18 +2872,19 @@ def active_learning_score(gray_roi, lat=None, lon=None, area_sqft=None, return_m
     # 3. Rechazo duro por cero similitud con el banco RTU real cuando hay experiencia suficiente
     if pos_count >= 10 and eff_pos < 0.40:
         return (-55.0, "non_hvac_zero_sim", round(min(0.28, ml_prob * eff_pos), 3)) if return_ml else (-55.0, "non_hvac_zero_sim")
-    if pos_count >= 15 and eff_pos < 0.44 and ml_prob < 0.36:
+    if pos_count >= 15 and eff_pos < 0.44 and ml_prob < max(0.36, v2_opt_thresh - 0.14):
         return (-42.0, "non_hvac_dissimilar", round(ml_prob, 3)) if return_ml else (-42.0, "non_hvac_dissimilar")
-    if ml_w is not None and ml_prob < 0.25:
+    if ml_w is not None and ml_prob < max(0.25, v2_opt_thresh - 0.23):
         return (-52.0, best_neg_class if eff_neg > eff_pos else "ml_non_hvac", round(ml_prob, 3)) if return_ml else (-52.0, "ml_non_hvac")
 
     delta = 0.0
     matched_label = "none"
-    if ml_prob >= 0.56 or eff_pos >= 0.62:
-        delta += (ml_prob - 0.44) * 52.0 + max(0.0, eff_pos - 0.52) * 28.0 * min(2.25, gain)
+    accept_cut = max(0.50, min(0.62, v2_opt_thresh + 0.04))
+    if ml_prob >= accept_cut or eff_pos >= 0.62:
+        delta += (ml_prob - (v2_opt_thresh - 0.05)) * 52.0 + max(0.0, eff_pos - 0.52) * 28.0 * min(2.25, gain)
         matched_label = "rtu_package"
-    elif ml_prob < 0.46:
-        delta -= (0.48 - ml_prob) * 60.0
+    elif ml_prob < max(0.42, v2_opt_thresh - 0.04):
+        delta -= (v2_opt_thresh - ml_prob) * 60.0
         matched_label = best_neg_class if eff_neg > eff_pos else "low_similarity"
 
     if eff_neg >= 0.60 and eff_neg > eff_pos + 0.02:
@@ -3292,6 +3353,11 @@ SUPPORT_AI_PROVIDERS = ("moondream", "roboflow")
 VAULT_KEY_FIELDS = ("gemini", "groq", "openrouter", "mistral", "mapillary", "maps", "moondream", "roboflow", "roboflow_model")
 
 
+def _split_provider_keys(raw_val):
+    """Soporta rotación multi-key separando por coma/salto de línea si el usuario pega 2+ claves gratuitas."""
+    return [k.strip() for k in str(raw_val or "").replace("\n", ",").split(",") if k.strip()]
+
+
 def load_vault_ai_keys():
     data = _load_json_safe(VAULT_KEYS_FILE)
     if not isinstance(data, dict):
@@ -3440,66 +3506,76 @@ _GEM_MODEL_COOLDOWN = {}
 def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, custom_schema=None, system_prompt=None, thinking_budget=None, temperature=0.06):
     if _is_provider_cooled("gemini"):
         return [], "cooldown"
+    key_pool = _split_provider_keys(api_key)
+    if not key_pool:
+        return [], "gemini-error"
     with _MEMORY_LOCK:
         cfg = dict((ACTIVE_BANK.get("ai_provider_configs") or {}).get("gemini") or {})
-    models = _resolve_gemini_models(api_key)
-    pref = cfg.get("preferredModel")
-    if deep_thinking and "gemini-2.5-pro" in models:
-        models = ["gemini-2.5-pro"] + [m for m in models if m != "gemini-2.5-pro"]
-    elif pref and pref in models and not ("2.5-flash" in pref and any("gemini-3" in m for m in models)):
-        models = [pref] + [m for m in models if m != pref]
-
-    now_t = time.time()
-    healthy_models = [m for m in models if _GEM_MODEL_COOLDOWN.get(m, 0.0) <= now_t]
-    ordered_models = (healthy_models + [m for m in models if m not in healthy_models])[:5]
 
     schema = custom_schema if custom_schema is not None else _GEMINI_VOTE_SCHEMA
     img_list = [b64_img] if isinstance(b64_img, str) else [x for x in (b64_img or []) if x]
     parts = [{"text": prompt}] + [{"inline_data": {"mime_type": "image/jpeg", "data": b}} for b in img_list]
     req_budget = int(thinking_budget) if thinking_budget is not None else (1024 if deep_thinking else 0)
+    last_http = None
 
-    for model_id in ordered_models:
-        # gemini-2.5-pro exige thinkingBudget >= 128 (0 provoca HTTP 400)
-        eff_budget = max(128, req_budget) if "pro" in model_id else max(0, req_budget)
-        gen_cfg = {
-            "temperature": float(temperature),
-            "topP": 0.15 if float(temperature) <= 0.1 else 0.85,
-            "topK": 1 if float(temperature) <= 0.1 else 32,
-            "responseMimeType": "application/json",
-            "responseSchema": schema,
-            "mediaResolution": "MEDIA_RESOLUTION_HIGH",
-            "thinkingConfig": {"thinkingBudget": eff_budget}
-        }
-        base_payload = {
-            "systemInstruction": {"parts": [{"text": system_prompt or _HVAC_SYSTEM_PROMPT}]},
-            "contents": [{"parts": parts}],
-            "generationConfig": gen_cfg
-        }
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={urllib.parse.quote(api_key)}"
-        for attempt_cfg in (
-            base_payload,
-            {
-                "contents": base_payload["contents"],
-                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
+    for k_idx, sub_key in enumerate(key_pool[:4]):
+        models = _resolve_gemini_models(sub_key)
+        pref = cfg.get("preferredModel")
+        if deep_thinking and "gemini-2.5-pro" in models:
+            models = ["gemini-2.5-pro"] + [m for m in models if m != "gemini-2.5-pro"]
+        elif pref and pref in models and not ("2.5-flash" in pref and any("gemini-3" in m for m in models)):
+            models = [pref] + [m for m in models if m != pref]
+
+        now_t = time.time()
+        healthy_models = [m for m in models if _GEM_MODEL_COOLDOWN.get((k_idx, m), 0.0) <= now_t]
+        ordered_models = (healthy_models + [m for m in models if m not in healthy_models])[:5]
+
+        for model_id in ordered_models:
+            # gemini-2.5-pro exige thinkingBudget >= 128 (0 provoca HTTP 400)
+            eff_budget = max(128, req_budget) if "pro" in model_id else max(0, req_budget)
+            gen_cfg = {
+                "temperature": float(temperature),
+                "topP": 0.15 if float(temperature) <= 0.1 else 0.85,
+                "topK": 1 if float(temperature) <= 0.1 else 32,
+                "responseMimeType": "application/json",
+                "responseSchema": schema,
+                "mediaResolution": "MEDIA_RESOLUTION_HIGH",
+                "thinkingConfig": {"thinkingBudget": eff_budget}
             }
-        ):
-            try:
-                req = urllib.request.Request(url, data=json.dumps(attempt_cfg).encode("utf-8"), headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=16) as resp:
-                    res_json = json.loads(resp.read().decode("utf-8"))
-                raw_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
-                items = _parse_ai_json_list(raw_text)
-                if items:
-                    return items, model_id
-            except urllib.error.HTTPError as he:
-                if he.code in (429, 503):
-                    _GEM_MODEL_COOLDOWN[model_id] = time.time() + 180.0
+            base_payload = {
+                "systemInstruction": {"parts": [{"text": system_prompt or _HVAC_SYSTEM_PROMPT}]},
+                "contents": [{"parts": parts}],
+                "generationConfig": gen_cfg
+            }
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={urllib.parse.quote(sub_key)}"
+            for attempt_cfg in (
+                base_payload,
+                {
+                    "contents": base_payload["contents"],
+                    "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
+                }
+            ):
+                try:
+                    req = urllib.request.Request(url, data=json.dumps(attempt_cfg).encode("utf-8"), headers={"Content-Type": "application/json"})
+                    with urllib.request.urlopen(req, timeout=16) as resp:
+                        res_json = json.loads(resp.read().decode("utf-8"))
+                    raw_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
+                    items = _parse_ai_json_list(raw_text)
+                    if items:
+                        return items, model_id
+                except urllib.error.HTTPError as he:
+                    last_http = he.code
+                    if he.code in (429, 503):
+                        _GEM_MODEL_COOLDOWN[(k_idx, model_id)] = time.time() + 180.0
+                        break
+                    if he.code in (400,) and attempt_cfg is base_payload:
+                        continue
                     break
-                if he.code in (400,) and attempt_cfg is base_payload:
-                    continue
-                break
-            except Exception:
-                break
+                except Exception:
+                    break
+    if last_http == 429:
+        _mark_provider_cooldown("gemini", 90, http_code=429, reason_txt="Cuota Gemini temporal (HTTP 429)")
+        return [], "http-429"
     return [], "gemini-error"
 
 
@@ -3556,14 +3632,15 @@ def _resolve_openrouter_models(api_key=""):
         "google/gemma-4-31b-it:free",
         "google/gemma-4-26b-a4b-it:free",
         "nvidia/nemotron-3.5-super-vl:free",
-        "qwen/qwen2.5-vl-72b-instruct:free",
-        "inclusionai/ling-3.2-flash:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "particle-ai/particle-1:free",
         "openrouter/free",
     ]
     try:
         headers = {"User-Agent": "HVAC-Locator/6.0"}
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
+        first_or_key = (_split_provider_keys(api_key) or [""])[0]
+        if first_or_key:
+            headers["Authorization"] = f"Bearer {first_or_key}"
         req = urllib.request.Request("https://openrouter.ai/api/v1/models", headers=headers)
         with urllib.request.urlopen(req, timeout=7) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -3647,13 +3724,9 @@ def _resolve_mistral_models(api_key):
 def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra_headers=None, use_json_object=True, system_prompt=None, max_tokens=2000, reasoning_cfg=None, json_schema_cfg=None, temperature=0.06, provider_tag=None, top_p=None):
     if provider_tag and _is_provider_cooled(provider_tag):
         return [], "cooldown"
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "HVAC-Locator/6.0"
-    }
-    if extra_headers:
-        headers.update(extra_headers)
+    key_pool = _split_provider_keys(api_key)
+    if not key_pool:
+        return [], "error"
     wrapped_prompt = prompt + '\nRespond ONLY with a valid JSON object: {"items": [...]}.'
     sys_msg = system_prompt or _HVAC_SYSTEM_PROMPT
     img_list = [b64_img] if isinstance(b64_img, str) else [x for x in (b64_img or []) if x]
@@ -3667,65 +3740,73 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
     ]
     now_t = time.time()
     p_tag = (provider_tag or "").lower()
-    healthy = [m for m in models_list if _MODEL_COOLDOWN.get((p_tag, m), 0.0) <= now_t]
-    ordered_models = (healthy + [m for m in models_list if m not in healthy])[:4]
     last_http = None
-    for model_id in ordered_models:
-        attempts = []
-        base = {
-            "model": model_id,
-            "temperature": float(temperature),
-            "max_tokens": int(max_tokens),
-            "messages": messages
+    for k_idx, sub_key in enumerate(key_pool[:4]):
+        headers = {
+            "Authorization": f"Bearer {sub_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "HVAC-Locator/6.0"
         }
-        if top_p is not None:
-            base["top_p"] = float(top_p)
-        low_m = model_id.lower()
-        is_reasoning_m = any(rt in low_m for rt in ("nemotron", "thinking", "-r1", "reasoner"))
-        if reasoning_cfg and is_reasoning_m:
-            base_with_extras = dict(base)
-            base_with_extras["reasoning"] = reasoning_cfg
-        else:
-            base_with_extras = dict(base)
+        if extra_headers:
+            headers.update(extra_headers)
+        healthy = [m for m in models_list if _MODEL_COOLDOWN.get((p_tag, k_idx, m), 0.0) <= now_t]
+        ordered_models = (healthy + [m for m in models_list if m not in healthy])[:4]
+        for model_id in ordered_models:
+            attempts = []
+            base = {
+                "model": model_id,
+                "temperature": float(temperature),
+                "max_tokens": int(max_tokens),
+                "messages": messages
+            }
+            if top_p is not None:
+                base["top_p"] = float(top_p)
+            low_m = model_id.lower()
+            is_reasoning_m = any(rt in low_m for rt in ("nemotron", "thinking", "-r1", "reasoner"))
+            if reasoning_cfg and is_reasoning_m:
+                base_with_extras = dict(base)
+                base_with_extras["reasoning"] = reasoning_cfg
+            else:
+                base_with_extras = dict(base)
 
-        if json_schema_cfg:
-            a_schema = dict(base_with_extras)
-            a_schema["response_format"] = {"type": "json_schema", "json_schema": json_schema_cfg}
-            attempts.append(a_schema)
-        if use_json_object:
-            a_json = dict(base_with_extras)
-            a_json["response_format"] = {"type": "json_object"}
-            attempts.append(a_json)
-        attempts.append({
-            "model": model_id,
-            "temperature": 0.08,
-            "max_tokens": int(max_tokens),
-            "messages": messages
-        })
-        for payload in attempts:
-            try:
-                req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                msg_content = data["choices"][0]["message"]["content"]
-                items = _parse_ai_json_list(msg_content)
-                if items:
-                    return items, model_id
-            except urllib.error.HTTPError as he:
-                last_http = he.code
-                if he.code in (401, 402):
-                    with _PROVIDER_COOLDOWN_LOCK:
-                        _MODEL_COOLDOWN[(p_tag, model_id)] = time.time() + 1800.0
+            if json_schema_cfg:
+                a_schema = dict(base_with_extras)
+                a_schema["response_format"] = {"type": "json_schema", "json_schema": json_schema_cfg}
+                attempts.append(a_schema)
+            if use_json_object:
+                a_json = dict(base_with_extras)
+                a_json["response_format"] = {"type": "json_object"}
+                attempts.append(a_json)
+            attempts.append({
+                "model": model_id,
+                "temperature": 0.08,
+                "max_tokens": int(max_tokens),
+                "messages": messages
+            })
+            for payload in attempts:
+                try:
+                    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
+                    with urllib.request.urlopen(req, timeout=14) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    msg_content = data["choices"][0]["message"]["content"]
+                    items = _parse_ai_json_list(msg_content)
+                    if items:
+                        return items, model_id
+                except urllib.error.HTTPError as he:
+                    last_http = he.code
+                    if he.code in (401, 402):
+                        with _PROVIDER_COOLDOWN_LOCK:
+                            _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + 1800.0
+                        break
+                    if he.code == 429:
+                        with _PROVIDER_COOLDOWN_LOCK:
+                            _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + 240.0
+                        break
+                    if he.code in (400, 422) and payload is not attempts[-1]:
+                        continue
                     break
-                if he.code == 429:
-                    with _PROVIDER_COOLDOWN_LOCK:
-                        _MODEL_COOLDOWN[(p_tag, model_id)] = time.time() + 240.0
+                except Exception:
                     break
-                if he.code in (400, 422) and payload is not attempts[-1]:
-                    continue
-                break
-            except Exception:
-                break
     if last_http in (401, 402):
         _mark_provider_cooldown(provider_tag, 1800, http_code=last_http, reason_txt=f"Sin saldo/plan activo (HTTP {last_http})")
         return [], f"http-{last_http}"
@@ -5235,10 +5316,17 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
     if not api_key:
         return prov_low, {"configured": False, "ok": False, "detail": "No configurada"}
 
-    # Invalidar caché de modelos para consultar catálogo en vivo
+    # Limpiar cooldown temporal y caché de modelos para probar llaves/cuota en vivo al calibrar
     for ck in [k for k in list(_PROVIDER_MODEL_CACHE.keys()) if k[0] == prov_low]:
         _PROVIDER_MODEL_CACHE.pop(ck, None)
+    with _PROVIDER_COOLDOWN_LOCK:
+        _PROVIDER_COOLDOWN.pop(prov_low, None)
+        for mk in [k for k in list(_MODEL_COOLDOWN.keys()) if isinstance(k, tuple) and k[0] == prov_low]:
+            _MODEL_COOLDOWN.pop(mk, None)
+    if prov_low == "gemini":
+        _GEM_MODEL_COOLDOWN.clear()
 
+    first_key = (_split_provider_keys(api_key) or [api_key.strip()])[0]
     t0 = time.time()
     role_tags = {
         "gemini": "Rol A (Sombras 3D)",
@@ -5247,8 +5335,32 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
         "mistral": "Rol D (Compilador & Validador)",
         "moondream": "Soporte Dudas (Detect + Point + Query)",
         "roboflow": "Soporte Dudas (CV + Red Seguridad)",
+        "mapillary": "Calles HD Gratis",
     }
     try:
+        if prov_low == "mapillary":
+            probe_name, probe_res = _probe_single_ai_provider(
+                "mapillary", first_key,
+                lambda k: f"https://graph.mapillary.com/images?access_token={urllib.parse.quote(k)}&fields=id&bbox=-74.53,40.53,-74.52,40.54&limit=1"
+            )
+            ok = bool(probe_res.get("ok"))
+            cfg_meta = {
+                "assignedRole": role_tags["mapillary"],
+                "preferredModel": "Mapillary Graph v4 HD",
+                "availableModels": ["Mapillary Graph v4 HD"],
+                "latencyMs": int((time.time() - t0) * 1000),
+                "calibratedAt": int(time.time()),
+                "lastHttpCode": 200 if ok else 401,
+                "disabledUntil": 0,
+                "lastStatusText": "OK" if ok else probe_res.get("detail", "Token inválido"),
+            }
+            with _MEMORY_LOCK:
+                ACTIVE_BANK.setdefault("ai_provider_configs", {})["mapillary"] = cfg_meta
+            return "mapillary", {
+                "configured": True, "ok": ok, "assignedRole": role_tags["mapillary"],
+                "preferredModel": cfg_meta["preferredModel"], "latencyMs": cfg_meta["latencyMs"],
+                "detail": f"{probe_res.get('detail', 'Listo')} ({cfg_meta['latencyMs']}ms)",
+            }
         if prov_low == "moondream":
             dummy_rgb = cv2.imdecode(np.frombuffer(base64.b64decode(test_b64), np.uint8), cv2.IMREAD_COLOR)
             md_res = _query_moondream_support(dummy_rgb, api_key)
@@ -5297,7 +5409,7 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "detail": f"{rf_res.get('summary') or rf_res.get('error', 'Listo')} ({cfg_meta['latencyMs']}ms)",
             }
         elif prov_low == "gemini":
-            models = _resolve_gemini_models(api_key)
+            models = _resolve_gemini_models(first_key)
             cal_a = (
                 "ROLE A CALIBRATION (3D Shadow & Raised Curb Photogrammetry):\n"
                 "Inspect cell #1 (LEFT RGB, RIGHT Canny+Radiometric relief). Verify 3D solar shadow + fan grille.\n"
@@ -5307,7 +5419,7 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 test_b64, cal_a, api_key, deep_thinking=False,
                 custom_schema=_ROLE_SHADOW_SCHEMA, thinking_budget=512, temperature=0.0
             )
-            ok = bool(items and chosen_model != "gemini-error")
+            ok = bool(items and str(chosen_model) not in ("gemini-error", "http-429", "cooldown"))
             cfg_meta = {
                 "assignedRole": role_tags["gemini"],
                 "preferredModel": chosen_model if ok else models[0],
@@ -5320,7 +5432,7 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "calibratedAt": int(time.time())
             }
         elif prov_low == "groq":
-            models = _resolve_groq_models(api_key)
+            models = _resolve_groq_models(first_key)
             cal_b = (
                 "ROLE B CALIBRATION (Local Trained RTU Similarity):\n"
                 "Inspect cell #1 and classify similarity match against local RTU profile.\n"
@@ -5328,9 +5440,9 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
             )
             items, chosen_model = _call_openai_compat_vision(
                 "https://api.groq.com/openai/v1/chat/completions", models, test_b64, cal_b, api_key,
-                None, True, max_tokens=1500, json_schema_cfg=_ROLE_LOCAL_SIM_SCHEMA, temperature=0.0, top_p=0.1
+                None, True, max_tokens=1500, json_schema_cfg=_ROLE_LOCAL_SIM_SCHEMA, temperature=0.0, top_p=0.1, provider_tag="groq"
             )
-            ok = bool(items and chosen_model != "error")
+            ok = bool(items and str(chosen_model) not in ("error", "http-429", "http-401", "http-402", "cooldown"))
             cfg_meta = {
                 "assignedRole": role_tags["groq"],
                 "preferredModel": chosen_model if ok else models[0],
@@ -5343,7 +5455,7 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "calibratedAt": int(time.time())
             }
         elif prov_low == "openrouter":
-            models = _resolve_openrouter_models(api_key)
+            models = _resolve_openrouter_models(first_key)
             cal_c = (
                 "ROLE C CALIBRATION (Internet HVAC Reference + Local Pattern Comparator):\n"
                 "Inspect cell #1 and match against commercial packaged HVAC equipment.\n"
@@ -5353,9 +5465,9 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "https://openrouter.ai/api/v1/chat/completions", models, test_b64, cal_c, api_key,
                 {"HTTP-Referer": "http://localhost:8089", "X-Title": "HVAC Rooftop Locator"}, True,
                 max_tokens=1800, reasoning_cfg={"effort": "minimal", "max_tokens": 180},
-                json_schema_cfg=_ROLE_INTERNET_LOCAL_SCHEMA, temperature=0.05, top_p=0.2
+                json_schema_cfg=_ROLE_INTERNET_LOCAL_SCHEMA, temperature=0.05, top_p=0.2, provider_tag="openrouter"
             )
-            ok = bool(items and chosen_model != "error")
+            ok = bool(items and str(chosen_model) not in ("error", "http-429", "http-401", "http-402", "cooldown"))
             cfg_meta = {
                 "assignedRole": role_tags["openrouter"],
                 "preferredModel": chosen_model if ok else models[0],
@@ -5367,7 +5479,7 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "calibratedAt": int(time.time())
             }
         else:  # mistral
-            models = _resolve_mistral_models(api_key)
+            models = _resolve_mistral_models(first_key)
             cal_d = (
                 "ROLE D CALIBRATION (Chief Compiler & Cross-Validator):\n"
                 "Cross-check candidate #1 physics and approve valid cabinet.\n"
@@ -5375,9 +5487,9 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
             )
             items, chosen_model = _call_openai_compat_vision(
                 "https://api.mistral.ai/v1/chat/completions", models, test_b64, cal_d, api_key, None, True,
-                max_tokens=2000, json_schema_cfg=_ROLE_COMPILER_MISTRAL_SCHEMA, temperature=0.0, top_p=0.1
+                max_tokens=2000, json_schema_cfg=_ROLE_COMPILER_MISTRAL_SCHEMA, temperature=0.0, top_p=0.1, provider_tag="mistral"
             )
-            ok = bool(items and chosen_model != "error")
+            ok = bool(items and str(chosen_model) not in ("error", "http-429", "http-401", "http-402", "cooldown"))
             cfg_meta = {
                 "assignedRole": role_tags["mistral"],
                 "preferredModel": chosen_model if ok else models[0],
@@ -5430,7 +5542,7 @@ def optimize_connected_ai_apis(ai_keys):
     """Conecta en vivo a cada API configurada, descubre mejores modelos visuales, calibra parámetros y guarda en bóveda."""
     ai_keys = dict(ai_keys or {})
     save_vault_ai_keys(ai_keys, replace=False)
-    full_keys = extract_ai_keys(None, ai_keys)
+    full_keys = extract_ai_keys(None, ai_keys, include_maps=True)
 
     # Construir muestra real Z21 Dual-Layer para benchmark en vivo
     with _MEMORY_LOCK:
@@ -5453,10 +5565,10 @@ def optimize_connected_ai_apis(ai_keys):
 
     rf_model = full_keys.get("roboflow_model", "hvac-detection/1")
     out = {}
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
         futs = [
             pool.submit(_optimize_single_provider, prov, full_keys.get(prov, ""), test_b64, rf_model if prov == "roboflow" else "")
-            for prov in ("gemini", "groq", "openrouter", "mistral", "moondream", "roboflow")
+            for prov in ("gemini", "groq", "openrouter", "mistral", "moondream", "roboflow", "mapillary")
         ]
         for fut in futs:
             prov, res = fut.result(timeout=35)
@@ -6198,6 +6310,56 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             score += 5.0
         score += al_delta
         passed_prelim.append((r, z21_fans, score, al_delta, unit_tel, crop_bgr))
+
+    # [Propuesta #4] Minería de Falsos Negativos por Azotea + Filtro Rejilla de Tragaluces
+    local_roof_neg_vecs = []
+    with _MEMORY_LOCK:
+        for ns in ACTIVE_BANK.get("negative_samples", []):
+            nlat, nlon = ns.get("lat"), ns.get("lon")
+            sv2n = ns.get("sig_v2")
+            if nlat is not None and nlon is not None and isinstance(sv2n, list) and len(sv2n) == 192:
+                if _coord_distance_ft(float(nlat), float(nlon), float(c_lat), float(c_lon)) <= 480.0:
+                    local_roof_neg_vecs.append(np.asarray(sv2n, dtype=np.float32))
+    local_neg_mat = (np.vstack(local_roof_neg_vecs) if local_roof_neg_vecs else None)
+    if local_neg_mat is not None:
+        local_neg_mat = local_neg_mat / np.maximum(1e-6, np.linalg.norm(local_neg_mat, axis=1, keepdims=True))
+
+    roof_hard_mined = 0
+    if passed_prelim and local_neg_mat is not None:
+        filtered_hn = []
+        for tup in passed_prelim:
+            r, z21_fans, score, al_delta, unit_tel, crop_bgr = tup
+            if z21_fans == 0 and crop_bgr is not None and crop_bgr.size >= 16:
+                v2c = extract_hybrid_signature_v2(crop_bgr, area_sqft=r.get("areaSqFt"))
+                if v2c is not None:
+                    q2c = np.asarray(v2c, dtype=np.float32)
+                    max_same_roof_neg = float(np.max(local_neg_mat @ q2c))
+                    if max_same_roof_neg >= 0.80 and float(r.get("_ml_prob", 50.0)) < 68.0:
+                        roof_hard_mined += 1
+                        continue
+                    elif max_same_roof_neg >= 0.72:
+                        score -= 14.0
+                        tup = (r, z21_fans, score, al_delta, unit_tel, crop_bgr)
+            filtered_hn.append(tup)
+        passed_prelim = filtered_hn
+
+    # Rejilla uniforme de tragaluces planos sin fans ni altura LiDAR en la misma azotea
+    flat_cands = [
+        (idx_f, tup) for idx_f, tup in enumerate(passed_prelim)
+        if tup[1] == 0 and float(tup[0].get("_ml_prob", 50.0)) < 60.0 and float(tup[0].get("extShadowDrop", 0.0)) < 42.0
+        and (tup[0].get("_solar_dsm_height_m") is None or float(tup[0].get("_solar_dsm_height_m") or 0.0) < 0.38)
+    ]
+    if len(flat_cands) >= 3:
+        areas_f = np.array([float(t[1][0].get("areaSqFt", 60.0)) for t in flat_cands], dtype=np.float32)
+        med_f = float(np.median(areas_f))
+        uniform_indices = {t[0] for t in flat_cands if abs(float(t[1][0].get("areaSqFt", 60.0)) - med_f) <= max(14.0, med_f * 0.28)}
+        if len(uniform_indices) >= 3:
+            roof_hard_mined += len(uniform_indices)
+            passed_prelim = [
+                (tup[0], tup[1], tup[2] - 24.0, tup[3], tup[4], tup[5]) if i in uniform_indices else tup
+                for i, tup in enumerate(passed_prelim)
+            ]
+    roof_telemetry["roofHardNegativesFiltered"] = roof_hard_mined
 
     # [A5] Prior de colinealidad en filas/vigas de la azotea
     passed_prelim = _apply_roof_row_prior(passed_prelim, roof_ctx, feet_per_px)
@@ -7256,7 +7418,8 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
     tri = {}
     try:
         tri = property_intel.triangulate_property_and_contacts(
-            lat, lon, result, parcel_info, fetch_photos_fn=_photos_for_intel, cache_dir=TILE_CACHE_DIR
+            lat, lon, result, parcel_info, fetch_photos_fn=_photos_for_intel, cache_dir=TILE_CACHE_DIR,
+            gemini_key=(ai_keys or {}).get("gemini", "")
         )
     except Exception:
         tri = {}
@@ -7780,8 +7943,8 @@ def _backfill_hybrid_sig_v2_async():
     threading.Thread(target=lambda: backfill_hybrid_sig_v2(), daemon=True).start()
 
 
-def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_pos=24, max_neg=16):
-    """[C3] Sube muestras reales Z21 (RTUs de SAVED_AUDITS con bbox VOC + negativos duros como Null) a Roboflow."""
+def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_pos=48, max_neg=32):
+    """[C3 + Propuesta #3] Auto-crea proyecto privado en tu workspace Roboflow si hace falta, sube RTUs Z21 + negativos duros (train/valid) y genera versión."""
     rf_key = (rf_key or "").strip()
     rf_model = (rf_model or "hvac-detection/1").strip().strip("/")
     if not rf_key:
@@ -7795,14 +7958,42 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
     else:
         workspace, project = "", (parts[0] if parts else "hvac-detection")
 
+    ws_projects = []
     try:
         r_ws = requests.get(f"https://api.roboflow.com/?api_key={urllib.parse.quote(rf_key)}", timeout=10)
         ws_json = r_ws.json() if r_ws.status_code == 200 else {}
         resolved_ws = str(ws_json.get("workspace") or "").strip()
-        if resolved_ws and not workspace:
+        if resolved_ws:
             workspace = resolved_ws
+        if workspace:
+            rw_list = requests.get(f"https://api.roboflow.com/{urllib.parse.quote(workspace)}?api_key={urllib.parse.quote(rf_key)}", timeout=10)
+            if rw_list.status_code == 200:
+                ws_projects = [
+                    str(p.get("id", "")).split("/")[-1]
+                    for p in ((rw_list.json().get("workspace") or {}).get("projects") or [])
+                    if isinstance(p, dict)
+                ]
     except Exception:
         pass
+
+    # Si el modelo configurado es público de Universe (ej. rooftop-hvac-mvp / hvac-detection) o no existe en tu workspace,
+    # usar o auto-crear proyecto privado propio 'somerset-hvac-rtu-al' en tu workspace
+    auto_proj = "somerset-hvac-rtu-al"
+    if workspace and (project not in ws_projects):
+        if auto_proj in ws_projects:
+            project = auto_proj
+        else:
+            try:
+                rc = requests.post(
+                    f"https://api.roboflow.com/{urllib.parse.quote(workspace)}/projects?api_key={urllib.parse.quote(rf_key)}",
+                    json={"name": "Somerset HVAC RTU Active Learning", "type": "object-detection", "annotation": "hvac_rtu"},
+                    timeout=12,
+                )
+                if rc.status_code in (200, 201):
+                    created_id = str((rc.json() or {}).get("id") or "").split("/")[-1]
+                    project = created_id or auto_proj
+            except Exception:
+                pass
 
     pos_jobs, neg_jobs = [], []
     with _MEMORY_LOCK:
@@ -7826,7 +8017,7 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
                     pos_jobs.append((uf, wf, float(p.get("lengthFt", 10.0)), float(p.get("widthFt", 6.0))))
                     seen_pos.append((uf, wf))
         for n in ACTIVE_BANK.get("negative_samples", []):
-            if n.get("hard") or n.get("equipmentClass") in ("skylight", "shadow", "exhaust_fan", "roof_seam", "ac_split"):
+            if n.get("hard") or n.get("equipmentClass") in ("skylight", "shadow", "exhaust_fan", "roof_seam", "ac_split", "false_positive"):
                 neg_jobs.append((float(n.get("lat", 0.0)), float(n.get("lon", 0.0)), str(n.get("equipmentClass") or "false_positive")))
 
     pos_jobs = pos_jobs[:max_pos]
@@ -7849,6 +8040,7 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
         if not ok_j:
             continue
         fname = f"somerset_rtu_{idx}_{abs(hash((round(ulat,5), round(ulon,5)))) % 100000}.jpg"
+        split_name = "valid" if (idx % 6 == 5) else "train"
         voc_xml = (
             f"<annotation><filename>{fname}</filename><size><width>{cw}</width><height>{ch}</height><depth>3</depth></size>"
             f"<object><name>hvac_rtu</name><bndbox><xmin>{xmin}</xmin><ymin>{ymin}</ymin><xmax>{xmax}</xmax><ymax>{ymax}</ymax></bndbox></object></annotation>"
@@ -7857,7 +8049,7 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
             r = requests.post(
                 upload_url,
                 files={"file": (fname, jbuf.tobytes(), "image/jpeg")},
-                data={"name": fname, "split": "train", "annotation": voc_xml},
+                data={"name": fname, "split": split_name, "annotation": voc_xml},
                 timeout=12,
             )
             if r.status_code in (200, 201):
@@ -7878,11 +8070,12 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
             if not ok_j:
                 continue
             fname = f"somerset_neg_{ncls}_{idx}.jpg"
+            split_name = "valid" if (idx % 6 == 5) else "train"
             try:
                 r = requests.post(
                     upload_url,
                     files={"file": (fname, jbuf.tobytes(), "image/jpeg")},
-                    data={"name": fname, "split": "train"},
+                    data={"name": fname, "split": split_name},
                     timeout=10,
                 )
                 if r.status_code in (200, 201):
@@ -7905,7 +8098,7 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
             pass
 
     if up_pos == 0 and up_neg == 0:
-        hint = "El proyecto parece de solo lectura (Universe público). Crea un proyecto propio en Roboflow para subir y entrenar tu dataset." if errors else "Sin conexión con Roboflow Upload API."
+        hint = "El proyecto destino no acepta escritura; crea uno 'Object Detection' en app.roboflow.com o usa el Exportador YOLO local." if errors else "Sin conexión con Roboflow Upload API."
         return {
             "status": "error", "uploadedPos": 0, "uploadedNegNull": 0,
             "workspace": workspace, "project": project, "versionGenerated": False,
@@ -7920,6 +8113,120 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
         "project": project,
         "versionGenerated": ver_generated,
         "detail": f"+{up_pos} RTUs + {up_neg} Null Negatives subidos a {workspace or 'workspace'}/{project}" + (" · Versión generada" if ver_generated else ""),
+    }
+
+
+def build_local_yolo_dataset_and_retrain(max_pos=120, max_neg=120):
+    """[Propuesta #3 + #4] Genera dataset YOLOv8/YOLO11 completo (.zip) desde el banco validado y ejecuta reentrenamiento ONNX/RBF OOF."""
+    import zipfile
+    ds_dir = os.path.join(BASE_DIR, "data", "yolo_hvac_dataset")
+    zip_path = os.path.join(BASE_DIR, "data", "yolo_hvac_dataset.zip")
+    for sub in ("images/train", "images/val", "labels/train", "labels/val"):
+        os.makedirs(os.path.join(ds_dir, sub), exist_ok=True)
+
+    pos_jobs, neg_jobs = [], []
+    with _MEMORY_LOCK:
+        seen_pos = []
+        for rec in SAVED_AUDITS.values():
+            for u in (rec.get("confirmedUnits") or []):
+                c = u.get("coordinates") or {}
+                ulat, ulon = c.get("lat", u.get("lat")), c.get("lon", u.get("lon"))
+                if ulat is None or ulon is None:
+                    continue
+                uf, wf = float(ulat), float(ulon)
+                if any(_coord_distance_ft(uf, wf, p[0], p[1]) < 7.0 for p in seen_pos):
+                    continue
+                dims = u.get("dimensions") or {}
+                pos_jobs.append((uf, wf, float(dims.get("lengthFt", u.get("lengthFt", 10.0))), float(dims.get("widthFt", u.get("widthFt", 6.0)))))
+                seen_pos.append((uf, wf))
+        for p in ACTIVE_BANK.get("positive_samples", []):
+            uf, wf = float(p.get("lat", 0.0)), float(p.get("lon", 0.0))
+            if not any(_coord_distance_ft(uf, wf, sp[0], sp[1]) < 7.0 for sp in seen_pos):
+                pos_jobs.append((uf, wf, float(p.get("lengthFt", 10.0)), float(p.get("widthFt", 6.0))))
+                seen_pos.append((uf, wf))
+        for n in ACTIVE_BANK.get("negative_samples", []):
+            nlat, nlon = n.get("lat"), n.get("lon")
+            if nlat is not None and nlon is not None:
+                neg_jobs.append((float(nlat), float(nlon), str(n.get("equipmentClass") or "false_positive")))
+
+    pos_jobs = pos_jobs[:max_pos]
+    neg_jobs = neg_jobs[:max_neg]
+    tr_cnt, val_cnt, pos_ok, neg_ok = 0, 0, 0, 0
+
+    for idx, (ulat, ulon, l_ft, w_ft) in enumerate(pos_jobs):
+        span_ft = max(24.0, max(l_ft, w_ft) + 12.0)
+        crop, px_per_ft = fetch_z21_crop(ulat, ulon, span_ft=span_ft)
+        if crop is None or crop.size == 0:
+            continue
+        ch, cw = crop.shape[:2]
+        bw = max(0.08, min(0.94, (l_ft * px_per_ft) / max(1.0, float(cw))))
+        bh = max(0.08, min(0.94, (w_ft * px_per_ft) / max(1.0, float(ch))))
+        sub = "val" if (idx % 5 == 4) else "train"
+        stem = f"rtu_{idx:04d}"
+        ok_j, jbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        if not ok_j:
+            continue
+        with open(os.path.join(ds_dir, "images", sub, f"{stem}.jpg"), "wb") as jf:
+            jf.write(jbuf.tobytes())
+        with open(os.path.join(ds_dir, "labels", sub, f"{stem}.txt"), "w", encoding="utf-8") as lf:
+            lf.write(f"0 0.500000 0.500000 {bw:.6f} {bh:.6f}\n")
+        pos_ok += 1
+        if sub == "val":
+            val_cnt += 1
+        else:
+            tr_cnt += 1
+
+    for idx, (nlat, nlon, ncls) in enumerate(neg_jobs):
+        crop, _ = fetch_z21_crop(nlat, nlon, span_ft=22.0)
+        if crop is None or crop.size == 0:
+            continue
+        sub = "val" if (idx % 5 == 4) else "train"
+        stem = f"neg_{ncls}_{idx:04d}"
+        ok_j, jbuf = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        if not ok_j:
+            continue
+        with open(os.path.join(ds_dir, "images", sub, f"{stem}.jpg"), "wb") as jf:
+            jf.write(jbuf.tobytes())
+        with open(os.path.join(ds_dir, "labels", sub, f"{stem}.txt"), "w", encoding="utf-8") as lf:
+            lf.write("")  # background hard-negative empty YOLO label
+        neg_ok += 1
+        if sub == "val":
+            val_cnt += 1
+        else:
+            tr_cnt += 1
+
+    with open(os.path.join(ds_dir, "data.yaml"), "w", encoding="utf-8") as yf:
+        yf.write("path: .\ntrain: images/train\nval: images/val\nnc: 1\nnames:\n  0: hvac_rtu\n")
+
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.write(os.path.join(ds_dir, "data.yaml"), "data.yaml")
+        for sub in ("images/train", "images/val", "labels/train", "labels/val"):
+            folder = os.path.join(ds_dir, sub)
+            for fn in os.listdir(folder):
+                zf.write(os.path.join(folder, fn), f"{sub}/{fn}")
+
+    zip_kb = round(os.path.getsize(zip_path) / 1024.0, 1) if os.path.exists(zip_path) else 0.0
+
+    # Reentrenar modelo ML ONNX + Prototipos K-Means + Barrido OOF tras construir dataset
+    _recalibrate_model_self_evolution("yolo_dataset_retrain")
+    save_active_bank()
+
+    with _MEMORY_LOCK:
+        tm = dict(ACTIVE_BANK.get("trained_model_meta") or {})
+
+    return {
+        "status": "success",
+        "trainImages": tr_cnt,
+        "valImages": val_cnt,
+        "posImages": pos_ok,
+        "hardNegImages": neg_ok,
+        "zipSizeKb": zip_kb,
+        "zipPath": zip_path,
+        "mlAccuracyPct": round(float(tm.get("v2OofAccuracyPct") or tm.get("accuracyPct") or 74.0), 1),
+        "negRejectionPct": round(float(tm.get("v2OofNegRejectionPct") or tm.get("negRejectionPct") or 80.0), 1),
+        "optimalThreshold": tm.get("optimalThreshold", 0.50),
+        "prototypesCount": tm.get("prototypesCount", 0),
+        "hardNegCount": tm.get("hardNegCount", 0),
     }
 
 
@@ -9226,6 +9533,17 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/active-learn/export-yolo":
+            try:
+                res_yolo = build_local_yolo_dataset_and_retrain(
+                    max_pos=int(body.get("maxPos", 120)),
+                    max_neg=int(body.get("maxNeg", 120)),
+                )
+                self._send_json(200 if res_yolo.get("status") == "success" else 400, res_yolo)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/roboflow/upload-and-train":
             try:
                 ai_keys = extract_ai_keys(self.headers, body)
@@ -9239,7 +9557,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/optimize-ai-configs":
             try:
-                ai_keys = extract_ai_keys(self.headers, body)
+                ai_keys = extract_ai_keys(self.headers, body, include_maps=True)
                 results = optimize_connected_ai_apis(ai_keys)
                 with _MEMORY_LOCK:
                     prov_cfgs = copy.deepcopy(ACTIVE_BANK.get("ai_provider_configs", {}))
@@ -9312,6 +9630,24 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/captcha/stats":
             self._send_json(200, get_captcha_stats_payload())
+            return
+
+        if parsed.path == "/api/active-learn/download-yolo.zip":
+            zip_path = os.path.join(BASE_DIR, "data", "yolo_hvac_dataset.zip")
+            if not os.path.isfile(zip_path):
+                build_local_yolo_dataset_and_retrain()
+            if os.path.isfile(zip_path):
+                with open(zip_path, "rb") as zf:
+                    zbytes = zf.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/zip")
+                self.send_header("Content-Disposition", 'attachment; filename="somerset_hvac_yolo_dataset.zip"')
+                self.send_header("Content-Length", str(len(zbytes)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self._write_safe(zbytes)
+                return
+            self._send_json(404, {"status": "error", "message": "YOLO ZIP no encontrado"})
             return
 
         if parsed.path == "/api/memory/export":
@@ -9443,12 +9779,20 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "captchaRounds": int(cs.get("rounds") or 0),
                     "maturityPct": float(ev.get("maturityPct") or 0.0),
                     "generation": int(ev.get("generation") or 1),
+                    "optimalThreshold": tm.get("optimalThreshold", 0.50),
+                    "prototypesCount": int(tm.get("prototypesCount") or 0),
+                    "hardNegCount": int(tm.get("hardNegCount") or 0),
+                    "yoloDatasetReady": os.path.isfile(os.path.join(BASE_DIR, "data", "yolo_hvac_dataset.zip")),
                 }
 
                 # Telemetría real por proveedor (sin exponer secretos, solo últimos 4 caracteres como máscara)
                 def _mask_key(val):
-                    s = str(val or "").strip()
-                    return f"••••{s[-4:]}" if len(s) >= 6 else ("Configurada" if s else "")
+                    parts = _split_provider_keys(val)
+                    if not parts:
+                        return ""
+                    s = parts[0]
+                    base_m = f"••••{s[-4:]}" if len(s) >= 6 else "Configurada"
+                    return f"{base_m} ({len(parts)}×)" if len(parts) > 1 else base_m
 
                 api_telemetry = {}
                 for pname in ("gemini", "groq", "openrouter", "mistral", "moondream", "roboflow", "mapillary"):

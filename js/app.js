@@ -200,7 +200,7 @@ const HVACApp = {
         if (evoEl) {
           const tm = data.trainedModelMeta || {};
           const mlLine = tm.trained
-            ? `Modelo ML Supervisado: <strong>${tm.accuracyPct}%</strong> bal. • Rechazo Falsos Pos.: <strong>${tm.negRejectionPct}%</strong> (${tm.posSamples}+/${tm.negSamples}- → ${tm.augmentedTotal} parches)<br>`
+            ? `Modelo ML Supervisado: <strong>${tm.accuracyPct}%</strong> bal. • Rechazo Falsos Pos.: <strong>${tm.negRejectionPct}%</strong> (${tm.posSamples}+/${tm.negSamples}- → ${tm.augmentedTotal} parches${tm.hardNegCount ? ` · ${tm.hardNegCount} neg. duros 2.5×` : ''}${tm.optimalThreshold ? ` · τ=${Number(tm.optimalThreshold).toFixed(2)}` : ''})<br>`
             : '';
           evoEl.innerHTML = `
             Gen v${ev.generation || 1} • Madurez: <strong>${ev.maturityPct || 0}%</strong> • Precisión est.: <strong>${ev.estimatedAccuracyPct || 74}%</strong> • Sesiones: <strong>${trainCount}</strong><br>
@@ -282,6 +282,9 @@ const HVACApp = {
       const latTxt = t.latencyMs ? `${t.latencyMs}ms` : '';
       const voteTxt = (t.rightVotes || t.wrongVotes) ? ` • ${t.rightVotes}✓/${t.wrongVotes}✕` : '';
       const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt ? ' · ' + latTxt : ''}${voteTxt}</div>` : '';
+      const actionLink = (k === 'mapillary' && st === 'unconfigured')
+        ? `<button type="button" onclick="const el=document.getElementById('mapillaryApiKeyInput'); if(el){el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus();}" class="mt-0.5 text-[9px] text-cyan-300 underline font-semibold">Pegar Token $0 abajo ↓</button>`
+        : '';
       return `
         <div class="rounded-lg border px-2 py-1.5 ${badgeCls}">
           <div class="flex items-center justify-between gap-1">
@@ -290,6 +293,7 @@ const HVACApp = {
           </div>
           <div class="text-[9px] opacity-90 truncate">${t.statusText || ''}</div>
           ${modTxt}
+          ${actionLink}
         </div>
       `;
     }).join('');
@@ -2059,9 +2063,9 @@ const HVACApp = {
   },
 
   async optimizeAllAiApis(silent = false) {
-    const { primary: keys, moondream, roboflow, roboflowModel } = this._collectModalAiPayload();
-    const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel };
-    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow'].forEach(p => {
+    const { primary: keys, moondream, roboflow, roboflowModel, mapillaryKey } = this._collectModalAiPayload();
+    const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel, mapillary: mapillaryKey };
+    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary'].forEach(p => {
       const el = document.getElementById(`status-${p}`);
       const hasSrv = this.activeStats?.apiTelemetry?.[p]?.configured;
       if (el) el.textContent = (payload[p] || hasSrv) ? '⚡ Consultando catálogo en vivo y calibrando visión HD...' : '⚪ No configurada';
@@ -2106,7 +2110,7 @@ const HVACApp = {
   async testAllAiKeys() {
     const { primary: keys, moondream, roboflow, roboflowModel, mapillaryKey } = this._collectModalAiPayload();
     const payload = { ...keys, moondream, roboflow, roboflow_model: roboflowModel, mapillary: mapillaryKey };
-    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow'].forEach(p => {
+    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary'].forEach(p => {
       const el = document.getElementById(`status-${p}`);
       const hasSrv = this.activeStats?.apiTelemetry?.[p]?.configured;
       if (el) el.textContent = (payload[p] || hasSrv) ? '⏳ Probando conexión en vivo...' : '⚪ Opcional (sin key)';
@@ -2139,6 +2143,35 @@ const HVACApp = {
       }
     } catch (e) {
       HVACMapManager._showToast(`⚠️ Error verificando llaves Multi-IA (${e.message || 'red'}).`);
+    }
+  },
+
+  async retrainAndExportYolo() {
+    const el = document.getElementById('status-roboflow');
+    if (el) {
+      el.className = 'text-[10px] text-cyan-300 font-semibold';
+      el.textContent = '⏳ Minando negativos duros por azotea, reentrenando ONNX/RBF y generando Dataset YOLOv8...';
+    }
+    try {
+      const resp = await fetch('/api/active-learn/export-yolo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const data = await resp.json();
+      if (resp.ok && data.status === 'success') {
+        await this.refreshActiveLearningStats();
+        if (el) {
+          el.className = 'text-[10px] text-emerald-300 font-semibold';
+          el.innerHTML = `✅ Reentrenado: <strong>${data.mlAccuracyPct}%</strong> OOF (${data.negRejectionPct}% rechazo F.P.) · ${data.trainImages + data.valImages} imgs YOLO · <a href="/api/active-learn/download-yolo.zip" class="underline text-cyan-300">Descargar ZIP (${data.zipSizeKb} KB)</a>`;
+        }
+        HVACMapManager._showToast(`🧠 ML reentrenado (${data.mlAccuracyPct}% OOF) + Dataset YOLO (${data.trainImages + data.valImages} imgs) listo.`);
+      } else {
+        const msg = data.message || `HTTP ${resp.status}`;
+        if (el) { el.className = 'text-[10px] text-amber-300 font-semibold'; el.textContent = `⚠️ ${msg}`; }
+      }
+    } catch (e) {
+      if (el) { el.className = 'text-[10px] text-rose-400'; el.textContent = `❌ ${e.message || 'Error de red'}`; }
     }
   },
 
@@ -2195,7 +2228,7 @@ const HVACApp = {
     });
     const rfmEl = document.getElementById('roboflowModelInput');
     if (rfmEl) rfmEl.value = 'hvac-detection/1';
-    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow'].forEach(p => {
+    ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary'].forEach(p => {
       const el = document.getElementById(`status-${p}`);
       if (el) { el.className = 'text-[10px] text-slate-400'; el.textContent = ''; }
     });

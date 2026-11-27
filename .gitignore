@@ -32,3 +32,7 @@ Thumbs.db
 .env.*
 !.env.example
 ai_keys.json
+
+# Generated YOLO export bundles (built on demand via /api/active-learn/export-yolo)
+data/yolo_hvac_dataset/
+data/yolo_hvac_dataset.zip

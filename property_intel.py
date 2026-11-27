@@ -613,17 +613,109 @@ def fetch_njparcels_enrichment(mun, block, lot):
     return out
 
 
+_GEMINI_GROUND_COOLDOWN_UNTIL = 0.0
+
+
+def _split_api_keys(raw_val):
+    return [k.strip() for k in str(raw_val or "").replace("\n", ",").split(",") if k.strip()]
+
+
+def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", parcel_info=None, gemini_key=""):
+    """[Propuesta #1] Usa Google Search Grounding nativo de Gemini para destapar dueño, Property Manager, teléfono y web cuando faltan."""
+    global _GEMINI_GROUND_COOLDOWN_UNTIL
+    keys = _split_api_keys(gemini_key)
+    if not keys or time.time() < _GEMINI_GROUND_COOLDOWN_UNTIL:
+        return {}
+    p_desc = ""
+    if parcel_info:
+        p_desc = f" | Block {parcel_info.get('block', '')} Lot {parcel_info.get('lot', '')} ({parcel_info.get('munName', city)} NJ) Loc: {parcel_info.get('propLoc', '')}"
+    prompt = (
+        f'Commercial real estate property research in New Jersey:\n'
+        f'Target building: "{name or ""}" | Address: "{address or ""}", {city}, {state}{p_desc}.\n'
+        'Using Google Search results, identify the current building owner / landlord / REIT, property management company, '
+        'primary tenant or facility operator, direct business phone, official website URL, contact email, and any named Facilities Manager / Property Manager.\n'
+        'Return ONLY a compact JSON object with keys: '
+        '{"ownerOrLandlord":"","propertyManager":"","company":"","phone":"","email":"","website":"","linkedinCompanyUrl":"","decisionMakers":[{"name":"","title":"","profileUrl":""}]}. '
+        'Leave unknown fields as empty string "".'
+    )
+    models = ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-flash-latest")
+    saw_429 = False
+    for gk in keys[:3]:
+        for gm in models:
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gm}:generateContent?key={urllib.parse.quote(gk)}"
+                payload = {
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "tools": [{"google_search": {}}],
+                    "generationConfig": {"temperature": 0.1},
+                }
+                req = urllib.request.Request(
+                    url, data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "User-Agent": "HVAC-Locator/6.0"}
+                )
+                with urllib.request.urlopen(req, timeout=11.0) as resp:
+                    rj = json.loads(resp.read().decode("utf-8"))
+                cand = (rj.get("candidates") or [{}])[0]
+                txt = "".join(p.get("text", "") for p in ((cand.get("content") or {}).get("parts") or []))
+                m_obj = re.search(r"\{.*\}", txt, re.S)
+                parsed = json.loads(m_obj.group(0)) if m_obj else {}
+                chunks = ((cand.get("groundingMetadata") or {}).get("groundingChunks") or [])
+                out = {
+                    "owner": str(parsed.get("ownerOrLandlord") or "").strip()[:80],
+                    "operator": str(parsed.get("propertyManager") or parsed.get("company") or "").strip()[:80],
+                    "phone": str(parsed.get("phone") or "").strip()[:28],
+                    "email": str(parsed.get("email") or "").strip()[:80],
+                    "website": str(parsed.get("website") or "").strip()[:140],
+                    "linkedinCompanyUrl": str(parsed.get("linkedinCompanyUrl") or "").strip()[:160],
+                    "decisionMakers": [
+                        {
+                            "name": str(d.get("name") or "").strip()[:55],
+                            "title": str(d.get("title") or "Property / Facilities").strip()[:60],
+                            "profileUrl": str(d.get("profileUrl") or "").strip()[:160],
+                            "source": "Gemini Search",
+                        }
+                        for d in (parsed.get("decisionMakers") or [])
+                        if isinstance(d, dict) and str(d.get("name") or "").strip()
+                    ][:4],
+                    "groundedUrls": [
+                        str((ch.get("web") or {}).get("uri") or "")
+                        for ch in chunks if isinstance(ch, dict) and (ch.get("web") or {}).get("uri")
+                    ][:5],
+                    "modelUsed": gm,
+                }
+                if not out["website"]:
+                    agg = ("linkedin.com", "loopnet.com", "crexi.com", "yelp.com", "njparcels.com", "google.com")
+                    for gu in out["groundedUrls"]:
+                        if gu.startswith("http") and not any(a in gu.lower() for a in agg):
+                            out["website"] = gu
+                            break
+                if any(out.get(k) for k in ("owner", "operator", "phone", "email", "website", "decisionMakers")):
+                    return out
+            except urllib.error.HTTPError as he:
+                if he.code == 429:
+                    saw_429 = True
+                    continue
+                if he.code in (400, 404):
+                    continue
+                break
+            except Exception:
+                continue
+    if saw_429:
+        _GEMINI_GROUND_COOLDOWN_UNTIL = time.time() + 180.0
+    return {}
+
+
 def _ddg_triangulate_owner_and_contacts(company, address, city="Somerset", state="NJ"):
     """Desactivado HTTP DDG HTML directo por desafío anti-bot HTTP 202; mantiene interfaz rápida sin esperas."""
     return {"website": "", "phone": "", "title": "", "landlordClue": "", "linkedinCompanyUrl": "", "decisionMakers": []}
 
 
-def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None):
+def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key=""):
     """
     Pipeline gratuito de triangulación en 3 etapas:
-    MOD-IV Parcel + US Census + Photon + Wikimedia Photos + DDG Dueño/LLC + Web Deep Scrape + DNS/RDAP + SEC EDGAR.
+    MOD-IV Parcel + US Census + Photon + Wikimedia/KartaView + Gemini Google Search Grounding + NJParcels + Web Deep Scrape + DNS/RDAP + SEC EDGAR.
     """
-    ckey = f"{round(float(lat), 4)}_{round(float(lon), 4)}"
+    ckey = f"{round(float(lat), 4)}_{round(float(lon), 4)}_{'g1' if gemini_key else 'g0'}"
     with _INTEL_LOCK:
         if ckey in _LOOKUP_DEEP_CACHE:
             ts, cached_val = _LOOKUP_DEEP_CACHE[ckey]
@@ -718,7 +810,36 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     if extra_photos:
         out["sources"].append("Wikimedia / Web Fotos")
 
-    # Etapa 3: NJParcels (Zonificación/Escritura/Impuestos/Utility) + Web Deep Scrape + DNS/RDAP + SEC EDGAR en paralelo
+    # Etapa 3A: Gemini Google Search Grounding (solo si falta web, dueño o teléfono y hay key configurada)
+    need_grounding = bool(_split_api_keys(gemini_key)) and not (out["website"] and out["ownerName"] and out["phone"])
+    if need_grounding:
+        g_res = gemini_google_search_grounding(
+            out["name"] or base_result.get("name", ""),
+            out["address"] or base_result.get("address", ""),
+            base_result.get("city", "Somerset"),
+            base_result.get("state", "NJ"),
+            parcel_info=out.get("parcel") or parcel_info,
+            gemini_key=gemini_key,
+        )
+        if g_res:
+            if g_res.get("owner") and not out["ownerName"]:
+                out["ownerName"] = g_res["owner"]
+            if g_res.get("operator") and not out["operator"]:
+                out["operator"] = g_res["operator"]
+            if g_res.get("phone") and not out["phone"]:
+                out["phone"] = g_res["phone"]
+            if g_res.get("email") and not out["email"]:
+                out["email"] = g_res["email"]
+            if g_res.get("website") and not out["website"]:
+                out["website"] = g_res["website"]
+            if g_res.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
+                out["linkedinCompanyUrl"] = g_res["linkedinCompanyUrl"]
+            for dm in g_res.get("decisionMakers") or []:
+                if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
+                    out["decisionMakers"].append(dm)
+            out["sources"].append("Gemini Google Search")
+
+    # Etapa 3B: NJParcels (Zonificación/Escritura/Impuestos/Utility) + Web Deep Scrape + DNS/RDAP + SEC EDGAR en paralelo
     nj_mun = ""
     nj_blk = ""
     nj_lot = ""

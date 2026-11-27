@@ -401,13 +401,13 @@
           <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">1. Google Gemini 2.5 Flash Vision</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-500/40">🌓 Sombras 3D</span>
+                <span class="font-bold text-white">1. Google Gemini 3.5 Flash Vision + Google Search</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-500/40">🌓 Sombras 3D + Grounding</span>
               </div>
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="geminiApiKeyInput" placeholder="Pegar Google AI Studio Key (AIza...)"
+            <input type="password" id="geminiApiKeyInput" placeholder="Pegar Google AI Studio Key (puedes separar varias con coma , para rotar cuota)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-indigo-400">
             <div id="status-gemini" class="text-[10px] text-slate-400"></div>
           </div>
@@ -416,13 +416,13 @@
           <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">2. Groq Vision (Llama 4 Scout / Maverick)</span>
+                <span class="font-bold text-white">2. Groq Vision (Qwen 3.8 / Llama 4)</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-950/80 text-orange-300 border border-orange-500/40">⚡ Similitud Local</span>
               </div>
               <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="groqApiKeyInput" placeholder="Pegar Groq API Key (gsk_...)"
+            <input type="password" id="groqApiKeyInput" placeholder="Pegar Groq API Key (gsk_... o varias separadas con coma ,)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-orange-400">
             <div id="status-groq" class="text-[10px] text-slate-400"></div>
           </div>
@@ -431,13 +431,13 @@
           <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">3. OpenRouter Vision Gratis (Gemma / Nemotron VL :free)</span>
+                <span class="font-bold text-white">3. OpenRouter Vision Gratis (Gemma 4 / Nemotron VL :free)</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">🌐 Internet + Local</span>
               </div>
               <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="openrouterApiKeyInput" placeholder="Pegar OpenRouter API Key (sk-or-v1-...)"
+            <input type="password" id="openrouterApiKeyInput" placeholder="Pegar OpenRouter API Key (sk-or-v1-... o varias con coma ,)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-emerald-400">
             <div id="status-openrouter" class="text-[10px] text-slate-400"></div>
           </div>
@@ -469,11 +469,13 @@
             <div class="pt-1 border-t border-slate-800/80 space-y-1">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <span class="font-bold text-cyan-200">5. Mapillary Street View (100% Gratis, Sin Tarjeta)</span>
-                <a href="https://www.mapillary.com/developer" target="_blank" rel="noopener noreferrer"
-                  class="text-[11px] text-cyan-400 underline">Obtener Client Token Gratis →</a>
+                <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener noreferrer"
+                  class="text-[11px] text-cyan-400 underline">Crear App → Copiar Client Token →</a>
               </div>
+              <div class="text-[9.5px] text-slate-400">Regístrate gratis con correo/OSM → Developers → Register Application → pega el <code>MLY|...</code> aquí abajo:</div>
               <input type="password" id="mapillaryApiKeyInput" placeholder="Opcional gratis: Pegar Mapillary Client Token (MLY|...)"
                 class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
+              <div id="status-mapillary" class="text-[10px] text-slate-400"></div>
             </div>
             <details class="pt-1 text-[10px] text-slate-400">
               <summary class="cursor-pointer hover:text-slate-200 font-semibold">🗺️ Google Street View / Solar (Opcional — requiere facturación Google)</summary>
@@ -523,11 +525,16 @@
                   class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-teal-400"
                   title="Slug proyecto/versión en Roboflow Universe o tu workspace (ej. hvac-detection/1)">
               </div>
-              <div class="flex items-center justify-between gap-2 pt-0.5">
+              <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
                 <div id="status-roboflow" class="text-[10px] text-slate-400"></div>
-                <button type="button" onclick="HVACApp.uploadRoboflowDataset()"
-                  class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-teal-900/70 hover:bg-teal-800 border border-teal-500/40 text-teal-200 transition"
-                  title="Sube recortes Z21 confirmados y negativos duros de Somerset como Dataset YOLO/VOC a Roboflow">🚀 Subir Dataset &amp; Entrenar</button>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <button type="button" onclick="HVACApp.retrainAndExportYolo()"
+                    class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 transition"
+                    title="Ejecuta reentrenamiento ONNX/RBF local con Minería de Negativos Duros + exporta Dataset YOLOv8 (.zip)">🧠 Reentrenar + YOLO (.zip)</button>
+                  <button type="button" onclick="HVACApp.uploadRoboflowDataset()"
+                    class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-teal-900/70 hover:bg-teal-800 border border-teal-500/40 text-teal-200 transition"
+                    title="Auto-crea proyecto privado si hace falta y sube recortes Z21 + negativos duros a Roboflow">🚀 Roboflow Upload</button>
+                </div>
               </div>
             </div>
           </div>
