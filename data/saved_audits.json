@@ -21342,10 +21342,10 @@
       "roofAreaSqFt": 136167
     },
     "hvacSummary": {
-      "totalUnits": 31,
-      "totalTonnage": 1005,
-      "estimatedPipelineValue": 2222000,
-      "annualMaintenanceContractEst": 76475,
+      "totalUnits": 32,
+      "totalTonnage": 1020,
+      "estimatedPipelineValue": 2255500,
+      "annualMaintenanceContractEst": 77875,
       "pendingCVScan": false
     },
     "imageTelemetry": {
@@ -21516,7 +21516,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 86
+        "confidence": 86,
+        "_trainedCoords": {
+          "lat": 40.552766,
+          "lon": -74.47541
+        }
       },
       {
         "id": "RTU-05",
@@ -21616,7 +21620,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 84
+        "confidence": 84,
+        "_trainedCoords": {
+          "lat": 40.552744,
+          "lon": -74.4753573
+        }
       },
       {
         "id": "RTU-07",
@@ -21664,7 +21672,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 90
+        "confidence": 90,
+        "_trainedCoords": {
+          "lat": 40.55269,
+          "lon": -74.4754796
+        }
       },
       {
         "id": "RTU-08",
@@ -21712,7 +21724,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 86
+        "confidence": 86,
+        "_trainedCoords": {
+          "lat": 40.5525791,
+          "lon": -74.4759057
+        }
       },
       {
         "id": "RTU-09",
@@ -21812,7 +21828,64 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 85
+        "confidence": 85,
+        "_trainedCoords": {
+          "lat": 40.552604,
+          "lon": -74.47575
+        }
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (11.3' \u00d7 11.1', 3F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 11.3,
+          "widthFt": 11.1,
+          "heightFt": 4.5,
+          "areaSqFt": 126.4
+        },
+        "circleRadiusFt": 8.7,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.552417,
+          "lon": -74.476003
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 83,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": false,
+        "mlProbPct": 66.4,
+        "aiConsensus": "Consenso 3/3 Roles",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol B (Similitud Local)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Carrier/Trane Std",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.552417,
+          "lon": -74.476003
+        }
       },
       {
         "id": "RTU-12",
@@ -21914,7 +21987,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 84
+        "confidence": 84,
+        "_trainedCoords": {
+          "lat": 40.552563,
+          "lon": -74.475548
+        }
       },
       {
         "id": "RTU-15",
@@ -22016,7 +22093,11 @@
         ],
         "accessoryVariant": "Hail Guard",
         "shadowFiltered": true,
-        "confidence": 93
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.5525483,
+          "lon": -74.475484
+        }
       },
       {
         "id": "RTU-17",
@@ -22069,6 +22150,59 @@
         "_trainedCoords": {
           "lat": 40.553076,
           "lon": -74.477301
+        }
+      },
+      {
+        "id": "RTU-18",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-18 (15.8' \u00d7 11.1', 6F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 15.8,
+          "widthFt": 11.1,
+          "heightFt": 4.5,
+          "areaSqFt": 174.9
+        },
+        "circleRadiusFt": 10.6,
+        "fanCount": 6,
+        "fansDetectedVisually": 6,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5526923,
+          "lon": -74.4762013
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 23,
+        "shadowVecMatch": true,
+        "mlProbPct": 53.6,
+        "aiConsensus": "Consenso 3/3 Roles",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol B (Similitud Local)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Hail Guard",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.5526923,
+          "lon": -74.4762013
         }
       },
       {
@@ -22275,7 +22409,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 91
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.5524577,
+          "lon": -74.4755196
+        }
       },
       {
         "id": "RTU-23",
@@ -22434,6 +22572,58 @@
         }
       },
       {
+        "id": "RTU-26",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-26 (17.4' \u00d7 13.1', 16F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 17.4,
+          "widthFt": 13.1,
+          "heightFt": 4.5,
+          "areaSqFt": 227.8
+        },
+        "circleRadiusFt": 12,
+        "fanCount": 16,
+        "fansDetectedVisually": 16,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5526599,
+          "lon": -74.47606
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 93,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 20.4,
+        "shadowVecMatch": false,
+        "mlProbPct": 49.4,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.5526599,
+          "lon": -74.47606
+        }
+      },
+      {
         "id": "RTU-27",
         "equipmentClass": "rtu_package",
         "confirmed": true,
@@ -22486,6 +22676,58 @@
         }
       },
       {
+        "id": "RTU-28",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-28 (17.1' \u00d7 13.7', 10F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 17.1,
+          "widthFt": 13.7,
+          "heightFt": 4.5,
+          "areaSqFt": 234.3
+        },
+        "circleRadiusFt": 12.1,
+        "fanCount": 10,
+        "fansDetectedVisually": 10,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.5528404,
+          "lon": -74.4761446
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 94,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 1,
+        "shadowVecMatch": false,
+        "mlProbPct": 46.2,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiProviders": [
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.5528404,
+          "lon": -74.4761446
+        }
+      },
+      {
         "id": "RTU-29",
         "equipmentClass": "rtu_package",
         "confirmed": true,
@@ -22531,7 +22773,11 @@
         ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": true,
-        "confidence": 82
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.5522661,
+          "lon": -74.4756722
+        }
       },
       {
         "id": "RTU-30",
@@ -22680,210 +22926,52 @@
         "estReplacementCost": 33500,
         "annualPmValue": 1400,
         "confidence": 99
+      },
+      {
+        "id": "RTU-32",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-32 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.552461,
+          "lon": -74.475988
+        },
+        "_trainedCoords": {
+          "lat": 40.552461,
+          "lon": -74.475988
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
       }
     ],
-    "pendingUnits": [
-      {
-        "id": "RTU-11",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-11 (11.3' \u00d7 11.1', 3F)",
-        "brand": "Trane",
-        "modelSeries": "Voyager Commercial",
-        "estimatedTonnage": 25,
-        "dimensions": {
-          "lengthFt": 11.3,
-          "widthFt": 11.1,
-          "heightFt": 4.5,
-          "areaSqFt": 126.4
-        },
-        "circleRadiusFt": 8.7,
-        "fanCount": 3,
-        "fansDetectedVisually": 3,
-        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.552417,
-          "lon": -74.476003
-        },
-        "estReplacementCost": 48000,
-        "annualPmValue": 1875,
-        "externalRefScore": 83,
-        "esriPersistence": true,
-        "solarDsmHeightFt": null,
-        "multiDateScore": 0.75,
-        "rowCollinear": false,
-        "axisAlignErr": null,
-        "shadowVecMatch": false,
-        "mlProbPct": 66.4,
-        "aiConsensus": "Consenso 3/3 Roles",
-        "aiProviders": [
-          "Rol A (Sombras)",
-          "Rol B (Similitud Local)",
-          "Rol C (Internet+Local)"
-        ],
-        "accessoryVariant": "Carrier/Trane Std",
-        "shadowFiltered": true,
-        "confidence": 93
-      },
-      {
-        "id": "RTU-18",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-18 (15.8' \u00d7 11.1', 6F)",
-        "brand": "AAON",
-        "modelSeries": "RN Series",
-        "estimatedTonnage": 40,
-        "dimensions": {
-          "lengthFt": 15.8,
-          "widthFt": 11.1,
-          "heightFt": 4.5,
-          "areaSqFt": 174.9
-        },
-        "circleRadiusFt": 10.6,
-        "fanCount": 6,
-        "fansDetectedVisually": 6,
-        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.5526923,
-          "lon": -74.4762013
-        },
-        "estReplacementCost": 92000,
-        "annualPmValue": 3000,
-        "externalRefScore": 85,
-        "esriPersistence": true,
-        "solarDsmHeightFt": null,
-        "multiDateScore": 0.75,
-        "rowCollinear": false,
-        "axisAlignErr": 23,
-        "shadowVecMatch": true,
-        "mlProbPct": 53.6,
-        "aiConsensus": "Consenso 3/3 Roles",
-        "aiProviders": [
-          "Rol A (Sombras)",
-          "Rol B (Similitud Local)",
-          "Rol C (Internet+Local)"
-        ],
-        "accessoryVariant": "Hail Guard",
-        "shadowFiltered": true,
-        "confidence": 93
-      },
-      {
-        "id": "RTU-26",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-26 (17.4' \u00d7 13.1', 16F)",
-        "brand": "AAON",
-        "modelSeries": "RN Series",
-        "estimatedTonnage": 40,
-        "dimensions": {
-          "lengthFt": 17.4,
-          "widthFt": 13.1,
-          "heightFt": 4.5,
-          "areaSqFt": 227.8
-        },
-        "circleRadiusFt": 12,
-        "fanCount": 16,
-        "fansDetectedVisually": 16,
-        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.5526599,
-          "lon": -74.47606
-        },
-        "estReplacementCost": 92000,
-        "annualPmValue": 3000,
-        "externalRefScore": 93,
-        "esriPersistence": true,
-        "solarDsmHeightFt": null,
-        "multiDateScore": 1,
-        "rowCollinear": false,
-        "axisAlignErr": 20.4,
-        "shadowVecMatch": false,
-        "mlProbPct": 49.4,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [
-          "Rol A (Sombras)",
-          "Rol C (Internet+Local)"
-        ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": true,
-        "confidence": 91
-      },
-      {
-        "id": "RTU-28",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-28 (17.1' \u00d7 13.7', 10F)",
-        "brand": "AAON",
-        "modelSeries": "RN Series",
-        "estimatedTonnage": 40,
-        "dimensions": {
-          "lengthFt": 17.1,
-          "widthFt": 13.7,
-          "heightFt": 4.5,
-          "areaSqFt": 234.3
-        },
-        "circleRadiusFt": 12.1,
-        "fanCount": 10,
-        "fansDetectedVisually": 10,
-        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.5528404,
-          "lon": -74.4761446
-        },
-        "estReplacementCost": 92000,
-        "annualPmValue": 3000,
-        "externalRefScore": 94,
-        "esriPersistence": true,
-        "solarDsmHeightFt": null,
-        "multiDateScore": 0.75,
-        "rowCollinear": false,
-        "axisAlignErr": 1,
-        "shadowVecMatch": false,
-        "mlProbPct": 46.2,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [
-          "Rol A (Sombras)",
-          "Rol C (Internet+Local)"
-        ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": true,
-        "confidence": 91
-      }
-    ],
+    "pendingUnits": [],
     "trainingMarkers": [],
-    "aiHitCount": 27,
+    "aiHitCount": 32,
     "manualAddedCount": 0,
     "rejectedCount": 1,
-    "pendingCount": 4,
+    "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795822649
+    "updatedAt": 1795822727
   }
 }
