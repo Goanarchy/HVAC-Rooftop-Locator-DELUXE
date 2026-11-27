@@ -17838,8 +17838,8 @@
           "Verificada mediante barrido Zoom-21 + Atlas Externo"
         ],
         "coordinates": {
-          "lat": 40.5385,
-          "lon": -74.551347
+          "lat": 40.538523,
+          "lon": -74.551356
         },
         "estReplacementCost": 92000,
         "annualPmValue": 3000,
@@ -18027,8 +18027,8 @@
           "Verificada mediante barrido Zoom-21 + Atlas Externo"
         ],
         "coordinates": {
-          "lat": 40.5385104,
-          "lon": -74.5515259
+          "lat": 40.538518,
+          "lon": -74.551528
         },
         "estReplacementCost": 92000,
         "annualPmValue": 3000,
@@ -18056,6 +18056,6 @@
     "rejectedCount": 0,
     "pendingCount": 10,
     "auditStatus": "saved",
-    "updatedAt": 1795821186
+    "updatedAt": 1795821209
   }
 }
