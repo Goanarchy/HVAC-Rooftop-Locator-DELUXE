@@ -195,7 +195,7 @@ const HVACCaptchaTrainer = {
     if (fbEl) fbEl.classList.add("hidden");
     if (gridEl) {
       gridEl.innerHTML = `
-        <div class="col-span-3 py-16 text-center text-slate-300 space-y-2">
+        <div class="col-span-full py-16 text-center text-slate-300 space-y-2">
           <div class="text-2xl animate-pulse">🛰️</div>
           <div class="text-xs font-bold">Extrayendo 9 recortes reales Zoom-21 de azoteas en Somerset NJ...</div>
           <div class="text-[11px] text-slate-400">${usePrecheck ? "Consultando pre-diagnóstico paralelo de tus IAs conectadas..." : "Preparando casos difíciles y variantes de cubierta..."}</div>
@@ -221,14 +221,14 @@ const HVACCaptchaTrainer = {
         this.renderGrid();
       } else if (gridEl) {
         this.currentItems = [];
-        gridEl.innerHTML = `<div class="col-span-3 text-center text-red-400 text-xs py-10">No se pudo generar la ronda Captcha${data.message ? `: ${data.message}` : '. Intente nuevamente.'}</div>`;
+        gridEl.innerHTML = `<div class="col-span-full text-center text-red-400 text-xs py-10">No se pudo generar la ronda Captcha${data.message ? `: ${data.message}` : '. Intente nuevamente.'}</div>`;
       }
     } catch (e) {
       if (e && e.name === "AbortError") return;
       if (seq !== this.roundSeq) return;
       if (gridEl) {
         this.currentItems = [];
-        gridEl.innerHTML = `<div class="col-span-3 text-center text-red-400 text-xs py-10">Error conectando con /api/captcha/generate-round (${e.message || 'red'}).</div>`;
+        gridEl.innerHTML = `<div class="col-span-full text-center text-red-400 text-xs py-10">Error conectando con /api/captcha/generate-round (${e.message || 'red'}).</div>`;
       }
     } finally {
       if (seq === this.roundSeq) {
@@ -338,7 +338,7 @@ const HVACCaptchaTrainer = {
     if (!gridEl) return;
 
     if (!this.currentItems.length) {
-      gridEl.innerHTML = `<div class="col-span-3 text-center text-slate-400 py-8 text-xs">Sin elementos activos. Pulse Siguiente Ronda.</div>`;
+      gridEl.innerHTML = `<div class="col-span-full text-center text-slate-400 py-8 text-xs">Sin elementos activos. Pulse Siguiente Ronda.</div>`;
       this._syncSubmitButtonState();
       return;
     }
@@ -348,8 +348,8 @@ const HVACCaptchaTrainer = {
       const imgSrc = this.showRadiometric ? item.radiometricB64 : item.rawB64;
       const negTag = this.negativeTags[idx] || "false_positive";
       const aiHint = (item.aiPreSummary || item.doubtReason)
-        ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950/90 text-indigo-200 border border-indigo-600/40 font-mono truncate max-w-[125px]" title="${item.aiPreSummary || item.doubtReason}">${item.aiPreSummary || item.doubtReason}</span>`
-        : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-950/85 text-slate-300 border border-slate-700/60 font-mono">CV: ${item.cvGuess ? 'RTU?' : 'No-RTU'}</span>`;
+        ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950/90 text-indigo-200 border border-indigo-600/40 font-mono truncate max-w-[110px]" title="${item.aiPreSummary || item.doubtReason}">${item.aiPreSummary || item.doubtReason}</span>`
+        : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-950/85 text-slate-300 border border-slate-700/60 font-mono truncate">CV: ${item.cvGuess ? 'RTU?' : 'No-RTU'}</span>`;
 
       let reportOverlay = "";
       if (this.lastRoundReport && this.lastRoundReport.details && this.lastRoundReport.details[idx]) {
@@ -368,12 +368,12 @@ const HVACCaptchaTrainer = {
              class="captcha-tile relative rounded-xl overflow-hidden cursor-pointer border-2 transition-colors bg-slate-950 ${isPos ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-700 hover:border-slate-500'}">
           <div class="relative">
             <img src="data:image/jpeg;base64,${imgSrc}" class="captcha-tile-img w-full aspect-square object-cover block" alt="Techo #${idx + 1}">
-            <div class="absolute top-1.5 left-1.5 flex items-center gap-1">
-              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-950/90 text-white border border-slate-700">#${idx + 1}</span>
+            <div class="absolute top-1.5 left-1.5 right-9 flex items-center gap-1 min-w-0">
+              <span class="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-950/90 text-white border border-slate-700">#${idx + 1}</span>
               ${aiHint}
             </div>
             <button type="button" onclick="HVACCaptchaTrainer.inspectTileZoom(${idx}, event)"
-                    class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-slate-950/85 hover:bg-cyan-700 text-cyan-300 text-[11px] flex items-center justify-center border border-slate-700"
+                    class="absolute top-1.5 right-1.5 w-7 h-7 sm:w-6 sm:h-6 rounded-full bg-slate-950/90 hover:bg-cyan-700 text-cyan-300 text-xs sm:text-[11px] flex items-center justify-center border border-slate-700"
                     title="Ver Zoom 21 + Capa Radiométrica lado a lado">🔍</button>
             <div class="captcha-pos-banner ${isPos ? '' : 'hidden'} absolute bottom-1.5 left-1.5 right-1.5 bg-emerald-600/95 text-white text-[10px] font-extrabold px-2 py-1 rounded-lg flex items-center justify-between shadow-lg pointer-events-none">
               <span>✓ UNIDAD PAQUETE</span>
@@ -381,25 +381,25 @@ const HVACCaptchaTrainer = {
             </div>
           </div>
 
-          <div class="captcha-tile-footer p-1.5 bg-slate-950/95 border-t border-slate-800">
+          <div class="captcha-tile-footer p-2 sm:p-1.5 bg-slate-950/95 border-t border-slate-800">
             <div class="captcha-pos-footer ${isPos ? '' : 'hidden'} space-y-1">
-              <div class="flex items-center justify-between text-[9px] text-emerald-300 font-semibold">
+              <div class="flex items-center justify-between text-[10px] sm:text-[9px] text-emerald-300 font-semibold">
                 <span class="truncate max-w-[115px]">${item.buildingName || 'Azotea'}</span>
                 <span>✓ Marcada RTU</span>
               </div>
-              <div class="text-[9px] text-slate-400">Clic nuevamente para desmarcar</div>
+              <div class="text-[9px] text-slate-400">Toca nuevamente para desmarcar</div>
               ${reportOverlay}
             </div>
-            <div class="captcha-neg-footer ${isPos ? 'hidden' : ''} space-y-1">
-              <div class="flex items-center justify-between text-[9px] text-slate-400">
-                <span class="truncate max-w-[95px]">${item.buildingName || 'Azotea'}</span>
-                <span class="captcha-neg-label text-slate-300 font-semibold">${this._getNegativeLabel(negTag)}</span>
+            <div class="captcha-neg-footer ${isPos ? 'hidden' : ''} space-y-1.5 sm:space-y-1">
+              <div class="flex items-center justify-between gap-1 text-[10px] sm:text-[9px] text-slate-400">
+                <span class="truncate min-w-0">${item.buildingName || 'Azotea'}</span>
+                <span class="captcha-neg-label shrink-0 text-slate-300 font-semibold">${this._getNegativeLabel(negTag)}</span>
               </div>
-              <div class="flex gap-1 flex-wrap" onclick="event.stopPropagation()">
-                <button type="button" data-tag="skylight" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'skylight', event)" class="captcha-neg-tag-btn px-1.5 py-0.5 rounded text-[9px] ${tagBtnCls('skylight')}">Tragaluz</button>
-                <button type="button" data-tag="shadow" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'shadow', event)" class="captcha-neg-tag-btn px-1.5 py-0.5 rounded text-[9px] ${tagBtnCls('shadow')}">Sombra</button>
-                <button type="button" data-tag="exhaust_fan" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'exhaust_fan', event)" class="captcha-neg-tag-btn px-1.5 py-0.5 rounded text-[9px] ${tagBtnCls('exhaust_fan')}">Fan</button>
-                <button type="button" data-tag="roof_seam" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'roof_seam', event)" class="captcha-neg-tag-btn px-1.5 py-0.5 rounded text-[9px] ${tagBtnCls('roof_seam')}">Costura</button>
+              <div class="flex gap-1.5 sm:gap-1 flex-wrap" onclick="event.stopPropagation()">
+                <button type="button" data-tag="skylight" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'skylight', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('skylight')}">Tragaluz</button>
+                <button type="button" data-tag="shadow" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'shadow', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('shadow')}">Sombra</button>
+                <button type="button" data-tag="exhaust_fan" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'exhaust_fan', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('exhaust_fan')}">Fan</button>
+                <button type="button" data-tag="roof_seam" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'roof_seam', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('roof_seam')}">Costura</button>
               </div>
               ${reportOverlay}
             </div>

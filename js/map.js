@@ -361,6 +361,10 @@ const HVACMapManager = {
     } else {
       this.renderRTUMarkers();
     }
+    if (window.innerWidth <= 767) {
+      const vp = document.querySelector('.map-viewport-container');
+      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   },
 
   /**
@@ -786,7 +790,40 @@ const HVACMapManager = {
     if (!this.activeBuilding || !Array.isArray(this.activeBuilding.preAuditRTUs)) return;
     const u = this.activeBuilding.preAuditRTUs.find(item => item.id === unitId);
     if (!u || !u.coordinates) return;
+    if (window.innerWidth <= 767) {
+      const vp = document.querySelector('.map-viewport-container');
+      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
     this._focusUnitLatLng(u.coordinates.lat, u.coordinates.lon);
+  },
+
+  showGpsLocation(lat, lon, accuracyM = 18) {
+    if (!this.map) return;
+    if (this._gpsLayerGroup) {
+      this._gpsLayerGroup.clearLayers();
+    } else {
+      this._gpsLayerGroup = L.layerGroup().addTo(this.map);
+    }
+    L.circle([lat, lon], {
+      radius: Math.max(8, Math.min(80, accuracyM || 18)),
+      color: '#38bdf8',
+      weight: 1.5,
+      fillColor: '#0284c7',
+      fillOpacity: 0.16,
+      interactive: false
+    }).addTo(this._gpsLayerGroup);
+    L.circleMarker([lat, lon], {
+      radius: 7,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#0ea5e9',
+      fillOpacity: 1
+    }).bindPopup('<strong>📍 Tu Ubicación GPS Actual</strong>').addTo(this._gpsLayerGroup);
+    this.map.setView([lat, lon], 20, { animate: true });
+    if (window.innerWidth <= 767) {
+      const vp = document.querySelector('.map-viewport-container');
+      if (vp) vp.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   },
 
   updateUnitInPlace(u) {

@@ -2109,6 +2109,36 @@ const HVACApp = {
 
     if (prev) prev.style.visibility = this.wizardStep > 1 ? 'visible' : 'hidden';
     if (next) next.textContent = this.wizardStep < 4 ? 'Siguiente →' : '✅ Comenzar Auditoría';
+  },
+
+  scrollToMobileSection(section) {
+    const mapSel = section === 'map'
+      ? '.map-viewport-container'
+      : (section === 'drawer' ? '#prospectDrawerContent' : '.sidebar-buildings');
+    const el = document.querySelector(mapSel);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  },
+
+  locateUserOnMap() {
+    if (!navigator.geolocation) {
+      HVACMapManager._showToast('⚠️ Tu navegador o teléfono no soporta geolocalización.');
+      return;
+    }
+    HVACMapManager._showToast('📍 Obteniendo tu ubicación GPS precisa...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude, accuracy } = pos.coords;
+        HVACMapManager.showGpsLocation(latitude, longitude, accuracy);
+        HVACMapManager._showToast(`📍 GPS activo (±${Math.round(accuracy || 10)}m) — seleccionando techo cercano...`);
+        this.selectAreaOnMap(latitude, longitude);
+      },
+      (err) => {
+        HVACMapManager._showToast(`⚠️ No se pudo obtener GPS (${err.message || 'permiso denegado'}).`);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+    );
   }
 };
 

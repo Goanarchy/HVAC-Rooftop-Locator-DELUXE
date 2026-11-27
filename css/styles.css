@@ -757,16 +757,20 @@ body {
   body {
     overflow-y: auto !important;
     overflow-x: hidden !important;
+    padding-bottom: 62px;
+  }
+  button, .tool-btn, .filter-chip, .captcha-tile, .rtu-circle-ctrl {
+    touch-action: manipulation;
   }
   .app-header {
     height: auto;
-    min-height: 54px;
-    padding: 8px 12px;
+    min-height: 52px;
+    padding: 6px 12px;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
   }
   .app-header h1 {
-    font-size: 14px;
+    font-size: 13.5px;
   }
   .app-header p {
     display: none;
@@ -774,14 +778,14 @@ body {
   .main-container {
     flex-direction: column;
     height: auto;
-    min-height: calc(100vh - 54px);
+    min-height: calc(100vh - 52px);
     overflow: visible;
   }
   .map-viewport-container {
     order: 1;
     width: 100%;
-    height: 52vh;
-    min-height: 320px;
+    height: 54vh;
+    min-height: 360px;
     flex: none;
   }
   .drawer-prospect {
@@ -795,26 +799,47 @@ body {
   .sidebar-buildings {
     order: 3;
     width: 100%;
-    height: 55vh;
-    min-height: 320px;
+    height: 58vh;
+    min-height: 340px;
     border-right: none;
     border-top: 1px solid var(--border-color);
   }
   .map-floating-toolbar {
-    top: 8px;
-    left: 8px;
-    max-width: calc(100% - 16px);
+    top: 6px;
+    left: 6px;
+    max-width: calc(100% - 12px);
     gap: 4px;
-    padding: 5px 6px;
+    padding: 4px 6px;
   }
-  .btn-isolated-scan {
-    min-width: 170px;
-    padding: 8px 14px;
+  #aiTrainingCounterPill {
+    display: none !important;
+  }
+  #workflowTargetBadge {
+    max-width: 118px;
+  }
+  .tool-btn {
+    padding: 5px 8px;
     font-size: 11px;
   }
+  #mapToolsPopover {
+    left: 0;
+    right: auto;
+    width: min(295px, calc(100vw - 24px));
+  }
+  .isolated-scan-bar {
+    bottom: 12px;
+  }
+  .btn-isolated-scan {
+    min-width: 175px;
+    padding: 9px 16px;
+    font-size: 11.5px;
+  }
   .modal-card {
-    width: 96vw;
+    width: 97vw;
     max-height: 92vh;
+  }
+  .modal-header {
+    padding: 12px 14px;
   }
   .modal-body {
     padding: 12px;

@@ -3,7 +3,12 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
   <title>HVAC Rooftop Locator DELUXE v1.0 — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
@@ -144,6 +149,13 @@
           title="Encierra unidades no detectadas o marca ventiladores/tragaluces para entrenar la IA">
           <span>⭕</span>
           <span>+ Círculo</span>
+        </button>
+
+        <button id="toolBtnGpsLocate" onclick="event.stopPropagation(); HVACApp.locateUserOnMap()"
+          class="tool-btn bg-sky-900/40 hover:bg-sky-800/60 text-sky-200 border border-sky-500/40"
+          title="Centrar mapa en tu ubicación GPS actual y seleccionar edificio cercano">
+          <span>📍</span>
+          <span class="hidden sm:inline">Mi GPS</span>
         </button>
 
         <button id="toolBtnSaveAudit" onclick="event.stopPropagation(); HVACApp.saveCurrentBuildingAudit()"
@@ -612,8 +624,8 @@
           class="hidden bg-emerald-950/40 border border-emerald-600/50 rounded-xl px-3.5 py-2"></div>
         <div id="captchaZoomPreviewBox" class="hidden bg-slate-900/95 border border-cyan-600/50 rounded-xl p-3"></div>
 
-        <!-- Cuadrícula 3x3 Captcha -->
-        <div id="captchaGridContainer" class="grid grid-cols-3 gap-2.5">
+        <!-- Cuadrícula 3x3 Captcha (2 cols en móvil para mayor claridad táctil, 3 cols en tablet/PC) -->
+        <div id="captchaGridContainer" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <!-- Renderizado por HVACCaptchaTrainer -->
         </div>
 
@@ -626,6 +638,31 @@
       </div>
     </div>
   </div>
+
+  <!-- Barra inferior rápida exclusiva para móvil -->
+  <nav id="mobileQuickNav"
+    class="md:hidden fixed bottom-0 left-0 right-0 z-[1200] bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1.5 py-1.5 grid grid-cols-5 gap-1 select-none">
+    <button type="button" onclick="HVACApp.scrollToMobileSection('map')"
+      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-cyan-300">
+      <span class="text-sm leading-none">🗺️</span><span>Mapa</span>
+    </button>
+    <button type="button" onclick="HVACApp.scrollToMobileSection('drawer')"
+      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-emerald-300">
+      <span class="text-sm leading-none">📋</span><span>Equipos</span>
+    </button>
+    <button type="button" onclick="HVACApp.scrollToMobileSection('buildings')"
+      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-slate-200">
+      <span class="text-sm leading-none">🏢</span><span>Lista</span>
+    </button>
+    <button type="button" onclick="HVACApp.locateUserOnMap()"
+      class="flex flex-col items-center justify-center py-1 rounded-lg bg-sky-950/80 active:bg-sky-900 text-[10px] font-bold text-sky-300 border border-sky-700/40">
+      <span class="text-sm leading-none">📍</span><span>Mi GPS</span>
+    </button>
+    <button type="button" onclick="HVACCaptchaTrainer.openModal()"
+      class="flex flex-col items-center justify-center py-1 rounded-lg bg-amber-950/80 active:bg-amber-900 text-[10px] font-bold text-amber-300 border border-amber-700/40">
+      <span class="text-sm leading-none">🧩</span><span>Entrenar</span>
+    </button>
+  </nav>
 
   <!-- Scripts de la Aplicación -->
   <script src="data/somerset_buildings.js"></script>
