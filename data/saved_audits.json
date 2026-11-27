@@ -7780,8 +7780,8 @@
     "hvacSummary": {
       "totalUnits": 26,
       "totalTonnage": 543.5,
-      "estimatedPipelineValue": 1175500,
-      "annualMaintenanceContractEst": 43513,
+      "estimatedPipelineValue": 1176000,
+      "annualMaintenanceContractEst": 43788,
       "pendingCVScan": false
     },
     "imageTelemetry": {
@@ -8005,43 +8005,6 @@
         }
       },
       {
-        "id": "RTU-25",
-        "equipmentClass": "rtu_package",
-        "confirmed": true,
-        "label": "RTU-25 (C\u00edrculo Confirmado Manual)",
-        "brand": "Carrier",
-        "modelSeries": "WeatherMaster 48HC",
-        "estimatedTonnage": 15,
-        "dimensions": {
-          "lengthFt": 10.5,
-          "widthFt": 5.8,
-          "heightFt": 4.3,
-          "areaSqFt": 60.9
-        },
-        "circleRadiusFt": 6.5,
-        "fanCount": 2,
-        "fansDetectedVisually": 2,
-        "fanLayout": "2 Ventiladores axiales longitudinales",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 12,
-        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Marcada manualmente con c\u00edrculo verde sobre azotea"
-        ],
-        "coordinates": {
-          "lat": 40.537243,
-          "lon": -74.542429
-        },
-        "estReplacementCost": 33500,
-        "annualPmValue": 1400,
-        "confidence": 99,
-        "_trainedCoords": {
-          "lat": 40.537243,
-          "lon": -74.542429
-        }
-      },
-      {
         "id": "RTU-27",
         "equipmentClass": "rtu_package",
         "confirmed": true,
@@ -8224,43 +8187,6 @@
         "_trainedCoords": {
           "lat": 40.537606,
           "lon": -74.541757
-        }
-      },
-      {
-        "id": "RTU-25",
-        "equipmentClass": "rtu_package",
-        "confirmed": true,
-        "label": "RTU-25 (C\u00edrculo Confirmado Manual)",
-        "brand": "Carrier",
-        "modelSeries": "WeatherMaster 48HC",
-        "estimatedTonnage": 15,
-        "dimensions": {
-          "lengthFt": 10.5,
-          "widthFt": 5.8,
-          "heightFt": 4.3,
-          "areaSqFt": 60.9
-        },
-        "circleRadiusFt": 6.5,
-        "fanCount": 2,
-        "fansDetectedVisually": 2,
-        "fanLayout": "2 Ventiladores axiales longitudinales",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 12,
-        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Marcada manualmente con c\u00edrculo verde sobre azotea"
-        ],
-        "coordinates": {
-          "lat": 40.53772,
-          "lon": -74.542234
-        },
-        "estReplacementCost": 33500,
-        "annualPmValue": 1400,
-        "confidence": 99,
-        "_trainedCoords": {
-          "lat": 40.53772,
-          "lon": -74.542234
         }
       },
       {
@@ -8680,6 +8606,117 @@
         "estReplacementCost": 33500,
         "annualPmValue": 1400,
         "confidence": 99
+      },
+      {
+        "id": "RTU-24",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-24 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.537228,
+          "lon": -74.542321
+        },
+        "_trainedCoords": {
+          "lat": 40.537228,
+          "lon": -74.542321
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-25",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-25 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.537242,
+          "lon": -74.542426
+        },
+        "_trainedCoords": {
+          "lat": 40.537242,
+          "lon": -74.542426
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-26",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-26 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.537723,
+          "lon": -74.542226
+        },
+        "_trainedCoords": {
+          "lat": 40.537723,
+          "lon": -74.542226
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
       }
     ],
     "pendingUnits": [
@@ -8799,54 +8836,15 @@
         "accessoryVariant": "Gabinete Est\u00e1ndar",
         "shadowFiltered": false,
         "confidence": 97
-      },
-      {
-        "id": "RTU-25",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-25 (10.9' \u00d7 8.8', 2F)",
-        "brand": "Carrier",
-        "modelSeries": "WeatherMaster 48HC",
-        "estimatedTonnage": 15,
-        "dimensions": {
-          "lengthFt": 10.9,
-          "widthFt": 8.8,
-          "heightFt": 4.5,
-          "areaSqFt": 95.8
-        },
-        "circleRadiusFt": 7.7,
-        "fanCount": 2,
-        "fansDetectedVisually": 2,
-        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
-        "refrigerant": "R-410A (AIM Act Sunset)",
-        "ageYears": 13,
-        "conditionTier": "Tier 3: Pendiente de Confirmaci\u00f3n Visual",
-        "replacementUrgency": "Alta",
-        "visualDefects": [
-          "Verificada mediante barrido Zoom-21 + Atlas Externo"
-        ],
-        "coordinates": {
-          "lat": 40.537234,
-          "lon": -74.542329
-        },
-        "estReplacementCost": 33000,
-        "annualPmValue": 1125,
-        "externalRefScore": 86,
-        "esriPersistence": true,
-        "aiConsensus": null,
-        "aiProviders": [],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": false,
-        "confidence": 96
       }
     ],
     "trainingMarkers": [],
-    "aiHitCount": 22,
+    "aiHitCount": 23,
     "manualAddedCount": 0,
-    "rejectedCount": 1,
-    "pendingCount": 4,
+    "rejectedCount": 2,
+    "pendingCount": 3,
     "auditStatus": "saved",
-    "updatedAt": 1795821038
+    "updatedAt": 1795821083
   },
   "somerset-pierce-270-test": {
     "buildingId": "somerset-pierce-270-test",
