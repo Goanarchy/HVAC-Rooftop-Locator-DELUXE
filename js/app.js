@@ -1765,27 +1765,51 @@ const HVACApp = {
     const modal = document.getElementById("geminiAiModal");
     const keys = this.getStoredAiKeys();
     const sup = this.getStoredSupportKeys();
-    const gEl = document.getElementById("geminiApiKeyInput");
-    const grEl = document.getElementById("groqApiKeyInput");
-    const orEl = document.getElementById("openrouterApiKeyInput");
-    const miEl = document.getElementById("mistralApiKeyInput");
+    const srvPrimary = new Set(this.activeStats?.serverAiProviders || []);
+    const srvSupport = new Set(this.activeStats?.supportProviders || []);
+    const fieldMap = [
+      ["geminiApiKeyInput", "gemini", keys.gemini, true],
+      ["groqApiKeyInput", "groq", keys.groq, true],
+      ["openrouterApiKeyInput", "openrouter", keys.openrouter, true],
+      ["mistralApiKeyInput", "mistral", keys.mistral, true],
+      ["moondreamApiKeyInput", "moondream", sup.moondream, false],
+      ["roboflowApiKeyInput", "roboflow", sup.roboflow, false]
+    ];
+    fieldMap.forEach(([elId, prov, localVal, isPrimary]) => {
+      const el = document.getElementById(elId);
+      if (el) {
+        if (!el.dataset.origPlaceholder) el.dataset.origPlaceholder = el.placeholder || "";
+        const inServer = isPrimary ? srvPrimary.has(prov) : srvSupport.has(prov);
+        el.value = localVal || "";
+        el.placeholder = (!localVal && inServer)
+          ? "🔒 Activa en servidor (compartida con móvil)"
+          : el.dataset.origPlaceholder;
+      }
+      const stEl = document.getElementById(`status-${prov}`);
+      if (stEl && !localVal && (isPrimary ? srvPrimary.has(prov) : srvSupport.has(prov))) {
+        stEl.className = "text-[10px] text-emerald-400 font-semibold";
+        stEl.textContent = "✅ Activa en Bóveda del Servidor (lista para móvil)";
+      }
+    });
     const mpEl = document.getElementById("mapsApiKeyInput");
-    const mdEl = document.getElementById("moondreamApiKeyInput");
-    const rfEl = document.getElementById("roboflowApiKeyInput");
     const rfmEl = document.getElementById("roboflowModelInput");
-    if (gEl) gEl.value = keys.gemini;
-    if (grEl) grEl.value = keys.groq;
-    if (orEl) orEl.value = keys.openrouter;
-    if (miEl) miEl.value = keys.mistral;
     if (mpEl) mpEl.value = this.getStoredMapsKey();
-    if (mdEl) mdEl.value = sup.moondream;
-    if (rfEl) rfEl.value = sup.roboflow;
     if (rfmEl) rfmEl.value = sup.roboflowModel;
 
-    const count = Object.values(keys).filter(Boolean).length;
-    const supCount = (sup.moondream ? 1 : 0) + (sup.roboflow ? 1 : 0);
+    const totalPrimary = new Set([
+      ...Object.keys(keys).filter(k => keys[k]),
+      ...srvPrimary
+    ]).size;
+    const totalSupport = new Set([
+      ...(sup.moondream ? ["moondream"] : []),
+      ...(sup.roboflow ? ["roboflow"] : []),
+      ...srvSupport
+    ]).size;
     const sumEl = document.getElementById("multiAiSummaryBadge");
-    if (sumEl) sumEl.textContent = `${count} Roles IA${supCount > 0 ? ` + ${supCount} Soporte` : ''}`;
+    if (sumEl) {
+      const srvTag = Object.values(keys).some(Boolean) ? "" : (totalPrimary > 0 ? " • Servidor" : "");
+      sumEl.textContent = `${totalPrimary} Roles IA${totalSupport > 0 ? ` + ${totalSupport} Soporte` : ''}${srvTag}`;
+    }
     this.refreshActiveLearningStats();
     if (modal) modal.classList.add("open");
   },
@@ -1829,7 +1853,7 @@ const HVACApp = {
             roboflow,
             roboflow_model: roboflowModel,
             maps: mapsKey,
-            replace: true
+            replace: false
           })
         });
         if (!syncResp.ok) {
