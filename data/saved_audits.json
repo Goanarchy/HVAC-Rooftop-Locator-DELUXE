@@ -53617,5 +53617,98 @@
     "pendingCount": 0,
     "auditStatus": "saved",
     "updatedAt": 1795887131
+  },
+  "area-40.53419--74.47705": {
+    "buildingId": "area-40.53419--74.47705",
+    "osm_id": null,
+    "name": "\u00c1rea Seleccionada (40.53419, -74.47705)",
+    "badge": "\u00c1REA AUDITABLE",
+    "address": "Coordenadas 40.53419, -74.47705",
+    "coordinates": {
+      "lat": 40.53418753568781,
+      "lon": -74.47704993188383
+    },
+    "roofPolygon": null,
+    "roofPartsPolygons": null,
+    "innerPolygons": [],
+    "contact": {
+      "phone": "Pendiente de escaneo",
+      "altPhone": "N/D",
+      "email": "Pendiente de escaneo",
+      "website": "",
+      "propertyManager": "Administrador / Due\u00f1o (Por consultar)",
+      "decisionMakerTitle": "Operaciones / Mantenimiento",
+      "leasingCompany": "Propiedad Identificada en Mapa",
+      "sources": [],
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
+        "needsHumanReview": false,
+        "warnings": []
+      },
+      "fieldProvenance": {},
+      "conflictSources": [],
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795895053,
+          "fetchedAtIso": "2026-11-28T19:44:13Z"
+        }
+      ]
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "fieldProvenance": {},
+    "conflictSources": [],
+    "licenseMatrix": [
+      {
+        "source": "OSM Building",
+        "license": "ODbL 1.0 (Share-Alike)",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795895053,
+        "fetchedAtIso": "2026-11-28T19:44:13Z"
+      }
+    ],
+    "buildingMetrics": {
+      "yearBuilt": 2005,
+      "totalSqFt": 25000,
+      "roofSqFt": 22000,
+      "roofMembrane": "Por delimitar"
+    },
+    "hvacSummary": {
+      "totalUnits": null,
+      "totalTonnage": null,
+      "tonnageRange": null,
+      "capacityText": "Sin medir (proxy)",
+      "estimatedPipelineValue": null,
+      "annualMaintenanceContractEst": null,
+      "pendingCVScan": true,
+      "capacityMethod": "N3",
+      "capacityStatus": "suggested"
+    },
+    "imageTelemetry": null,
+    "evidenceSnapshot": null,
+    "isHoldout": false,
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "trainingMarkers": [],
+    "aiHitCount": 0,
+    "manualAddedCount": 0,
+    "rejectedCount": 0,
+    "pendingCount": 0,
+    "auditStatus": "saved",
+    "updatedAt": 1795895053
   }
 }
