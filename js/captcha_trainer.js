@@ -146,10 +146,11 @@ const HVACCaptchaTrainer = {
 
       const atlasWrap = document.getElementById("captchaGoldenAtlasPreview");
       if (atlasWrap) {
-        if (data.atlasPreviewB64) {
+        const atlasSrc = data.atlasUrl ? `${data.atlasUrl}?t=${Date.now()}` : (data.atlasPreviewB64 ? `data:image/jpeg;base64,${data.atlasPreviewB64}` : "");
+        if (atlasSrc) {
           atlasWrap.innerHTML = `
             <div class="text-[10px] text-slate-400 mb-1">Referencias reales inyectadas en tiempo real a Gemini, Groq, OpenRouter y Mistral:</div>
-            <img src="data:image/jpeg;base64,${data.atlasPreviewB64}" class="w-full rounded-lg border border-slate-700" alt="Atlas Visual Dorado Multi-IA">
+            <img src="${atlasSrc}" class="w-full rounded-lg border border-slate-700" alt="Atlas Visual Dorado Multi-IA">
           `;
         } else {
           atlasWrap.innerHTML = `<div class="text-[11px] text-slate-400">Completa tu primera ronda Captcha para generar el Atlas Visual Dorado compartido con las IAs.</div>`;

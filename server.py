@@ -10408,23 +10408,15 @@ def get_captcha_stats_payload():
             "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
         }
 
-    atlas_b64 = ""
     src_atlas = GOLDEN_ATLAS_FILE if os.path.exists(GOLDEN_ATLAS_FILE) else VAULT_ATLAS_FILE
-    if not os.path.exists(src_atlas):
-        build_golden_fewshot_strip()
-        src_atlas = GOLDEN_ATLAS_FILE if os.path.exists(GOLDEN_ATLAS_FILE) else VAULT_ATLAS_FILE
-    if os.path.exists(src_atlas):
-        try:
-            with open(src_atlas, "rb") as f:
-                atlas_b64 = base64.b64encode(f.read()).decode("ascii")
-        except Exception:
-            atlas_b64 = ""
+    has_atlas = bool(src_atlas and os.path.isfile(src_atlas))
 
     return {
         "status": "success",
         **snap,
-        "vaultPath": PERSISTENT_VAULT_DIR,
-        "atlasPreviewB64": atlas_b64
+        "vaultPath": os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or "HVAC_Somerset_AI_Memory",
+        "hasAtlas": has_atlas,
+        "atlasUrl": "/api/captcha/atlas.jpg" if has_atlas else "",
     }
 
 
@@ -11919,6 +11911,22 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/captcha/stats":
             self._send_json(200, get_captcha_stats_payload())
+            return
+
+        if parsed.path == "/api/captcha/atlas.jpg":
+            src_atlas = GOLDEN_ATLAS_FILE if os.path.isfile(GOLDEN_ATLAS_FILE) else VAULT_ATLAS_FILE
+            if os.path.isfile(src_atlas):
+                with open(src_atlas, "rb") as af:
+                    abytes = af.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(abytes)))
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self._write_safe(abytes)
+            else:
+                self._send_json(404, {"status": "error", "message": "Atlas visual dorado no disponible"})
             return
 
         if parsed.path == "/api/active-learn/download-yolo.zip":
