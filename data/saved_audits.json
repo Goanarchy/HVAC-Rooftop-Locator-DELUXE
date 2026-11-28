@@ -33149,5 +33149,1802 @@
     "pendingCount": 1,
     "auditStatus": "saved",
     "updatedAt": 1795840922
+  },
+  "somerset-cottontail-55": {
+    "buildingId": "somerset-cottontail-55",
+    "osm_id": 998933370,
+    "name": "Cottontail Pharma Cold Storage & Distribution",
+    "badge": "Pharma Cold Chain",
+    "address": "55 Cottontail Ln",
+    "coordinates": {
+      "lat": 40.547671,
+      "lon": -74.545129
+    },
+    "roofPolygon": [
+      [
+        40.546325,
+        -74.545305
+      ],
+      [
+        40.547626,
+        -74.544985
+      ],
+      [
+        40.547585,
+        -74.544696
+      ],
+      [
+        40.547876,
+        -74.544624
+      ],
+      [
+        40.547909,
+        -74.544858
+      ],
+      [
+        40.548201,
+        -74.544787
+      ],
+      [
+        40.548259,
+        -74.545198
+      ],
+      [
+        40.548323,
+        -74.545182
+      ],
+      [
+        40.54834,
+        -74.5453
+      ],
+      [
+        40.54828,
+        -74.545314
+      ],
+      [
+        40.548283,
+        -74.545332
+      ],
+      [
+        40.546395,
+        -74.545797
+      ],
+      [
+        40.546325,
+        -74.545305
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.546325,
+          -74.545305
+        ],
+        [
+          40.547626,
+          -74.544985
+        ],
+        [
+          40.547585,
+          -74.544696
+        ],
+        [
+          40.547876,
+          -74.544624
+        ],
+        [
+          40.547909,
+          -74.544858
+        ],
+        [
+          40.548201,
+          -74.544787
+        ],
+        [
+          40.548259,
+          -74.545198
+        ],
+        [
+          40.548323,
+          -74.545182
+        ],
+        [
+          40.54834,
+          -74.5453
+        ],
+        [
+          40.54828,
+          -74.545314
+        ],
+        [
+          40.548283,
+          -74.545332
+        ],
+        [
+          40.546395,
+          -74.545797
+        ],
+        [
+          40.546325,
+          -74.545305
+        ]
+      ],
+      [
+        [
+          40.548207,
+          -74.544954
+        ],
+        [
+          40.548186,
+          -74.544809
+        ],
+        [
+          40.547905,
+          -74.544879
+        ],
+        [
+          40.547869,
+          -74.544632
+        ],
+        [
+          40.547585,
+          -74.544703
+        ],
+        [
+          40.547693,
+          -74.545454
+        ],
+        [
+          40.548259,
+          -74.545314
+        ],
+        [
+          40.548207,
+          -74.544954
+        ]
+      ],
+      [
+        [
+          40.546746,
+          -74.544975
+        ],
+        [
+          40.546776,
+          -74.54508
+        ],
+        [
+          40.546833,
+          -74.545051
+        ],
+        [
+          40.546803,
+          -74.544947
+        ],
+        [
+          40.546746,
+          -74.544975
+        ]
+      ],
+      [
+        [
+          40.54638,
+          -74.545193
+        ],
+        [
+          40.546369,
+          -74.545071
+        ],
+        [
+          40.546313,
+          -74.54508
+        ],
+        [
+          40.546324,
+          -74.545202
+        ],
+        [
+          40.54638,
+          -74.545193
+        ]
+      ],
+      [
+        [
+          40.546316,
+          -74.54537
+        ],
+        [
+          40.546276,
+          -74.54508
+        ],
+        [
+          40.54621,
+          -74.545096
+        ],
+        [
+          40.546272,
+          -74.54538
+        ],
+        [
+          40.546316,
+          -74.54537
+        ]
+      ],
+      [
+        [
+          40.546209,
+          -74.545572
+        ],
+        [
+          40.546148,
+          -74.545663
+        ],
+        [
+          40.546163,
+          -74.545681
+        ],
+        [
+          40.546148,
+          -74.545703
+        ],
+        [
+          40.546165,
+          -74.545723
+        ],
+        [
+          40.546182,
+          -74.545699
+        ],
+        [
+          40.546211,
+          -74.545733
+        ],
+        [
+          40.546295,
+          -74.545574
+        ],
+        [
+          40.546238,
+          -74.545508
+        ],
+        [
+          40.546209,
+          -74.545572
+        ]
+      ]
+    ],
+    "innerPolygons": [],
+    "contact": {
+      "phone": "(732) 873-6200",
+      "altPhone": "(732) 873-6218",
+      "email": "coldchain.facilities@cottontail-pharma.com",
+      "website": "https://www.cottontail-pharmalogistics.com",
+      "propertyManager": "Raymond Sterling",
+      "decisionMakerTitle": "Senior Director of Global Cold Chain Infrastructure",
+      "leasingCompany": "CenterPoint Properties",
+      "parcel": {
+        "pamsPin": "1808_517.06_9.01",
+        "pclMun": "1808",
+        "block": "517.06",
+        "lot": "9.01",
+        "munName": "Franklin Twp",
+        "propLoc": "400 CAMPUS DR",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "1SBL",
+        "facName": "",
+        "netValue": 28000000,
+        "impValue": 25000000,
+        "landValue": 3000000,
+        "lastYrTax": 509040,
+        "calcAcre": 6.529,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "Book 07584 / P\u00e1g 02301",
+        "lastSale": "$1 (2013-09-20)",
+        "mailAddress": "400 CAMPUS DR SOMERSET, NJ 08873",
+        "zoning": "M-1",
+        "annualTax": 570640,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "streetPhotosCount": 0,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.547671,-74.545129",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Cottontail%20Pharma%20Cold%20Storage%20%26%20Distribution%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "fieldProvenance": {
+        "address": {
+          "source": "NJOGIS Catastro MOD-IV",
+          "rank": 100,
+          "value": "400 Campus Dr",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV",
+            "US Census"
+          ]
+        },
+        "name": {
+          "source": "Overpass POIs",
+          "rank": 60,
+          "value": "Cottontail Pharma Cold Storage & Distribution",
+          "allSources": [
+            "Overpass POIs"
+          ]
+        }
+      },
+      "conflictSources": [
+        {
+          "field": "address",
+          "winner": {
+            "value": "400 Campus Dr",
+            "source": "NJOGIS Catastro MOD-IV",
+            "rank": 100
+          },
+          "alternative": {
+            "value": "128 Cottontail Lane",
+            "source": "Nominatim",
+            "rank": 58
+          }
+        },
+        {
+          "field": "name",
+          "winner": {
+            "value": "Cottontail Pharma Cold Storage & Distribution",
+            "source": "Overpass POIs",
+            "rank": 60
+          },
+          "alternative": {
+            "value": "Campus Drive",
+            "source": "Photon",
+            "rank": 50
+          }
+        }
+      ],
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin datos de contacto",
+        "independentSourcesCount": 2,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [],
+        "websiteSources": [],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "mxVerified": false,
+        "needsHumanReview": false,
+        "llmOnlyFields": [],
+        "warnings": []
+      },
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795841641,
+          "fetchedAtIso": "2026-11-28T04:54:01Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795841641,
+          "fetchedAtIso": "2026-11-28T04:54:01Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841641,
+          "fetchedAtIso": "2026-11-28T04:54:01Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841641,
+          "fetchedAtIso": "2026-11-28T04:54:01Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841641,
+          "fetchedAtIso": "2026-11-28T04:54:01Z"
+        }
+      ],
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "NJParcels Clerk/Tax"
+      ]
+    },
+    "buildingMetrics": {
+      "yearBuilt": 2005,
+      "lastHvacUpgrade": 2017,
+      "totalSqFt": 175000,
+      "roofSqFt": 150299,
+      "roofMembrane": "TPO Blanco de Alto Rendimiento T\u00e9rmico",
+      "stories": 1,
+      "coolingLoadRuleOfThumb": "1 Ton por cada 180 sq ft en c\u00e1maras fr\u00edas controladas",
+      "targetTotalTonnage": 340,
+      "roofAreaSqFt": 150299
+    },
+    "hvacSummary": {
+      "totalUnits": 13,
+      "totalTonnage": 200,
+      "averageAgeYears": 14,
+      "criticalUnitsCount": 1,
+      "legacyRefrigerantCount": 3,
+      "estimatedPipelineValue": 444200,
+      "annualMaintenanceContractEst": 17040,
+      "pendingCVScan": false
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 34,
+      "blurScore": 529.8,
+      "dynamicRange": 130,
+      "correctionApplied": false,
+      "roofMaterial": "TPO_WHITE",
+      "roofAxesDeg": [
+        11
+      ],
+      "solarDsmActive": true,
+      "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+      "roofHardNegativesFiltered": 0
+    },
+    "evidenceSnapshot": {
+      "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
+      "tileZoom": 21,
+      "scannedAt": 1795841662,
+      "scannedAtIso": "2026-11-28T04:54:22Z",
+      "roofSource": "osm_id",
+      "roofPolygonHash": "97583b3cff61",
+      "roofAreaSqFt": 150299,
+      "pamsPin": "1808_517.06_9.01",
+      "parcelSource": "NJOGIS MOD-IV Parcelas (EP1)",
+      "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+      "solarDsmActive": true,
+      "imageCondition": "N\u00edtida HD",
+      "overexpPct": 34,
+      "blurScore": 529.8,
+      "providersVoted": {
+        "Gemini": 9,
+        "super-consenso (1 IAs)": 2
+      },
+      "juryProviders": [
+        "Gemini"
+      ],
+      "doubtSupport": {
+        "enabled": true,
+        "providers": [
+          "Moondream",
+          "Roboflow"
+        ],
+        "reviewed": 1,
+        "approved": 0,
+        "rejected": 0,
+        "escalatedToCaptcha": 1
+      },
+      "licenseMatrix": [
+        {
+          "source": "Google Satellite Z20/Z21",
+          "license": "Google Maps Visual Terms (Sin redistribuci\u00f3n cruda)",
+          "attribution": "\u00a9 Google Satellite",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        },
+        {
+          "source": "Esri Wayback",
+          "license": "Esri Imagery Terms (Ref. Visual)",
+          "attribution": "Esri / NJGIN 2020",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        },
+        {
+          "source": "osm_id",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "osm_id",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        },
+        {
+          "source": "USGS 3DEP LiDAR 3D (Gratis)",
+          "license": "U.S. Public Domain",
+          "attribution": "USGS 3DEP",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        },
+        {
+          "source": "NJOGIS MOD-IV Parcelas (EP1)",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "NJOGIS MOD-IV Parcelas (EP1)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        },
+        {
+          "source": "Gemini",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Gemini",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1795841662,
+          "fetchedAtIso": "2026-11-28T04:54:22Z"
+        }
+      ],
+      "isHoldout": false
+    },
+    "isHoldout": false,
+    "confirmedUnits": [
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (10.6' \u00d7 8.5', 2F)",
+        "brand": "Compatible: Daikin / AAON",
+        "modelSeries": "Chasis 10 - 15 TR (Rebel (DPS) equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS010",
+            "tonnage": 10,
+            "similarityPct": 98,
+            "reasons": [
+              "Huella 8.92\u00d78.08' (72.07 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.25x tipo Daikin Rebel)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-015",
+            "tonnage": 15,
+            "similarityPct": 98,
+            "reasons": [
+              "Huella 11.25\u00d76.83' (76.84 sq ft)",
+              "Gabinete ancho 97\" (caracter\u00edstico AAON RN / Voyager)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Trane",
+            "series": "Voyager (YC* / TC* / TE*)",
+            "modelCode": "YCD150 / TCD150",
+            "tonnage": 12.5,
+            "similarityPct": 88,
+            "reasons": [
+              "Huella 10.42\u00d77.33' (76.38 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.25x tipo Daikin Rebel)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "10 - 15 TR",
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 8.5,
+          "heightFt": 4.7,
+          "areaSqFt": 89.8
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x1",
+        "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (52.1% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 81,
+          "metallicPct": 52.1,
+          "rustPct": 0,
+          "tarCurbPct": 0.6,
+          "crossBreakScore": 0.419,
+          "blurScore": 467.1,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (52.1% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5478399,
+          "lon": -74.5447853
+        },
+        "estReplacementCost": 28500,
+        "replacementCostRange": [
+          24500,
+          33500
+        ],
+        "annualPmValue": 1100,
+        "externalRefScore": 98,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 7.2,
+        "shadowVecMatch": false,
+        "mlProbPct": 73.3,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.5478399,
+          "lon": -74.5447853
+        }
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (C\u00edrculo Confirmado Manual)",
+        "brand": "Compatible: Trane / Carrier",
+        "modelSeries": "Ref. manual (~12.5 TR)",
+        "brandConfidenceStatus": "manual_circle",
+        "topBrandMatches": [
+          {
+            "brand": "Trane",
+            "series": "Voyager Commercial",
+            "similarityPct": 84,
+            "reasons": [
+              "Gabinete mediano-grande de bordillo est\u00e1ndar Voyager"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48HC",
+            "similarityPct": 84,
+            "reasons": [
+              "Huella cl\u00e1sica 48HC compatible con bordillos comerciales est\u00e1ndar"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark KGA/KCA",
+            "similarityPct": 80,
+            "reasons": [
+              "Chasis compatible en peso/bordillo con acabado almendra o platino"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "12.5 TR (est. c\u00edrculo)",
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 6,
+          "heightFt": null,
+          "areaSqFt": 60
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por c\u00edrculo manual",
+        "fanLayout": "2 Ventilador(es) est.",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.548032,
+          "lon": -74.54495
+        },
+        "_trainedCoords": {
+          "lat": 40.548032,
+          "lon": -74.54495
+        },
+        "estReplacementCost": 28500,
+        "annualPmValue": 1100,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-13",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-13 (C\u00edrculo Confirmado Manual)",
+        "brand": "Compatible: Trane / Carrier",
+        "modelSeries": "Ref. manual (~12.5 TR)",
+        "brandConfidenceStatus": "manual_circle",
+        "topBrandMatches": [
+          {
+            "brand": "Trane",
+            "series": "Voyager Commercial",
+            "similarityPct": 84,
+            "reasons": [
+              "Gabinete mediano-grande de bordillo est\u00e1ndar Voyager"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48HC",
+            "similarityPct": 84,
+            "reasons": [
+              "Huella cl\u00e1sica 48HC compatible con bordillos comerciales est\u00e1ndar"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark KGA/KCA",
+            "similarityPct": 80,
+            "reasons": [
+              "Chasis compatible en peso/bordillo con acabado almendra o platino"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "12.5 TR (est. c\u00edrculo)",
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 6,
+          "heightFt": null,
+          "areaSqFt": 60
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por c\u00edrculo manual",
+        "fanLayout": "2 Ventilador(es) est.",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.548127,
+          "lon": -74.544946
+        },
+        "_trainedCoords": {
+          "lat": 40.548127,
+          "lon": -74.544946
+        },
+        "estReplacementCost": 28500,
+        "annualPmValue": 1100,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (C\u00edrculo Confirmado Manual)",
+        "brand": "Compatible: Trane / Carrier",
+        "modelSeries": "Ref. manual (~12.5 TR)",
+        "brandConfidenceStatus": "manual_circle",
+        "topBrandMatches": [
+          {
+            "brand": "Trane",
+            "series": "Voyager Commercial",
+            "similarityPct": 84,
+            "reasons": [
+              "Gabinete mediano-grande de bordillo est\u00e1ndar Voyager"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48HC",
+            "similarityPct": 84,
+            "reasons": [
+              "Huella cl\u00e1sica 48HC compatible con bordillos comerciales est\u00e1ndar"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark KGA/KCA",
+            "similarityPct": 80,
+            "reasons": [
+              "Chasis compatible en peso/bordillo con acabado almendra o platino"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "12.5 TR (est. c\u00edrculo)",
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 6,
+          "heightFt": null,
+          "areaSqFt": 60
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por c\u00edrculo manual",
+        "fanLayout": "2 Ventilador(es) est.",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.547727,
+          "lon": -74.544794
+        },
+        "_trainedCoords": {
+          "lat": 40.547727,
+          "lon": -74.544794
+        },
+        "estReplacementCost": 28500,
+        "annualPmValue": 1100,
+        "confidence": 99
+      },
+      {
+        "id": "RTU-13",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-13 (C\u00edrculo Confirmado Manual)",
+        "brand": "Compatible: Trane / Carrier",
+        "modelSeries": "Ref. manual (~12.5 TR)",
+        "brandConfidenceStatus": "manual_circle",
+        "topBrandMatches": [
+          {
+            "brand": "Trane",
+            "series": "Voyager Commercial",
+            "similarityPct": 84,
+            "reasons": [
+              "Gabinete mediano-grande de bordillo est\u00e1ndar Voyager"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48HC",
+            "similarityPct": 84,
+            "reasons": [
+              "Huella cl\u00e1sica 48HC compatible con bordillos comerciales est\u00e1ndar"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark KGA/KCA",
+            "similarityPct": 80,
+            "reasons": [
+              "Chasis compatible en peso/bordillo con acabado almendra o platino"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "12.5 TR (est. c\u00edrculo)",
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 6,
+          "heightFt": null,
+          "areaSqFt": 60
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por c\u00edrculo manual",
+        "fanLayout": "2 Ventilador(es) est.",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.547757,
+          "lon": -74.544936
+        },
+        "_trainedCoords": {
+          "lat": 40.547757,
+          "lon": -74.544936
+        },
+        "estReplacementCost": 28500,
+        "annualPmValue": 1100,
+        "confidence": 99
+      }
+    ],
+    "pendingUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-01 (13.6' \u00d7 7.9', 9F)",
+        "brand": "Compatible: AAON / Daikin",
+        "modelSeries": "Chasis 25 TR (RN Series equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-025",
+            "tonnage": 25,
+            "similarityPct": 94,
+            "reasons": [
+              "Huella 13.75\u00d77.17' (98.59 sq ft)",
+              "Disposici\u00f3n 2x2 (4 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS025",
+            "tonnage": 25,
+            "similarityPct": 94,
+            "reasons": [
+              "Huella 13.83\u00d78.08' (111.75 sq ft)",
+              "Disposici\u00f3n 2x2 (4 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark (KGA / KCA) & Raider",
+            "modelCode": "KGA300 / KCA300",
+            "tonnage": 25,
+            "similarityPct": 88,
+            "reasons": [
+              "Huella 12.08\u00d76.83' (82.51 sq ft)",
+              "Disposici\u00f3n 2x2 (4 fans) coincidente"
+            ]
+          }
+        ],
+        "estimatedTonnage": 25,
+        "capacityRange": "25 TR",
+        "dimensions": {
+          "lengthFt": 13.6,
+          "widthFt": 7.9,
+          "heightFt": 5.3,
+          "areaSqFt": 106.8
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~64 in)",
+        "circleRadiusFt": 8.7,
+        "fanCount": 9,
+        "fansDetectedVisually": 9,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x3",
+        "fanLayout": "2x3 (9 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 89%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 89,
+          "metallicPct": 8.6,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.194,
+          "blurScore": 103.1,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 89%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5473699,
+          "lon": -74.545089
+        },
+        "estReplacementCost": 52000,
+        "replacementCostRange": [
+          45500,
+          61000
+        ],
+        "annualPmValue": 1950,
+        "externalRefScore": 94,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 7.8,
+        "shadowVecMatch": true,
+        "mlProbPct": 77.1,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 93
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-03 (10.8' \u00d7 7.2', 3F)",
+        "brand": "Compatible: Lennox / AAON / Daikin",
+        "modelSeries": "Chasis 10 - 20 TR (Energence (LGH / LCH) & Model L equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Lennox",
+            "series": "Energence (LGH / LCH) & Model L",
+            "modelCode": "LGH240 / LCH240",
+            "tonnage": 20,
+            "similarityPct": 93,
+            "reasons": [
+              "Huella 11.67\u00d76.25' (72.94 sq ft)",
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-010",
+            "tonnage": 10,
+            "similarityPct": 89,
+            "reasons": [
+              "Huella 9.25\u00d76.67' (61.7 sq ft)",
+              "Gabinete ancho 83\" (caracter\u00edstico AAON RN / Voyager)",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          },
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS015",
+            "tonnage": 15,
+            "similarityPct": 88,
+            "reasons": [
+              "Huella 11.08\u00d78.08' (89.53 sq ft)",
+              "Gabinete ancho 83\" (caracter\u00edstico AAON RN / Voyager)",
+              "Acabado claro de alto albedo compatible con RAL 9002"
+            ]
+          }
+        ],
+        "estimatedTonnage": 15,
+        "capacityRange": "10 - 20 TR",
+        "dimensions": {
+          "lengthFt": 10.8,
+          "widthFt": 7.2,
+          "heightFt": 4.7,
+          "areaSqFt": 77.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7.1,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (46.9% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 83,
+          "metallicPct": 46.9,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.33,
+          "blurScore": 128.2,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (46.9% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5466089,
+          "lon": -74.5454612
+        },
+        "estReplacementCost": 34500,
+        "replacementCostRange": [
+          29500,
+          40500
+        ],
+        "annualPmValue": 1350,
+        "externalRefScore": 93,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 2.2,
+        "shadowVecMatch": false,
+        "mlProbPct": 68.6,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 92
+      },
+      {
+        "id": "RTU-04",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-04 (10.6' \u00d7 6.8', 4F)",
+        "brand": "Compatible: Lennox / YORK / AAON",
+        "modelSeries": "Chasis 17.5 - 25 TR (Landmark (KGA / KCA) & Raider equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Lennox",
+            "series": "Landmark (KGA / KCA) & Raider",
+            "modelCode": "KGA300 / KCA300",
+            "tonnage": 25,
+            "similarityPct": 92,
+            "reasons": [
+              "Huella 12.08\u00d76.83' (82.51 sq ft)",
+              "Disposici\u00f3n 2x2 (4 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "YORK",
+            "series": "Sunline / Sun Choice / Sun Premier",
+            "modelCode": "ZJ210 / ZR210",
+            "tonnage": 17.5,
+            "similarityPct": 89,
+            "reasons": [
+              "Huella 11.5\u00d76.5' (74.75 sq ft)",
+              "Disposici\u00f3n 2x2 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-025",
+            "tonnage": 25,
+            "similarityPct": 88,
+            "reasons": [
+              "Disposici\u00f3n 2x2 (4 fans) coincidente",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          }
+        ],
+        "estimatedTonnage": 25,
+        "capacityRange": "17.5 - 25 TR",
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 6.8,
+          "heightFt": 5,
+          "areaSqFt": 71.9
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~60 in)",
+        "circleRadiusFt": 6.9,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (44.2% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 80,
+          "metallicPct": 44.2,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.188,
+          "blurScore": 74.7,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (44.2% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5465785,
+          "lon": -74.5456908
+        },
+        "estReplacementCost": 52000,
+        "replacementCostRange": [
+          45500,
+          61000
+        ],
+        "annualPmValue": 1950,
+        "externalRefScore": 92,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 0.5,
+        "rowCollinear": false,
+        "axisAlignErr": 2.6,
+        "shadowVecMatch": true,
+        "mlProbPct": 72.5,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 92
+      },
+      {
+        "id": "RTU-05",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-05 (13' \u00d7 9.5', 3F)",
+        "brand": "Compatible: Daikin / AAON",
+        "modelSeries": "Chasis 15 - 25 TR (Rebel (DPS) equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS015",
+            "tonnage": 15,
+            "similarityPct": 86,
+            "reasons": [
+              "Huella 11.08\u00d78.08' (89.53 sq ft)",
+              "Gabinete ancho 109\" (caracter\u00edstico AAON RN / Voyager)",
+              "Acabado claro de alto albedo compatible con RAL 9002"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-025",
+            "tonnage": 25,
+            "similarityPct": 81,
+            "reasons": [
+              "Huella 13.75\u00d77.17' (98.59 sq ft)",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Energence (LGH / LCH) & Model L",
+            "modelCode": "LGH240 / LCH240",
+            "tonnage": 20,
+            "similarityPct": 80,
+            "reasons": [
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          }
+        ],
+        "estimatedTonnage": 20,
+        "capacityRange": "15 - 25 TR",
+        "dimensions": {
+          "lengthFt": 13,
+          "widthFt": 9.5,
+          "heightFt": 4.7,
+          "areaSqFt": 124.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 8.9,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Off-White / Gris muy claro (albedo 70%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 70,
+          "metallicPct": 28.4,
+          "rustPct": 0,
+          "tarCurbPct": 0.4,
+          "crossBreakScore": 0.61,
+          "blurScore": 204.2,
+          "clarityOk": true,
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 70%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5470526,
+          "lon": -74.5453291
+        },
+        "estReplacementCost": 43500,
+        "replacementCostRange": [
+          38000,
+          51000
+        ],
+        "annualPmValue": 1680,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 11,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.6,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 84
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-06 (10.7' \u00d7 6.8', 2F)",
+        "brand": "Compatible: AAON / Daikin / Lennox",
+        "modelSeries": "Chasis 10 - 15 TR (RN Series equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-010",
+            "tonnage": 10,
+            "similarityPct": 98,
+            "reasons": [
+              "Huella 9.25\u00d76.67' (61.7 sq ft)",
+              "Gabinete ancho 78\" (caracter\u00edstico AAON RN / Voyager)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS015",
+            "tonnage": 15,
+            "similarityPct": 96,
+            "reasons": [
+              "Huella 11.08\u00d78.08' (89.53 sq ft)",
+              "Gabinete ancho 78\" (caracter\u00edstico AAON RN / Voyager)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark (KGA / KCA) & Raider",
+            "modelCode": "KGA180 / KCA180",
+            "tonnage": 15,
+            "similarityPct": 95,
+            "reasons": [
+              "Huella 11.0\u00d75.67' (62.37 sq ft)",
+              "Disposici\u00f3n 2x1 (2 fans) coincidente"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "10 - 15 TR",
+        "dimensions": {
+          "lengthFt": 10.7,
+          "widthFt": 6.8,
+          "heightFt": 4.7,
+          "areaSqFt": 72.5
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x1",
+        "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (43.0% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 78,
+          "metallicPct": 43,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.292,
+          "blurScore": 66.9,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (43.0% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.546586,
+          "lon": -74.5453017
+        },
+        "estReplacementCost": 28500,
+        "replacementCostRange": [
+          24500,
+          33500
+        ],
+        "annualPmValue": 1100,
+        "externalRefScore": 98,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 11,
+        "shadowVecMatch": false,
+        "mlProbPct": 74.9,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 93
+      },
+      {
+        "id": "RTU-08",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-08 (10.6' \u00d7 5', 3F)",
+        "brand": "Compatible: Lennox / Carrier / Daikin",
+        "modelSeries": "Chasis 12.5 - 20 TR (Energence (LGH / LCH) & Model L equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Lennox",
+            "series": "Energence (LGH / LCH) & Model L",
+            "modelCode": "LGH240 / LCH240",
+            "tonnage": 20,
+            "similarityPct": 88,
+            "reasons": [
+              "Huella 11.67\u00d76.25' (72.94 sq ft)",
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48/50HC",
+            "modelCode": "48HC*D24 / 50HC*D24",
+            "tonnage": 20,
+            "similarityPct": 86,
+            "reasons": [
+              "Huella 11.79\u00d75.96' (70.27 sq ft)",
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Daikin",
+            "series": "DSC / DPG Light Commercial",
+            "modelCode": "DSC150",
+            "tonnage": 12.5,
+            "similarityPct": 85,
+            "reasons": [
+              "Huella 9.58\u00d74.92' (47.13 sq ft)"
+            ]
+          }
+        ],
+        "estimatedTonnage": 15,
+        "capacityRange": "12.5 - 20 TR",
+        "dimensions": {
+          "lengthFt": 10.6,
+          "widthFt": 5,
+          "heightFt": 4.7,
+          "areaSqFt": 53.3
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 6.4,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 67%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 68,
+          "metallicPct": 14.8,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.276,
+          "blurScore": 83.7,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 67%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5464546,
+          "lon": -74.545394
+        },
+        "estReplacementCost": 34500,
+        "replacementCostRange": [
+          29500,
+          40500
+        ],
+        "annualPmValue": 1350,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 43.7,
+        "shadowVecMatch": false,
+        "mlProbPct": 65.8,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 86
+      },
+      {
+        "id": "RTU-09",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-09 (8.6' \u00d7 8.6', 1F)",
+        "brand": "Daikin (Probable 96%)",
+        "modelSeries": "Rebel (DPS) \u2022 Ref. DPS005",
+        "brandConfidenceStatus": "probable_leader",
+        "topBrandMatches": [
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS005",
+            "tonnage": 5,
+            "similarityPct": 96,
+            "reasons": [
+              "Huella 7.25\u00d77.08' (51.33 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.00x tipo Daikin Rebel)",
+              "Disposici\u00f3n 1 (1 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-010",
+            "tonnage": 10,
+            "similarityPct": 87,
+            "reasons": [
+              "Huella 9.25\u00d76.67' (61.7 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.00x tipo Daikin Rebel)",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          },
+          {
+            "brand": "Trane",
+            "series": "Voyager (YC* / TC* / TE*)",
+            "modelCode": "YCD150 / TCD150",
+            "tonnage": 12.5,
+            "similarityPct": 77,
+            "reasons": [
+              "Huella 10.42\u00d77.33' (76.38 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.00x tipo Daikin Rebel)"
+            ]
+          }
+        ],
+        "estimatedTonnage": 5,
+        "capacityRange": "5 TR",
+        "dimensions": {
+          "lengthFt": 8.6,
+          "widthFt": 8.6,
+          "heightFt": 3.4,
+          "areaSqFt": 73.5
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~41 in)",
+        "circleRadiusFt": 6.7,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Off-White / Gris muy claro (albedo 67%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 67,
+          "metallicPct": 39,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.611,
+          "blurScore": 185.9,
+          "clarityOk": true,
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 67%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.547749,
+          "lon": -74.54505
+        },
+        "estReplacementCost": 13200,
+        "replacementCostRange": [
+          11200,
+          15800
+        ],
+        "annualPmValue": 480,
+        "externalRefScore": 96,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": null,
+        "shadowVecMatch": true,
+        "mlProbPct": 67.9,
+        "aiConsensus": "Unificado 4x (Gemini)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 92
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-11 (16.9' \u00d7 14.1', 3F)",
+        "brand": "Compatible: Lennox / Trane / AAON",
+        "modelSeries": "Chasis 10 - 35 TR (Energence (LGH / LCH) & Model L equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "Lennox",
+            "series": "Energence (LGH / LCH) & Model L",
+            "modelCode": "LGH240 / LCH240",
+            "tonnage": 20,
+            "similarityPct": 57,
+            "reasons": [
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "Trane",
+            "series": "Voyager (YC* / TC* / TE*)",
+            "modelCode": "YCD210 / TCD210",
+            "tonnage": 17.5,
+            "similarityPct": 56,
+            "reasons": [
+              "Disposici\u00f3n 3x1 (3 fans) coincidente"
+            ]
+          },
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-010",
+            "tonnage": 10,
+            "similarityPct": 54,
+            "reasons": [
+              "Chasis compacto ancho (relaci\u00f3n 1.20x tipo Daikin Rebel)",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          }
+        ],
+        "estimatedTonnage": 20,
+        "capacityRange": "10 - 35 TR",
+        "dimensions": {
+          "lengthFt": 16.9,
+          "widthFt": 14.1,
+          "heightFt": 4.7,
+          "areaSqFt": 238.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 12.1,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (36.8% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 54,
+          "metallicPct": 36.8,
+          "rustPct": 0,
+          "tarCurbPct": 0.8,
+          "crossBreakScore": 0.521,
+          "blurScore": 361.3,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (36.8% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.54679,
+          "lon": -74.5449888
+        },
+        "estReplacementCost": 43500,
+        "replacementCostRange": [
+          38000,
+          51000
+        ],
+        "annualPmValue": 1680,
+        "externalRefScore": 57,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "dsmSource": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 4.2,
+        "shadowVecMatch": false,
+        "mlProbPct": 62.4,
+        "aiConsensus": null,
+        "aiProviders": [],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": false,
+        "confidence": 98
+      }
+    ],
+    "trainingMarkers": [],
+    "aiHitCount": 5,
+    "manualAddedCount": 0,
+    "rejectedCount": 4,
+    "pendingCount": 8,
+    "auditStatus": "saved",
+    "updatedAt": 1795841747
   }
 }
