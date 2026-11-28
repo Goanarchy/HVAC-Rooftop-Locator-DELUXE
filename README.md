@@ -1,6 +1,6 @@
-# HVAC Rooftop Locator DELUXE v1.2-field-readiness
+# HVAC Rooftop Locator DELUXE v1.2.1-field-readiness
 
-[![Version](https://img.shields.io/badge/Version-1.2.0--field--readiness%20DELUXE-10B981?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/Version-1.2.1--field--readiness%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Backend-Python%203.12%2B%20%2B%20OpenCV-3776AB?style=for-the-badge)](./server.py)
 [![ONNX Embedded](https://img.shields.io/badge/Deep%20Learning-MobileNetV2%20ONNX%20%2B%20RBF-7C3AED?style=for-the-badge)](./data/models/mobilenetv2-7.onnx)
@@ -10,7 +10,7 @@
 
 ---
 
-## Arquitectura SOTA v1.2-field-readiness DELUXE
+## Arquitectura SOTA v1.2.1-field-readiness DELUXE
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -61,7 +61,7 @@ HVAC-Rooftop-Locator-DELUXE/
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.2-field-readiness DELUXE)
+├── index.html                     # Aplicación web principal (v1.2.1-field-readiness DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -99,4 +99,4 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 - **✅ Confirmar conteo automático por edificio**: al pulsar el botón en la ficha, la app cuenta los círculos verdes de RTU visibles en la azotea (confirmados + pendientes; excluye rechazados y marcadores auxiliares) y registra `countConfirmed`, `confirmedCount`, `countConfirmedAt`, `countEvidence: "auto_circle_count"` y `countNote` dentro del registro existente en `data/saved_audits.json` (sin archivos nuevos y con el sync automático a `training-state`). **No pide escribir el número, no entrena IA, no toca holdout, no calcula dinero**. El filtro **✅ Conteos confirmados** muestra los edificios listos; volver a pulsar quita la confirmación.
 
 ---
-*HVAC Rooftop Locator DELUXE v1.2.0-field-readiness — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.2.1-field-readiness — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*

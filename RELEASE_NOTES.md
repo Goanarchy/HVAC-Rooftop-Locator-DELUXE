@@ -1,17 +1,24 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.2.0-field-readiness`, preparación para campo)<br>
-**Versión:** `1.2.0-field-readiness` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.2.1-field-readiness`, parche de campo)<br>
+**Versión:** `1.2.1-field-readiness` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
 
+### [Parche v1.2.1] Undo real, capa del Radar y trazabilidad (2026-11-28)
+- Segundo clic en **✅ Confirmar conteo automático** envía ahora `confirmedCount: null` y retira el conteo desde la UI; antes solo existía en el endpoint.
+- La capa del Radar se crea de forma diferida (`_ensureLayer()`): el `DOMContentLoaded` de `opportunity_zones.js` corre antes de que `HVACApp` exista, por lo que los círculos del mapa ahora aparecen al abrir el panel. **📍 Por GPS** recalcula `distanceMiles` y el meta muestra `N de M` zonas.
+- `GET /api/opportunity-zones` usa `round(minRoofSqFt, 2)` en la clave de caché; `POST /api/confirm-building-count` revierte el cambio en memoria si falla la persistencia. Los nombres OSM se escapan antes de `innerHTML`.
+- `Guardar & IA` no reenvía `evidenceSnapshot` con `backfilled: true`. Documentación actualizada: los contadores vivos del banco no son métrica de precisión y los registros de conteo pueden ser mínimos (`_countOnly: true`).
+- Versiones live: `opportunity_zones 1.1`, `app 3.13`.
+
 ### [Preparación para Campo v1.2] Radar de Zonas + Conteo Confirmado (2026-11-28)
-- **`GET /api/opportunity-zones`** (solo lectura + caché): agrupa los `1,650` edificios OSM en celdas de `0.1 / 0.25 / 0.5 mi`, estima un rango de RTUs potenciales por huella (`techo/4,000` a `techo/2,500`, tope 40) y ordena zonas por densidad, frescura, señal de contacto y conteos confirmados. Siempre `rankingBasis: "proxy_BETA"`, `estimatedCostUsd: 0`, `capacityMethod: "N3"` y `Sin medir / pendiente de placa`. UI aislada en `js/opportunity_zones.js?v=1.0`, accesible desde la barra lateral y el menú del mapa; no modifica `map.js` ni los radios de parcela.
+- **`GET /api/opportunity-zones`** (solo lectura + caché): agrupa los `1,650` edificios OSM en celdas de `0.1 / 0.25 / 0.5 mi`, estima un rango de RTUs potenciales por huella (`techo/4,000` a `techo/2,500`, tope 40) y ordena zonas por densidad, frescura, señal de contacto y conteos confirmados. Siempre `rankingBasis: "proxy_BETA"`, `estimatedCostUsd: 0`, `capacityMethod: "N3"` y `Sin medir / pendiente de placa`. UI aislada en `js/opportunity_zones.js` (v1.0 en el corte original, `v1.1` en el parche), accesible desde la barra lateral y el menú del mapa; no modifica `map.js` ni los radios de parcela.
 - **`POST /api/confirm-building-count`**: registra `countConfirmed`, `countConfirmedAt`, `confirmedCount`, `countEvidence` y `countNote` dentro del registro ya existente de `SAVED_AUDITS` (sin archivos nuevos; hereda el sync a `training-state`). El conteo se calcula solo en el frontend desde los círculos verdes de la azotea y se marca `countEvidence: "auto_circle_count"`; acepta `confirmedCount: null` para retirar la confirmación. **No entrena IA, no escribe holdout, no calcula dinero**. `/api/save-building-audit` preserva estos campos si después se guarda una auditoría completa.
-- Botón **✅ Confirmar conteo automático (N)** en la ficha del edificio: cuenta los círculos verdes visibles (confirmados + pendientes; excluye rechazados y marcadores auxiliares) sin pedir que escribas el número. Insignia en tarjetas/drawer, contador **Conteos listos** en la cabecera y filtro lateral **✅ Conteos confirmados**. Versiones live: `tonnage_engine 3.9`, `lead_exporter 3.8`, `map 3.11`, `opportunity_zones 1.0`, `app 3.12`.
+- Botón **✅ Confirmar conteo automático (N)** en la ficha del edificio: cuenta los círculos verdes visibles (confirmados + pendientes; excluye rechazados y marcadores auxiliares) sin pedir que escribas el número. Insignia en tarjetas/drawer, contador **Conteos listos** en la cabecera y filtro lateral **✅ Conteos confirmados**. Versiones live: `tonnage_engine 3.9`, `lead_exporter 3.8`, `map 3.11`, `opportunity_zones 1.0`, `app 3.12` (actualizados a `1.1` y `3.13` en v1.2.1).
 
 ### [Base de Trabajo — Etapas 1 a 3] Holdout 8 campos, capacidad sin marcas y rango N2 honesto (`7010ec9`..`e43014c` — 2026-11-28)
 - **Etapa 1 (`7010ec9`) — Contact Holdout mide los 8 campos**:
