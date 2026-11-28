@@ -11720,6 +11720,10 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         exp_in = body.get("expected")
                         if not isinstance(exp_in, dict):
                             raise ValueError("expected dict requerido")
+                        required_exp = ("pamsPin", "address", "phone", "email", "website", "ownerName", "operator", "decisionMakers")
+                        missing_exp = [f for f in required_exp if f not in exp_in]
+                        if missing_exp:
+                            raise ValueError("expected incompleto; faltan: " + ", ".join(missing_exp))
                         ob = OSM_BY_ID.get(raw_oid) or {}
                         coords_b = body.get("coordinates") or (
                             {"lat": ob["center"][0], "lon": ob["center"][1]} if ob.get("center") else {}

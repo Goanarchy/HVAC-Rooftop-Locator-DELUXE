@@ -1,0 +1,277 @@
+{
+  "buildings": {},
+  "lastBenchmark": {
+    "evaluatedBuildings": 1,
+    "tp": 6,
+    "fp": 0,
+    "fn": 0,
+    "precisionPct": 100.0,
+    "recallPct": 100.0,
+    "f1Pct": 100.0,
+    "maeUnits": 0.0,
+    "evaluatedAt": 1795831723,
+    "perBuilding": [
+      {
+        "buildingId": "holdout-qa-pierce-tmp",
+        "name": "QA Pierce Holdout Pattern",
+        "gtCount": 6,
+        "predCount": 6,
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "recallPct": 100.0,
+        "precisionPct": 100.0
+      }
+    ],
+    "isValid": false,
+    "validationNote": "prueba interna QA, no v\u00e1lida"
+  },
+  "contactHoldout": {
+    "buildings": {
+      "osm-292116501": {
+        "buildingId": "osm-292116501",
+        "osm_id": "292116501",
+        "name": "Christ United Methodist Church",
+        "coordinates": {
+          "lat": 40.5449,
+          "lon": -74.4795
+        },
+        "expected": {
+          "address": "30 Knightsbridge Rd",
+          "phone": "+17324631517",
+          "email": "office@christumcpiscataway.com",
+          "website": "http://www.christumcpiscataway.com/",
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1217_6201_4.02",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Verificable facil #1: sitio oficial christumcpiscataway.com y OSM | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889467
+      },
+      "osm-539593936": {
+        "buildingId": "osm-539593936",
+        "osm_id": "539593936",
+        "name": "ProCure Proton Therapy Center",
+        "coordinates": {
+          "lat": 40.525593,
+          "lon": -74.520431
+        },
+        "expected": {
+          "address": "101-103 Cedar Grove La",
+          "phone": "+17323572600",
+          "email": null,
+          "website": "https://www.procure.com",
+          "ownerName": null,
+          "pamsPin": "1808_468.07_44.06",
+          "operator": null,
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Verificable facil #2: procura.com y telefono local confirmado | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889467
+      },
+      "osm-971834424": {
+        "buildingId": "osm-971834424",
+        "osm_id": "971834424",
+        "name": "DoubleTree by Hilton Somerset Hotel and Conference Center",
+        "coordinates": {
+          "lat": 40.5315,
+          "lon": -74.5285
+        },
+        "expected": {
+          "address": "290 Davidson Ave",
+          "phone": "+17324692600",
+          "email": null,
+          "website": "https://www.hilton.com/en/hotels/ewrdadt-doubletree-somerset-hotel-and-conference-center/",
+          "ownerName": "Hilton",
+          "operator": null,
+          "pamsPin": "1808_468.12_11.02",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Verificable facil #3: Hilton oficial 290 Davidson Ave | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-189568228": {
+        "buildingId": "osm-189568228",
+        "osm_id": "189568228",
+        "name": "GameStop (+6 loc.)",
+        "coordinates": {
+          "lat": 40.511234,
+          "lon": -74.487676
+        },
+        "expected": {
+          "address": "940 Easton Ave",
+          "phone": null,
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_385_2.07",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Multi-inquilino #1: strip mall Easton Ave, sin web/tel unicos de edificio | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-539580449": {
+        "buildingId": "osm-539580449",
+        "osm_id": "539580449",
+        "name": "Smoothie King (+4 loc.)",
+        "coordinates": {
+          "lat": 40.529086,
+          "lon": -74.542012
+        },
+        "expected": {
+          "address": "456-458 Elizabeth Ave.",
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_521.02_5.06",
+          "phone": null,
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Multi-inquilino #2: strip mall 456-458 Elizabeth Ave, website de otro inquilino ausente para edificio | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-366511484": {
+        "buildingId": "osm-366511484",
+        "osm_id": "366511484",
+        "name": "C & F Paint and Hardware (+2 loc.)",
+        "coordinates": {
+          "lat": 40.516435,
+          "lon": -74.487982
+        },
+        "expected": {
+          "address": "1075 Easton Ave",
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_259_77.01",
+          "phone": null,
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Multi-inquilino #3: strip mall 1075 Easton Ave, UPS Store no es C&F Paint | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-241402498": {
+        "buildingId": "osm-241402498",
+        "osm_id": "241402498",
+        "name": "Best Buy Piscataway Warehouse",
+        "coordinates": {
+          "lat": 40.557994,
+          "lon": -74.51283
+        },
+        "expected": {
+          "address": "300 Ridge Rd",
+          "phone": null,
+          "email": null,
+          "website": "https://www.bestbuy.com/",
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1217_3502_1.07",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:20Z",
+        "evidenceNote": "Almacen/cadena #1: Best Buy Wikidata marca sin telefono local de sucursal | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-998950926": {
+        "buildingId": "osm-998950926",
+        "osm_id": "998950926",
+        "name": "Amazon Fulfillment Center TEB9",
+        "coordinates": {
+          "lat": 40.539603,
+          "lon": -74.56162
+        },
+        "expected": {
+          "address": "601 Randolph Road",
+          "phone": null,
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_516.01_7.07",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:21Z",
+        "evidenceNote": "Almacen/cadena #2: Centro logistico 601 Randolph Rd sin contacto publico | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-1572100942": {
+        "buildingId": "osm-1572100942",
+        "osm_id": "1572100942",
+        "name": "Edificio Comercial #1572100942",
+        "coordinates": {
+          "lat": 40.538413,
+          "lon": -74.533047
+        },
+        "expected": {
+          "address": "395 Elizabeth Ave",
+          "phone": null,
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_502.02_12.04",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:21Z",
+        "evidenceNote": "Generico vacio #1: sin telefono/email/web publicos | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      },
+      "osm-971811671": {
+        "buildingId": "osm-971811671",
+        "osm_id": "971811671",
+        "name": "Edificio Comercial #971811671",
+        "coordinates": {
+          "lat": 40.52735,
+          "lon": -74.552499
+        },
+        "expected": {
+          "address": "1 Heller Park La",
+          "phone": null,
+          "email": null,
+          "website": null,
+          "ownerName": null,
+          "operator": null,
+          "pamsPin": "1808_514_8.03",
+          "decisionMakers": null
+        },
+        "verifiedBy": "Auditoria Campo NJ",
+        "verifiedAtIso": "2026-11-28T08:12:21Z",
+        "evidenceNote": "Generico vacio #2: 1 Heller Park La sin contacto en fuentes gratuitas | pamsPin catastro NJ MOD-IV; decisionMakers=null (sin persona nominal verificable en fuentes gratuitas)",
+        "updatedAt": 1795889468
+      }
+    },
+    "lastBenchmark": {
+      "count": 10,
+      "minRequiredForMetrics": 10,
+      "ready": true,
+      "isValid": true,
+      "evaluatedFieldsTotal": 80,
+      "hitsTotal": 71,
+      "precisionRangePct": [
+        80.0,
+        94.0
+      ],
+      "precisionRangeText": "precisi\u00f3n estimada 80.0\u201394.0% (n=10, IC 95%)",
+      "message": "precisi\u00f3n estimada 80.0\u201394.0% (n=10, IC 95%)"
+    }
+  }
+}
