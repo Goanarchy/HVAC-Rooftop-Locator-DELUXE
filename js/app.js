@@ -153,7 +153,12 @@ const HVACApp = {
       b.imageTelemetry = au.imageTelemetry || null;
       if (au.evidenceSnapshot) b.evidenceSnapshot = au.evidenceSnapshot;
       if (au.isHoldout !== undefined) b.isHoldout = !!au.isHoldout;
-      b.auditStatus = 'saved';
+      b.auditStatus = au.auditStatus || 'saved';
+      b.countConfirmed = !!au.countConfirmed;
+      b.countConfirmedAt = au.countConfirmedAt || null;
+      b.confirmedCount = au.confirmedCount != null ? au.confirmedCount : null;
+      b.countEvidence = au.countEvidence || null;
+      b.countNote = au.countNote || '';
     });
   },
 
@@ -738,7 +743,9 @@ const HVACApp = {
     let footprintMax = 0;
     let totalPipeline = 0;
     let moneyUnits = 0;
+    let countedBuildings = 0;
     list.forEach(b => {
+      if (b.countConfirmed) countedBuildings++;
       if (b.preAuditRTUs && b.preAuditRTUs.length > 0) {
         totalRTUs += b.preAuditRTUs.length;
         const s = this.summarizeBuildingCapacity(b);
@@ -772,6 +779,10 @@ const HVACApp = {
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400">RTUs:</span>
           <span class="font-bold text-emerald-400 font-mono bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/40">${totalRTUs}</span>
+        </div>
+        <div class="flex items-center gap-1.5 hidden lg:flex">
+          <span class="text-slate-400">Conteos listos:</span>
+          <span class="font-bold text-cyan-300 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${countedBuildings}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400">Capacidad:</span>
@@ -820,13 +831,14 @@ const HVACApp = {
       const confCount = allRTUs.filter(u => !!u.confirmed).length;
       const unitCount = allRTUs.length;
       const isSaved = b.auditStatus === 'saved';
-      const isScanned = isSaved || b.auditStatus === 'scanned' || (allRTUs.length > 0 && b.hvacSummary && !b.hvacSummary.pendingCVScan);
+      const isCounted = !!b.countConfirmed;
+      const isScanned = isSaved || isCounted || b.auditStatus === 'scanned' || (allRTUs.length > 0 && b.hvacSummary && !b.hvacSummary.pendingCVScan);
       const capSum = this.summarizeBuildingCapacity(b);
-      const tonLabel = isScanned ? capSum.shortHeadline : 'Sin medir (proxy)';
+      const tonLabel = isCounted ? `Conteo ${b.confirmedCount}` : (isScanned ? capSum.shortHeadline : 'Sin medir (proxy)');
       const roofFt = b.buildingMetrics && b.buildingMetrics.roofSqFt ? b.buildingMetrics.roofSqFt.toLocaleString() : 'N/D';
 
-      const statusLabel = isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar');
-      const statusCls = isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400');
+      const statusLabel = isCounted ? `✅ Conteo listo (${b.confirmedCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar'));
+      const statusCls = isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400'));
 
       card.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -837,8 +849,8 @@ const HVACApp = {
         
         <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-800/80 text-[11px]">
           <div>
-            <span class="text-slate-500 block text-[9px] uppercase">${isScanned ? 'Auditadas CV' : 'Techo (sq ft)'}</span>
-            <span class="font-mono tabular-nums font-bold text-slate-200">${isScanned ? `${unitCount} RTUs` : roofFt}</span>
+            <span class="text-slate-500 block text-[9px] uppercase">${isCounted ? 'Conteo campo' : (isScanned ? 'Auditadas CV' : 'Techo (sq ft)')}</span>
+            <span class="font-mono tabular-nums font-bold text-slate-200">${isCounted ? `${b.confirmedCount} RTUs` : (isScanned ? `${unitCount} RTUs` : roofFt)}</span>
           </div>
           <div>
             <span class="text-slate-500 block text-[9px] uppercase">Capacidad</span>
@@ -1449,6 +1461,109 @@ const HVACApp = {
   },
 
   /**
+   * Confirma (o corrige/retira) el conteo de RTUs verificado en campo.
+   * Registro ligero: NO entrena IA, NO toca contacto, NO calcula dinero.
+   */
+  async confirmBuildingCount(options = {}) {
+    const b = this.currentBuilding;
+    if (!b) {
+      HVACMapManager._showToast("ℹ️ Selecciona un edificio antes de confirmar el conteo.");
+      return;
+    }
+    if (this._isConfirmingCount) return;
+
+    const existing = !!b.countConfirmed;
+    let remove = !!options.remove;
+    let note = options.note !== undefined ? options.note : (b.countNote || '');
+    let confirmedCount = options.confirmedCount;
+
+    if (!remove && confirmedCount === undefined) {
+      const suggested = existing
+        ? Number(b.confirmedCount || 0)
+        : (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
+      const input = window.prompt(
+        existing
+          ? `Conteo actual: ${b.confirmedCount}. Escribe el número correcto de RTUs (0 permitido con nota). Deja vacío para quitar la confirmación.`
+          : `¿Cuántas RTUs confirmaste en campo en ${b.name || 'este edificio'}?`,
+        String(suggested || 0)
+      );
+      if (input === null) return;
+      const trimmed = String(input).trim();
+      if (!trimmed) {
+        if (!existing) return;
+        remove = true;
+        confirmedCount = null;
+      } else {
+        const parsed = Number(trimmed);
+        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 500) {
+          HVACMapManager._showToast("⚠️ Escribe un número entero entre 0 y 500.");
+          return;
+        }
+        confirmedCount = parsed;
+        if (parsed === 0 && !String(note).trim()) {
+          note = window.prompt('Para confirmar 0 equipos, escribe una nota breve (ej: "0 RTUs en azotea").') || '';
+          if (!String(note).trim()) return;
+        }
+      }
+    }
+
+    this._isConfirmingCount = true;
+    const btn = document.getElementById('btnConfirmCount');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `<span>⏳</span><span>Guardando conteo...</span>`;
+    }
+
+    try {
+      const resp = await fetch('/api/confirm-building-count', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buildingId: b.id,
+          osm_id: b.osm_id || null,
+          name: b.name,
+          address: b.address,
+          coordinates: b.coordinates,
+          confirmedCount: remove ? null : confirmedCount,
+          note: String(note || '').slice(0, 400)
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.status !== 'success') {
+        throw new Error(data.message || data.error || `HTTP ${resp.status}`);
+      }
+
+      b.countConfirmed = data.action === 'confirmed';
+      b.confirmedCount = data.confirmedCount;
+      b.countConfirmedAt = data.countConfirmedAt || null;
+      b.countEvidence = b.countConfirmed ? 'field_manual' : null;
+      b.countNote = String(note || '');
+      if (b.countConfirmed && (!b.auditStatus || b.auditStatus === 'unreviewed')) b.auditStatus = 'count_confirmed';
+      if (!b.countConfirmed && b.auditStatus === 'count_confirmed') b.auditStatus = 'unreviewed';
+
+      this.applyFilters();
+      this.renderGlobalStats();
+      if (this.currentBuilding === b) this.renderProspectDrawer(b);
+      HVACMapManager._showToast(
+        data.action === 'confirmed'
+          ? `✅ Conteo confirmado: ${data.confirmedCount} RTUs en ${b.name || 'este edificio'}. Sin entrenar IA.`
+          : '✔ Conteo retirado para este edificio.'
+      );
+    } catch (e) {
+      console.error("Error confirmando conteo:", e);
+      HVACMapManager._showToast(`⚠️ No se pudo guardar el conteo (${e.message || 'conexión'}).`);
+    } finally {
+      this._isConfirmingCount = false;
+      const latestBtn = document.getElementById('btnConfirmCount');
+      if (latestBtn) {
+        const cc = (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
+        latestBtn.disabled = false;
+        latestBtn.innerHTML = `<span>${b.countConfirmed ? '✔' : '✅'}</span><span>${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para corregir o quitar)` : `Confirmar conteo${cc ? ` (${cc})` : ''}`}</span>`;
+      }
+    }
+  },
+
+  /**
    * Pueblan todos los datos comerciales y de ingeniería del inmueble en el drawer derecho
    */
   renderProspectDrawer(b) {
@@ -1502,7 +1617,11 @@ const HVACApp = {
       : '';
     const auditBadge = b.auditStatus === 'saved'
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-bold">💾 Guardado</span>`
-      : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">${b.auditStatus === 'scanned' ? '🔍 Escaneado' : '🆕 Sin Revisar'}</span>`;
+      : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">${b.auditStatus === 'scanned' ? '🔍 Escaneado' : (b.auditStatus === 'count_confirmed' ? '✅ Conteo listo' : '🆕 Sin Revisar')}</span>`;
+    const countBadge = b.countConfirmed
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-200 border border-cyan-500/40 font-bold" title="Conteo confirmado en campo${b.countConfirmedAt ? ' el ' + new Date(b.countConfirmedAt * 1000).toLocaleString() : ''}">✅ Conteo ${b.confirmedCount}</span>`
+      : '';
+    const drawerConfirmedCount = (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
     const partsCount = (b.roofPartsPolygons && b.roofPartsPolygons.length) ? b.roofPartsPolygons.length : 1;
     const multiPartBadge = partsCount > 1
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-600/40 font-bold" title="Edificio compuesto detectado y aislado con sus ${partsCount} secciones conectadas">🧩 ${partsCount} Partes</span>`
@@ -1551,6 +1670,7 @@ const HVACApp = {
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="brand-badge">${b.badge || 'COMERCIAL'}</span>
             ${auditBadge}
+            ${countBadge}
             ${multiPartBadge}
             ${dsmBadge}
             ${imgBadge}
@@ -1577,6 +1697,10 @@ const HVACApp = {
             <span>${isHoldoutB ? 'Holdout ✓' : 'Holdout'}</span>
           </button>
         </div>
+        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 py-1.5 px-2 rounded-lg text-[10.5px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border-cyan-500/40' : 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-700/50'}" title="Confirmar que el conteo de unidades ya fue verificado en campo. No entrena IA ni calcula dinero.">
+          <span>${b.countConfirmed ? '✔' : '✅'}</span>
+          <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para corregir o quitar)` : `Confirmar conteo${drawerConfirmedCount ? ` (${drawerConfirmedCount})` : ''}`}</span>
+        </button>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
       </div>
@@ -2243,6 +2367,8 @@ const HVACApp = {
           catOk = !b.auditStatus || b.auditStatus === 'unreviewed';
         } else if (cat === "saved") {
           catOk = b.auditStatus === 'saved';
+        } else if (cat === "counted") {
+          catOk = b.countConfirmed === true;
         } else if (cat === "office") {
           catOk = ["office", "medical", "medical_hospitality", "hospitality"].includes(b.category);
         } else if (cat === "hall") {

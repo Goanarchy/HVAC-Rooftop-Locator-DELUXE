@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.1-base — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.2-field-readiness — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -28,7 +28,7 @@
           }
         }
       }
-    }
+  }
   </script>
 
   <!-- Leaflet CSS & JS -->
@@ -99,6 +99,9 @@
           <span class="search-icon">🔍</span>
           <input type="text" id="buildingSearchInput" placeholder="Buscar por empresa, dirección, tipo...">
         </div>
+        <button id="zonesBtnOpen" type="button" class="w-full mt-2 py-1.5 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[11px] font-bold border border-cyan-800/50 transition-colors">
+          🔥 Radar de Zonas · ver dónde hay más equipos
+        </button>
       </div>
 
       <!-- Filtros por Categoría y Estado de Revisión -->
@@ -106,12 +109,58 @@
         <button class="filter-chip active" data-category="all">Todos</button>
         <button class="filter-chip" data-category="unreviewed">🆕 Sin Revisar</button>
         <button class="filter-chip" data-category="saved">💾 Guardados</button>
+        <button class="filter-chip" data-category="counted">✅ Conteos confirmados</button>
         <button class="filter-chip" data-category="industrial">Zona Industrial</button>
         <button class="filter-chip" data-category="school">Colegios</button>
         <button class="filter-chip" data-category="church">Iglesias</button>
         <button class="filter-chip" data-category="hall">Salones / Cívicos</button>
         <button class="filter-chip" data-category="retail">Comercial / Retail</button>
         <button class="filter-chip" data-category="office">Oficinas / Biotech</button>
+      </div>
+
+      <!-- Radar de Zonas: panel plegable, solo lectura, proxy_BETA -->
+      <div id="zonesPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-cyan-300">🔥 Radar de Zonas · proxy_BETA</span>
+          <button id="zonesBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="block text-[9px] text-slate-500 uppercase">Radio (mi)
+            <select id="zonesRadius" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
+              <option value="1">1</option><option value="2">2</option><option value="5" selected>5</option><option value="10">10</option><option value="25">25</option>
+            </select>
+          </label>
+          <label class="block text-[9px] text-slate-500 uppercase">Celda (mi)
+            <select id="zonesCell" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
+              <option value="0.1">0.1</option><option value="0.25" selected>0.25</option><option value="0.5">0.5</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 items-end">
+          <label class="block text-[9px] text-slate-500 uppercase">Categoría
+            <select id="zonesCategory" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
+              <option value="">Todas</option>
+              <option value="industrial">Industrial</option>
+              <option value="retail">Retail</option>
+              <option value="office">Oficinas</option>
+              <option value="school">Colegios</option>
+              <option value="church">Iglesias</option>
+              <option value="hall">Cívicos</option>
+              <option value="medical_hospitality">Médico / Hotelero</option>
+            </select>
+          </label>
+          <label class="flex items-center gap-1.5 text-[10px] text-slate-300 pb-1">
+            <input type="checkbox" id="zonesOnlyUnconfirmed" class="accent-cyan-500">
+            Solo sin conteo
+          </label>
+        </div>
+        <div class="flex gap-1.5">
+          <button id="zonesBtnRefresh" type="button" class="flex-1 py-1.5 rounded-lg bg-cyan-700/40 hover:bg-cyan-700/60 text-cyan-200 text-[10px] font-bold border border-cyan-700/50">Buscar zonas</button>
+          <button id="zonesBtnGps" type="button" class="py-1.5 px-2 rounded-lg bg-sky-950/60 hover:bg-sky-900/60 text-sky-300 text-[10px] font-bold border border-sky-800/50">📍 Por GPS</button>
+        </div>
+        <div id="zonesMeta" class="text-[9px] text-slate-500 font-mono"></div>
+        <div id="zonesList" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
+        <div class="text-[9px] text-slate-500 leading-tight">Rango por huella · Sin medir / pendiente de placa · $0 · sin PM · verificación en campo pendiente.</div>
       </div>
 
       <!-- Lista Scrollable de Inmuebles -->
@@ -226,6 +275,7 @@
                 class="tool-btn text-cyan-400 justify-start"><span>🛰️</span><span>Vista 3D</span></button>
               <button id="toolBtnHeatmap" onclick="HVACApp.toggleWeatheringLayer()"
                 class="tool-btn justify-start"><span>🔥</span><span>Desgaste</span></button>
+              <button id="toolBtnZones" class="tool-btn justify-start"><span>🔥</span><span>Zonas</span></button>
               <button id="toolBtnSomersetBounds" onclick="HVACMapManager.toggleSomersetBounds()"
                 class="tool-btn active justify-start"><span>🗺️</span><span>Límite Somerset</span></button>
               <button onclick="HVACMapManager.fitSomersetZone()"
@@ -249,7 +299,8 @@
           <span class="text-base sm:text-xl">⭕</span>
           <div class="min-w-0">
             <div class="text-[11px] sm:text-xs font-bold text-white truncate">Agregar Círculo &amp; Entrenar IA</div>
-            <div class="banner-subtext text-[11px] text-emerald-400">Seleccione el tipo de equipo y haga clic sobre él en el techo:
+            <div class="banner-subtext text-[11px] text-emerald-400">Seleccione el tipo de equipo y haga clic sobre él
+              en el techo:
             </div>
           </div>
           <div class="flex items-center gap-1 sm:gap-1.5 flex-wrap">
@@ -346,8 +397,10 @@
         <div class="flex items-center gap-2.5">
           <span class="text-xl">✨</span>
           <div>
-            <h3 class="text-base font-extrabold text-white">IA Activa + Consenso Multi-IA Vision (4 APIs Gratuitas • BETA)</h3>
-            <p class="text-xs text-slate-400">Agrega una o varias APIs gratuitas: estimación visual BETA en Zoom 21 (rango estimado · verificación en campo pendiente; métricas reales medidas por censo Holdout).</p>
+            <h3 class="text-base font-extrabold text-white">IA Activa + Consenso Multi-IA Vision (4 APIs Gratuitas •
+              BETA)</h3>
+            <p class="text-xs text-slate-400">Agrega una o varias APIs gratuitas: estimación visual BETA en Zoom 21
+              (rango estimado · verificación en campo pendiente; métricas reales medidas por censo Holdout).</p>
           </div>
         </div>
         <button onclick="HVACApp.closeGeminiModal()"
@@ -393,18 +446,19 @@
             Al activar múltiples proveedores, cada candidato se verifica en <strong>Zoom 21 en paralelo</strong> entre
             todas las IAs mediante votación de jurado para eliminar tragaluces, parches y falsos positivos.
           </p>
-          <div id="liveApiTelemetryPanel"
-            class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-2">
+          <div id="liveApiTelemetryPanel" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-[11px] font-bold text-emerald-300">📡 Telemetría Real en Vivo (Servidor ↔ Móvil)</span>
               <button type="button" onclick="HVACApp.verifyLiveApisNow()"
-                class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-500/40 transition">⚡ Verificar Ahora</button>
+                class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-500/40 transition">⚡
+                Verificar Ahora</button>
             </div>
             <div id="liveApiTelemetryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px]">
               <div class="text-slate-400">Cargando estado real de APIs del servidor...</div>
             </div>
             <div class="text-[9.5px] text-slate-400 leading-snug">
-              🔒 Por seguridad las llaves secretas no se envían en claro al celular; arriba ves la máscara real en bóveda (<code class="text-cyan-300">••••</code>), el modelo activo y su latencia verificada.
+              🔒 Por seguridad las llaves secretas no se envían en claro al celular; arriba ves la máscara real en
+              bóveda (<code class="text-cyan-300">••••</code>), el modelo activo y su latencia verificada.
             </div>
           </div>
 
@@ -413,12 +467,15 @@
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-white">1. Google Gemini 3.5 Flash Vision + Google Search</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-500/40">🌓 Sombras 3D + Grounding</span>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-500/40">🌓
+                  Sombras 3D + Grounding</span>
               </div>
               <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="geminiApiKeyInput" placeholder="Pegar Google AI Studio Key (puedes separar varias con coma , para rotar cuota)"
+            <input type="password" id="geminiApiKeyInput"
+              placeholder="Pegar Google AI Studio Key (puedes separar varias con coma , para rotar cuota)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-indigo-400">
             <div id="status-gemini" class="text-[10px] text-slate-400"></div>
           </div>
@@ -428,12 +485,15 @@
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-white">2. Groq Vision (Qwen 3.8 / Llama 4)</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-950/80 text-orange-300 border border-orange-500/40">⚡ Similitud Local</span>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-950/80 text-orange-300 border border-orange-500/40">⚡
+                  Similitud Local</span>
               </div>
               <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="groqApiKeyInput" placeholder="Pegar Groq API Key (gsk_... o varias separadas con coma ,)"
+            <input type="password" id="groqApiKeyInput"
+              placeholder="Pegar Groq API Key (gsk_... o varias separadas con coma ,)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-orange-400">
             <div id="status-groq" class="text-[10px] text-slate-400"></div>
           </div>
@@ -443,12 +503,15 @@
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-white">3. OpenRouter Vision Gratis (Gemma 4 / Nemotron VL :free)</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">🌐 Internet + Local</span>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">🌐
+                  Internet + Local</span>
               </div>
               <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
             </div>
-            <input type="password" id="openrouterApiKeyInput" placeholder="Pegar OpenRouter API Key (sk-or-v1-... o varias con coma ,)"
+            <input type="password" id="openrouterApiKeyInput"
+              placeholder="Pegar OpenRouter API Key (sk-or-v1-... o varias con coma ,)"
               class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-emerald-400">
             <div id="status-openrouter" class="text-[10px] text-slate-400"></div>
           </div>
@@ -458,7 +521,9 @@
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold text-white">4. Mistral AI Vision (Pixtral Large / Medium / 12B)</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/40">⚖️ Compilador & Validador Cruzado</span>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/40">⚖️
+                  Compilador & Validador Cruzado</span>
               </div>
               <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer"
                 class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
@@ -471,11 +536,14 @@
           <!-- 5. Motor 3D + Fotos de Calle Gratis (Sin Tarjeta) -->
           <div class="bg-emerald-950/35 border border-emerald-700/40 rounded-lg p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="font-bold text-emerald-300">✅ Fuentes 3D &amp; Calles Activas Gratis ($0 / Sin Tarjeta)</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">USGS LiDAR 3D + KartaView</span>
+              <span class="font-bold text-emerald-300">✅ Fuentes 3D &amp; Calles Activas Gratis ($0 / Sin
+                Tarjeta)</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">USGS
+                LiDAR 3D + KartaView</span>
             </div>
             <div class="text-[10px] text-slate-300 leading-relaxed">
-              La altura 3D real de cada equipo en techo (<strong>USGS 3DEP / NJ LiDAR</strong>) y las fotos de fachada de <strong>KartaView</strong> ya funcionan automáticamente sin crear cuentas ni ingresar tarjeta.
+              La altura 3D real de cada equipo en techo (<strong>USGS 3DEP / NJ LiDAR</strong>) y las fotos de fachada
+              de <strong>KartaView</strong> ya funcionan automáticamente sin crear cuentas ni ingresar tarjeta.
             </div>
             <div class="pt-1 border-t border-slate-800/80 space-y-1">
               <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -483,15 +551,19 @@
                 <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener noreferrer"
                   class="text-[11px] text-cyan-400 underline">Crear App → Copiar Client Token →</a>
               </div>
-              <div class="text-[9.5px] text-slate-400">Regístrate gratis con correo/OSM → Developers → Register Application → pega el <code>MLY|...</code> aquí abajo:</div>
-              <input type="password" id="mapillaryApiKeyInput" placeholder="Opcional gratis: Pegar Mapillary Client Token (MLY|...)"
+              <div class="text-[9.5px] text-slate-400">Regístrate gratis con correo/OSM → Developers → Register
+                Application → pega el <code>MLY|...</code> aquí abajo:</div>
+              <input type="password" id="mapillaryApiKeyInput"
+                placeholder="Opcional gratis: Pegar Mapillary Client Token (MLY|...)"
                 class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
               <div id="status-mapillary" class="text-[10px] text-slate-400"></div>
             </div>
             <details class="pt-1 text-[10px] text-slate-400">
-              <summary class="cursor-pointer hover:text-slate-200 font-semibold">🗺️ Google Street View / Solar (Opcional — requiere facturación Google)</summary>
+              <summary class="cursor-pointer hover:text-slate-200 font-semibold">🗺️ Google Street View / Solar
+                (Opcional — requiere facturación Google)</summary>
               <div class="mt-1.5 space-y-1">
-                <input type="password" id="mapsApiKeyInput" placeholder="Opcional (requiere billing Google): Google Maps API Key (AIza...)"
+                <input type="password" id="mapsApiKeyInput"
+                  placeholder="Opcional (requiere billing Google): Google Maps API Key (AIza...)"
                   class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
               </div>
             </details>
@@ -500,7 +572,8 @@
           <!-- SOPORTE AUTOMÁTICO ANTE DUDAS (2 APIs Gratis Especializadas en Visión) -->
           <div class="pt-1 border-t border-slate-800 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="font-bold text-emerald-300 text-[11px] uppercase tracking-wide">🛡️ Soporte Automático ante Dudas (2 APIs Gratis de Visión)</span>
+              <span class="font-bold text-emerald-300 text-[11px] uppercase tracking-wide">🛡️ Soporte Automático ante
+                Dudas (2 APIs Gratis de Visión)</span>
               <span class="text-[10px] text-slate-400">Solo se activan en casos dudosos</span>
             </div>
 
@@ -508,8 +581,11 @@
             <div class="bg-slate-900/75 border border-emerald-900/50 rounded-lg p-2.5 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <span class="font-bold text-emerald-200">6. Moondream Cloud (<code class="text-emerald-300">moondream3.1</code>)</span>
-                  <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-semibold">/detect + /query ($5/mes gratis)</span>
+                  <span class="font-bold text-emerald-200">6. Moondream Cloud (<code
+                      class="text-emerald-300">moondream3.1</code>)</span>
+                  <span
+                    class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-semibold">/detect
+                    + /query ($5/mes gratis)</span>
                 </div>
                 <a href="https://moondream.ai" target="_blank" rel="noopener noreferrer"
                   class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
@@ -524,7 +600,9 @@
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <span class="font-bold text-teal-200">7. Roboflow Inference (Visión CV)</span>
-                  <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 font-semibold">Detección BBox HVAC (10 cr/mes gratis)</span>
+                  <span
+                    class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 font-semibold">Detección
+                    BBox HVAC (10 cr/mes gratis)</span>
                 </div>
                 <a href="https://universe.roboflow.com/explore/hvac" target="_blank" rel="noopener noreferrer"
                   class="text-[11px] text-cyan-400 underline">Modelos Universe →</a>
@@ -541,10 +619,12 @@
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <button type="button" onclick="HVACApp.retrainAndExportYolo()"
                     class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 transition"
-                    title="Ejecuta reentrenamiento ONNX/RBF local con Minería de Negativos Duros + exporta Dataset YOLOv8 (.zip)">🧠 Reentrenar + YOLO (.zip)</button>
+                    title="Ejecuta reentrenamiento ONNX/RBF local con Minería de Negativos Duros + exporta Dataset YOLOv8 (.zip)">🧠
+                    Reentrenar + YOLO (.zip)</button>
                   <button type="button" onclick="HVACApp.uploadRoboflowDataset()"
                     class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-teal-900/70 hover:bg-teal-800 border border-teal-500/40 text-teal-200 transition"
-                    title="Auto-crea proyecto privado si hace falta y sube recortes Z21 + negativos duros a Roboflow">🚀 Roboflow Upload</button>
+                    title="Auto-crea proyecto privado si hace falta y sube recortes Z21 + negativos duros a Roboflow">🚀
+                    Roboflow Upload</button>
                 </div>
               </div>
             </div>
@@ -720,7 +800,8 @@
   <script src="js/lead_exporter.js?v=3.8"></script>
   <script src="js/map.js?v=3.11"></script>
   <script src="js/captcha_trainer.js?v=3.1"></script>
-  <script src="js/app.js?v=3.10"></script>
+  <script src="js/opportunity_zones.js?v=1.0"></script>
+  <script src="js/app.js?v=3.11"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>
