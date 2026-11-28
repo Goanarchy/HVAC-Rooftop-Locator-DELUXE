@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.3.0-visual-audit — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.3.1-visual-audit — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -223,9 +223,11 @@
         </label>
         <div class="flex gap-1.5 flex-wrap">
           <button id="visualQaBtnSnapshot" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">📸 Instantánea</button>
-          <button id="visualQaBtnLock" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">🔒 Bloquear holdout</button>
+          <button id="visualQaBtnLock" type="button" title="Bloquea esta azotea como holdout limpio con doble revisión. Si la presionas por error, usa «🔓 Desbloquear» para retirar el registro." class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">🔒 Bloquear holdout</button>
+          <button id="visualQaBtnUnlock" type="button" title="Retira el bloqueo de holdout del edificio abierto. Úsalo si pulsaste «Bloquear holdout» por error o si el registro quedó marcado como contaminado." class="flex-1 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-[10px] font-bold border border-rose-800/50">🔓 Desbloquear</button>
           <button id="visualQaBtnHardNeg" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 text-[10px] font-bold border border-amber-800/50">🚫 Negativos duros</button>
         </div>
+        <div class="text-[8px] text-slate-600 leading-tight">Si pulsas «🔒 Bloquear holdout» por error, deja el mouse sobre ese botón para ver la ayuda y usa «🔓 Desbloquear» para retirarlo.</div>
         <div class="flex gap-1.5 flex-wrap">
           <button id="visualQaBtnBenchmark" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">📊 Medir</button>
           <button id="visualQaBtnCanary" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">🧪 Canario</button>
@@ -876,7 +878,7 @@
   <script src="js/map.js?v=3.11"></script>
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
-  <script src="js/visual_holdout.js?v=1.0"></script>
+  <script src="js/visual_holdout.js?v=1.1"></script>
   <script src="js/app.js?v=3.13"></script>
 
   <!-- Funciones auxiliares globales -->

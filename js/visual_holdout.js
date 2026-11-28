@@ -29,6 +29,7 @@ const HVACVisualQA = {
     };
     bind('visualQaBtnSnapshot', () => this.snapshotCurrent());
     bind('visualQaBtnLock', () => this.lockCurrent());
+    bind('visualQaBtnUnlock', () => this.unlockCurrent());
     bind('visualQaBtnHardNeg', () => this.hardNegativeCurrent());
     bind('visualQaBtnBenchmark', () => this.refresh(true));
     bind('visualQaBtnCanary', () => this.canary());
@@ -216,6 +217,20 @@ const HVACVisualQA = {
       this.refresh(true);
     } catch (e) {
       this._toast('No se pudo bloquear: ' + e.message);
+    }
+  },
+
+  async unlockCurrent() {
+    const b = this._currentBuilding();
+    if (!b) return this._toast('Abre el edificio que quieres desbloquear.');
+    const buildingId = this._baseBuildingPayload(b).buildingId;
+    if (!buildingId) return this._toast('Este edificio no tiene identificador para desbloquear.');
+    try {
+      const out = await this._post('/lock', { buildingId: buildingId, remove: true });
+      this._toast(out.removed ? 'Holdout visual desbloqueado; ya no bloquea entrenamiento.' : 'No había un holdout registrado con ese identificador.');
+      this.refresh(true);
+    } catch (e) {
+      this._toast('No se pudo desbloquear: ' + e.message);
     }
   },
 
