@@ -88,6 +88,17 @@ HOLDOUT_FILE = os.path.join(DATA_DIR, "holdout_census.json")
 GOLDEN_ATLAS_FILE = os.path.join(DATA_DIR, "captcha_golden_atlas.jpg")
 
 
+def _finite_or(value, default):
+    """Devuelve un float finito, o `default` para None/vacío/NaN/Inf/no numérico."""
+    if value is None or value == "":
+        return float(default)
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return float(default)
+    return out if math.isfinite(out) else float(default)
+
+
 class NumpyEncoder(json.JSONEncoder):
     def default(self, obj):
         if isinstance(obj, (np.integer, np.int32, np.int64)):
@@ -9700,8 +9711,14 @@ def _harvest_saved_audits_into_bank_async():
                     if any(_coord_distance_ft(ulat_f, ulon_f, plat, plon) < 8.0 for plat, plon in pos_snap):
                         continue
                     dims = u.get("dimensions") or {}
-                    l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
-                    w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
+                    l_raw = dims.get("lengthFt")
+                    if l_raw is None:
+                        l_raw = u.get("lengthFt")
+                    w_raw = dims.get("widthFt")
+                    if w_raw is None:
+                        w_raw = u.get("widthFt")
+                    l_ft = _finite_or(l_raw, 10.0)
+                    w_ft = _finite_or(w_raw, 6.0)
                     pos_snap.append((ulat_f, ulon_f))
                     jobs.append(("pos", ulat_f, ulon_f, l_ft, w_ft, "rtu", "rtu_package"))
 
@@ -9869,7 +9886,13 @@ def upload_and_train_roboflow_dataset(rf_key, rf_model="hvac-detection/1", max_p
                 if any(_coord_distance_ft(uf, wf, p[0], p[1]) < 8.0 for p in seen_pos):
                     continue
                 dims = u.get("dimensions") or {}
-                pos_jobs.append((uf, wf, float(dims.get("lengthFt", u.get("lengthFt", 10.0))), float(dims.get("widthFt", u.get("widthFt", 6.0)))))
+                l_raw = dims.get("lengthFt")
+                if l_raw is None:
+                    l_raw = u.get("lengthFt")
+                w_raw = dims.get("widthFt")
+                if w_raw is None:
+                    w_raw = u.get("widthFt")
+                pos_jobs.append((uf, wf, _finite_or(l_raw, 10.0), _finite_or(w_raw, 6.0)))
                 seen_pos.append((uf, wf))
         if len(pos_jobs) < max_pos:
             for p in ACTIVE_BANK.get("positive_samples", []):
@@ -9998,7 +10021,13 @@ def build_local_yolo_dataset_and_retrain(max_pos=120, max_neg=120):
                 if any(_coord_distance_ft(uf, wf, p[0], p[1]) < 7.0 for p in seen_pos):
                     continue
                 dims = u.get("dimensions") or {}
-                pos_jobs.append((uf, wf, float(dims.get("lengthFt", u.get("lengthFt", 10.0))), float(dims.get("widthFt", u.get("widthFt", 6.0)))))
+                l_raw = dims.get("lengthFt")
+                if l_raw is None:
+                    l_raw = u.get("lengthFt")
+                w_raw = dims.get("widthFt")
+                if w_raw is None:
+                    w_raw = u.get("widthFt")
+                pos_jobs.append((uf, wf, _finite_or(l_raw, 10.0), _finite_or(w_raw, 6.0)))
                 seen_pos.append((uf, wf))
         for p in ACTIVE_BANK.get("positive_samples", []):
             uf, wf = float(p.get("lat", 0.0)), float(p.get("lon", 0.0))
@@ -11343,6 +11372,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
                 trained_pos = 0
                 trained_neg = 0
+                training_warning = None
                 if not is_holdout:
                     batch_jobs = []
                     for u in confirmed_units:
@@ -11350,17 +11380,31 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         ulat = coords.get("lat", u.get("lat"))
                         ulon = coords.get("lon", u.get("lon"))
                         dims = u.get("dimensions") or {}
-                        l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
-                        w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
+                        l_raw = dims.get("lengthFt")
+                        if l_raw is None:
+                            l_raw = u.get("lengthFt")
+                        w_raw = dims.get("widthFt")
+                        if w_raw is None:
+                            w_raw = u.get("widthFt")
+                        l_ft = _finite_or(l_raw, 10.0)
+                        w_ft = _finite_or(w_raw, 6.0)
                         if ulat is not None and ulon is not None:
                             batch_jobs.append(("pos", float(ulat), float(ulon), l_ft, w_ft, "rtu", "rtu_package"))
 
                     for sp in rejected_spots:
                         slat, slon = sp.get("lat"), sp.get("lon")
                         if slat is not None and slon is not None:
+                            sp_dims = sp.get("dimensions") or {}
+                            sl_raw = sp_dims.get("lengthFt")
+                            if sl_raw is None:
+                                sl_raw = sp.get("lengthFt")
+                            sw_raw = sp_dims.get("widthFt")
+                            if sw_raw is None:
+                                sw_raw = sp.get("widthFt")
+                            sl_ft = _finite_or(sl_raw, 10.0)
+                            sw_ft = _finite_or(sw_raw, 6.0)
                             batch_jobs.append((
-                                "neg", float(slat), float(slon),
-                                float(sp.get("lengthFt", 8.0)), float(sp.get("widthFt", 6.0)),
+                                "neg", float(slat), float(slon), sl_ft, sw_ft,
                                 "false_positive", sp.get("equipmentClass", "false_positive")
                             ))
 
@@ -11372,25 +11416,41 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     if batch_jobs:
                         def _run_job(j):
                             kind, jlat, jlon, jl, jw, lbl, cls = j
-                            ok = record_active_learning_sample(
-                                jlat, jlon, jl, jw, lbl, cls, defer_save=True, promote_golden=(kind == "pos")
-                            )
+                            try:
+                                ok = record_active_learning_sample(
+                                    jlat, jlon, jl, jw, lbl, cls, defer_save=True, promote_golden=(kind == "pos")
+                                )
+                            except Exception as je:
+                                print("[SaveAudit] Aviso al entrenar muestra:", je)
+                                ok = False
                             return kind, ok
 
-                        with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(batch_jobs))) as pool:
-                            for kind, ok in pool.map(_run_job, batch_jobs):
-                                if ok:
-                                    if kind == "pos":
-                                        trained_pos += 1
-                                    elif kind == "neg":
-                                        trained_neg += 1
+                        try:
+                            with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(batch_jobs))) as pool:
+                                for kind, ok in pool.map(_run_job, batch_jobs):
+                                    if ok:
+                                        if kind == "pos":
+                                            trained_pos += 1
+                                        elif kind == "neg":
+                                            trained_neg += 1
+                        except Exception as te:
+                            training_warning = str(te)
+                            print("[SaveAudit] Aviso en lote de entrenamiento:", te)
 
                     with _MEMORY_LOCK:
                         _ensure_bank_schema(ACTIVE_BANK)
                         ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
-                        _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
+                        try:
+                            _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
+                        except Exception as re:
+                            training_warning = training_warning or str(re)
+                            print("[SaveAudit] Aviso en recalibración:", re)
                         _invalidate_al_cache()
-                    save_active_bank()
+                    try:
+                        save_active_bank()
+                    except Exception as se:
+                        training_warning = training_warning or str(se)
+                        print("[SaveAudit] Aviso guardando banco:", se)
                 else:
                     # Edificio Holdout: actualiza verdad terreno SIN contaminar ACTIVE_BANK ni entrenamiento
                     with _MEMORY_LOCK:
@@ -11467,6 +11527,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         "isHoldout": is_holdout,
                         "trainedPositiveNow": trained_pos,
                         "trainedNegativeNow": trained_neg,
+                        "trainingWarning": training_warning,
                         "savedPendingCount": len(pending_units),
                         "positiveCount": len(ACTIVE_BANK["positive_samples"]),
                         "negativeCount": len(ACTIVE_BANK["negative_samples"]),
@@ -11877,6 +11938,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "status": "ok",
                     "app": APP_NAME,
                     "version": APP_VERSION,
+                    "saveAuditFix": "finite_or-null-dims-v1",
                     "persistence": {
                         "vaultDir": os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or "vault",
                         "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),

@@ -1409,7 +1409,14 @@ const HVACApp = {
         })
       });
       if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
+        let serverMsg = "";
+        try {
+          const errJson = await resp.json();
+          serverMsg = errJson.message || errJson.error || "";
+        } catch (_) {
+          try { serverMsg = (await resp.text()).slice(0, 200); } catch (_) {}
+        }
+        throw new Error(`HTTP ${resp.status}${serverMsg ? ": " + serverMsg : ""}`);
       }
       const data = await resp.json();
       if (data.status === 'success') {
