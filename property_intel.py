@@ -1372,6 +1372,62 @@ def verify_contact_evidence(out, field_prov):
     }
 
 
+_SOURCE_LICENSE_MATRIX = {
+    "NJOGIS Catastro MOD-IV": {"license": "NJ Open Public Data / Domain", "attribution": "NJ Office of GIS (MOD-IV)", "commercialOk": True, "requiresAttribution": False},
+    "NJOGIS MOD-IV Parcelas": {"license": "NJ Open Public Data / Domain", "attribution": "NJ Office of GIS (MOD-IV)", "commercialOk": True, "requiresAttribution": False},
+    "Somerset County CAD Footprints": {"license": "County Public GIS Data", "attribution": "Somerset County GIS", "commercialOk": True, "requiresAttribution": False},
+    "USGS 3DEP LiDAR 3D": {"license": "U.S. Public Domain", "attribution": "USGS 3DEP", "commercialOk": True, "requiresAttribution": False},
+    "US Census": {"license": "U.S. Public Domain", "attribution": "U.S. Census Bureau", "commercialOk": True, "requiresAttribution": False},
+    "SEC EDGAR": {"license": "U.S. Public Domain", "attribution": "U.S. SEC EDGAR", "commercialOk": True, "requiresAttribution": False},
+    "OSM Building": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap contributors", "commercialOk": True, "requiresAttribution": True},
+    "Overpass POIs": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap / Overpass", "commercialOk": True, "requiresAttribution": True},
+    "Nominatim": {"license": "ODbL 1.0", "attribution": "© OpenStreetMap Nominatim", "commercialOk": True, "requiresAttribution": True},
+    "Photon": {"license": "ODbL 1.0 / Komoot", "attribution": "Photon / © OpenStreetMap", "commercialOk": True, "requiresAttribution": True},
+    "KartaView Calle": {"license": "CC BY-SA 4.0", "attribution": "KartaView Contributors", "commercialOk": True, "requiresAttribution": True},
+    "Mapillary HD": {"license": "CC BY-SA 4.0", "attribution": "Mapillary Contributors", "commercialOk": True, "requiresAttribution": True},
+    "Wikimedia / Web Fotos": {"license": "CC BY-SA / Public Ref", "attribution": "Wikimedia Commons", "commercialOk": True, "requiresAttribution": True},
+    "Web Oficial JSON-LD": {"license": "Public Web B2B Facts", "attribution": "Sitio Web Corporativo", "commercialOk": True, "requiresAttribution": False},
+    "Web Oficial": {"license": "Public Web B2B Facts", "attribution": "Sitio Web Corporativo", "commercialOk": True, "requiresAttribution": False},
+    "RDAP Dominio": {"license": "ICANN Public RDAP", "attribution": "RDAP / DNS Público", "commercialOk": True, "requiresAttribution": False},
+    "NJParcels Clerk/Tax": {"license": "NJ Tax Public Index", "attribution": "NJParcels Public Index", "commercialOk": True, "requiresAttribution": False},
+    "Google Satellite Z20/Z21": {"license": "Google Maps Visual Terms (Sin redistribución cruda)", "attribution": "© Google Satellite", "commercialOk": False, "requiresAttribution": True},
+    "Esri Wayback": {"license": "Esri Imagery Terms (Ref. Visual)", "attribution": "Esri / NJGIN 2020", "commercialOk": False, "requiresAttribution": True},
+    "Gemini Google Search": {"license": "AI Search Grounding (Corroborar)", "attribution": "Google Gemini Search", "commercialOk": True, "requiresAttribution": False},
+}
+
+
+def build_license_matrix(sources, fetched_at=None):
+    """[Bloque C - Punto 9] Construye matriz formal {source, license, attribution, commercialOk, fetchedAt}."""
+    ts = int(fetched_at or time.time())
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+    rows = []
+    seen = set()
+    for raw_s in (sources or []):
+        s = str(raw_s or "").strip()
+        if not s or s in seen:
+            continue
+        seen.add(s)
+        meta = _SOURCE_LICENSE_MATRIX.get(s)
+        if not meta and "KartaView" in s:
+            meta = _SOURCE_LICENSE_MATRIX["KartaView Calle"]
+        elif not meta and "Google" in s:
+            meta = _SOURCE_LICENSE_MATRIX["Google Satellite Z20/Z21"]
+        elif not meta and "LiDAR" in s:
+            meta = _SOURCE_LICENSE_MATRIX["USGS 3DEP LiDAR 3D"]
+        if not meta:
+            meta = {"license": "Fuente Pública / Web Ref.", "attribution": s, "commercialOk": True, "requiresAttribution": False}
+        rows.append({
+            "source": s,
+            "license": meta["license"],
+            "attribution": meta["attribution"],
+            "commercialOk": bool(meta.get("commercialOk", True)),
+            "requiresAttribution": bool(meta.get("requiresAttribution", False)),
+            "fetchedAt": ts,
+            "fetchedAtIso": iso,
+        })
+    return rows
+
+
 def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key=""):
     """
     Pipeline gratuito con Jerarquía Explícita de Autoridad (Bloque A):
@@ -1659,6 +1715,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     out["conflictSources"] = conflicts[:8]
     out["sources"] = list(dict.fromkeys(out["sources"]))
     out["contactVerification"] = verify_contact_evidence(out, field_prov)
+    out["licenseMatrix"] = build_license_matrix(out["sources"], fetched_at=int(time.time()))
     out["decisionMakers"] = out["decisionMakers"][:6]
 
     _write_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, out, is_neg=False)

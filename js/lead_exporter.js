@@ -360,7 +360,7 @@ const HVACLeadExporter = {
 
         <div class="footer">
           <div>Reporte generado con HVAC Rooftop Units & Packages Locator • Somerset, NJ Edition</div>
-          <div>Confidencial • Uso Exclusivo Comercial B2B</div>
+          <div>Fuentes: ${(b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' + ') : 'OSM (ODbL 1.0) / NJOGIS MOD-IV / USGS LiDAR'}</div>
         </div>
       </body>
       </html>
@@ -376,10 +376,13 @@ const HVACLeadExporter = {
   exportBuildingsToCSV(buildingsList) {
     if (!buildingsList || buildingsList.length === 0) return;
 
-    let csv = "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($)\n";
+    let csv = "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias\n";
 
     buildingsList.forEach(b => {
       const stats = this._calculateBuildingSummary(b);
+      const pin = (b.contact && b.contact.parcel && b.contact.parcel.pamsPin) || (b.parcelInfo && b.parcelInfo.pamsPin) || '';
+      const verif = (b.contact && b.contact.contactVerification && b.contact.contactVerification.badgeLabel) || '';
+      const fSrcs = (b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' | ') : '';
       const row = [
         `"${b.id}"`,
         `"${b.name.replace(/"/g, '""')}"`,
@@ -399,7 +402,10 @@ const HVACLeadExporter = {
         stats.totalTonnage,
         stats.criticalCount,
         stats.pipelineValue,
-        stats.annualPm
+        stats.annualPm,
+        `"${String(pin).replace(/"/g, '""')}"`,
+        `"${String(verif).replace(/"/g, '""')}"`,
+        `"${String(fSrcs).replace(/"/g, '""')}"`
       ];
       csv += row.join(",") + "\n";
     });

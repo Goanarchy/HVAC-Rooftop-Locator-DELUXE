@@ -98,15 +98,61 @@ class NumpyEncoder(json.JSONEncoder):
 
 OSM_BUILDINGS = []
 OSM_BY_ID = {}
+OSM_META = {
+    "bbox": "40.485,-74.565,40.560,-74.470",
+    "generatedAt": None,
+    "generatedAtIso": "",
+    "osmTimestamp": "",
+    "source": "OpenStreetMap / Overpass",
+    "license": "ODbL 1.0",
+    "changesetsTracked": 0,
+}
 if os.path.exists(OSM_CACHE_FILE):
     try:
         with open(OSM_CACHE_FILE, "r", encoding="utf-8") as f:
             _loaded = json.load(f)
             OSM_BUILDINGS = _loaded.get("buildings", [])
             OSM_BY_ID = {str(b["osm_id"]): b for b in OSM_BUILDINGS}
+            OSM_META["bbox"] = _loaded.get("bbox") or OSM_META["bbox"]
+            OSM_META["generatedAt"] = _loaded.get("generatedAt") or int(os.path.getmtime(OSM_CACHE_FILE))
+            OSM_META["generatedAtIso"] = _loaded.get("generatedAtIso") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(OSM_META["generatedAt"])))
+            OSM_META["osmTimestamp"] = _loaded.get("osmTimestamp") or ""
+            OSM_META["changesetsTracked"] = sum(1 for b in OSM_BUILDINGS if b.get("changeset") or b.get("osmTimestamp"))
         print(f"Cargados {len(OSM_BUILDINGS)} edificios arquitectónicos de Somerset, NJ.")
     except Exception as e:
         print(f"Advertencia cargando OSM buildings: {e}")
+
+
+def _classify_osm_building_category(tags, name=""):
+    """[Bloque C - Punto 3] Recalcula categoría comercial determinística a partir de tags OSM reales."""
+    tags = tags or {}
+    b_tag = str(tags.get("building") or "").lower().strip()
+    amen = str(tags.get("amenity") or "").lower().strip()
+    shop = str(tags.get("shop") or "").lower().strip()
+    hlth = str(tags.get("healthcare") or "").lower().strip()
+    off = str(tags.get("office") or "").lower().strip()
+    ind = str(tags.get("industrial") or "").lower().strip()
+    land = str(tags.get("landuse") or "").lower().strip()
+    tour = str(tags.get("tourism") or "").lower().strip()
+    nm = str(name or "").lower()
+
+    if b_tag in ("church", "chapel", "temple", "mosque", "synagogue") or amen == "place_of_worship":
+        return "church"
+    if b_tag in ("school", "university", "college", "kindergarten") or amen in ("school", "college", "university", "kindergarten"):
+        return "school"
+    if b_tag in ("hospital", "hotel") or hlth or amen in ("hospital", "clinic", "doctors", "dentist", "pharmacy") or tour in ("hotel", "motel"):
+        return "medical_hospitality"
+    if b_tag in ("industrial", "warehouse", "manufacture", "factory") or ind or land == "industrial":
+        return "industrial"
+    if b_tag in ("retail", "supermarket", "kiosk") or shop or amen in ("bank", "restaurant", "fast_food", "cafe", "fuel", "car_wash"):
+        return "retail"
+    if b_tag == "office" or off or "corporate" in nm or "life sciences" in nm:
+        return "office"
+    if b_tag in ("apartments", "dormitory", "residential"):
+        return "residential_multi"
+    if amen in ("townhall", "police", "fire_station", "community_centre", "library", "post_office"):
+        return "hall"
+    return "commercial"
 
 ZONES_DATA = {"parking": [], "patios": []}
 if os.path.exists(ZONES_CACHE_FILE):
@@ -811,15 +857,29 @@ def query_live_overpass_building(lat, lon):
     delta_lat = 0.0012
     delta_lon = 0.0015
     bbox = f"{lat - delta_lat},{lon - delta_lon},{lat + delta_lat},{lon + delta_lon}"
-    query = f'[out:json][timeout:10];(way["building"]({bbox});relation["building"]({bbox}););out body geom;'
+    query = f'[out:json][timeout:10];(way["building"]({bbox});relation["building"]({bbox}););out meta geom;'
+    mirrors = (
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+    )
+    data = None
+    for m_ep in mirrors:
+        try:
+            req = urllib.request.Request(
+                m_ep, data=query.encode("utf-8"), headers={"User-Agent": "HVAC-Locator/6.0"}
+            )
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and "elements" in data:
+                break
+        except Exception:
+            continue
+    if not data:
+        return None
     try:
-        req = urllib.request.Request(
-            "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-            data=query.encode("utf-8"),
-            headers={"User-Agent": "HVAC-Locator/4.0"}
-        )
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        osm_base_ts = ((data.get("osm3s") or {}).get("timestamp_osm_base")) or ""
+        now_ts = int(time.time())
         candidates = []
         for el in data.get("elements", []):
             geom = el.get("geometry")
@@ -840,12 +900,15 @@ def query_live_overpass_building(lat, lon):
             lons = [p[1] for p in pts]
             c_lat, c_lon = sum(lats) / len(lats), sum(lons) / len(lons)
             tags = el.get("tags", {})
+            b_name = tags.get("name") or f"Inmueble Detectado ({tags.get('addr:street', 'Zona Auditada')})"
             d = math.hypot((c_lat - lat) * 111132.0, (c_lon - lon) * 84600.0)
             inside = point_in_poly(lat, lon, pts) and not any(point_in_poly(lat, lon, ip) for ip in inners)
             candidates.append((inside, -d, {
                 "osm_id": el["id"],
-                "name": tags.get("name") or f"Inmueble Detectado ({tags.get('addr:street', 'Zona Auditada')})",
-                "category": tags.get("building", "commercial"),
+                "name": b_name,
+                "category": _classify_osm_building_category(tags, b_name),
+                "building_tag": tags.get("building", "yes"),
+                "amenity": tags.get("amenity", ""),
                 "address": f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip(),
                 "phone": tags.get("phone") or tags.get("contact:phone") or "",
                 "website": tags.get("website") or tags.get("contact:website") or "",
@@ -853,7 +916,10 @@ def query_live_overpass_building(lat, lon):
                 "area_sqft": round(area),
                 "center": [round(c_lat, 6), round(c_lon, 6)],
                 "polygon": pts,
-                "inner_polygons": inners
+                "inner_polygons": inners,
+                "osmTimestamp": el.get("timestamp") or osm_base_ts,
+                "changeset": el.get("changeset"),
+                "fetchedAt": now_ts,
             }))
         if candidates:
             candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
@@ -863,6 +929,135 @@ def query_live_overpass_building(lat, lon):
     except Exception:
         pass
     return None
+
+
+def refresh_osm_bbox_incremental(bbox_str=None, reclassify_only=False):
+    """[Bloque C - Punto 3] Refresca edificios OSM por bbox vía Overpass (guarda osmTimestamp/changeset/generatedAt) y recalcula categorías."""
+    bbox_use = str(bbox_str or OSM_META.get("bbox") or "40.485,-74.565,40.560,-74.470").strip()
+    now_ts = int(time.time())
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now_ts))
+
+    if reclassify_only:
+        reclassified = 0
+        with _MEMORY_LOCK:
+            for b in OSM_BUILDINGS:
+                tags_sim = {"building": b.get("building_tag") or "yes", "amenity": b.get("amenity") or ""}
+                new_cat = _classify_osm_building_category(tags_sim, b.get("name", ""))
+                if new_cat != b.get("category") and (b.get("building_tag") not in (None, "", "yes") or b.get("amenity")):
+                    b["category"] = new_cat
+                    reclassified += 1
+            OSM_META["generatedAt"] = now_ts
+            OSM_META["generatedAtIso"] = now_iso
+        _invalidate_api_cache("buildings")
+        return {"status": "success", "mode": "reclassify_only", "reclassified": reclassified, "totalBuildings": len(OSM_BUILDINGS), "osmMetadata": dict(OSM_META)}
+
+    query = f'[out:json][timeout:18];(way["building"]["building"!~"^(house|detached|residential|shed|garage|carport)$"]({bbox_use});relation["building"]({bbox_use}););out meta geom;'
+    mirrors = (
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass-api.de/api/interpreter",
+    )
+    data = None
+    used_mirror = ""
+    for m_ep in mirrors:
+        try:
+            req = urllib.request.Request(m_ep, data=query.encode("utf-8"), headers={"User-Agent": "HVAC-Locator/6.0"})
+            with urllib.request.urlopen(req, timeout=20.0) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict) and "elements" in data:
+                used_mirror = m_ep
+                break
+        except Exception:
+            continue
+    if not data:
+        # Si Overpass está saturado, recalcular categorías sobre snapshot local y actualizar metadata
+        fb = refresh_osm_bbox_incremental(bbox_use, reclassify_only=True)
+        fb["warning"] = "Overpass mirrors no disponibles ahora; categorías locales actualizadas."
+        return fb
+
+    osm_base_ts = ((data.get("osm3s") or {}).get("timestamp_osm_base")) or now_iso
+    added, updated, reclassified = 0, 0, 0
+    with _MEMORY_LOCK:
+        for el in data.get("elements") or []:
+            oid = str(el.get("id") or "")
+            if not oid:
+                continue
+            geom = el.get("geometry")
+            inners = []
+            if not geom:
+                for m in el.get("members") or []:
+                    if m.get("role") == "outer" and m.get("geometry"):
+                        geom = m["geometry"]
+                    elif m.get("role") == "inner" and m.get("geometry") and len(m["geometry"]) >= 3:
+                        inners.append([[round(pt["lat"], 6), round(pt["lon"], 6)] for pt in m["geometry"]])
+            if not geom or len(geom) < 3:
+                continue
+            pts = [[round(pt["lat"], 6), round(pt["lon"], 6)] for pt in geom]
+            area = poly_area_sqft(pts) - sum(poly_area_sqft(ip) for ip in inners)
+            if area < 1500:
+                continue
+            lats = [p[0] for p in pts]
+            lons = [p[1] for p in pts]
+            tags = el.get("tags") or {}
+            b_name = tags.get("name") or (OSM_BY_ID.get(oid) or {}).get("name") or f"Edificio Comercial #{oid}"
+            cat_new = _classify_osm_building_category(tags, b_name)
+            rec_new = {
+                "osm_id": el["id"],
+                "name": b_name,
+                "category": cat_new,
+                "building_tag": tags.get("building", "yes"),
+                "amenity": tags.get("amenity", ""),
+                "address": f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip() or (OSM_BY_ID.get(oid) or {}).get("address", ""),
+                "phone": tags.get("phone") or tags.get("contact:phone") or (OSM_BY_ID.get(oid) or {}).get("phone", ""),
+                "website": tags.get("website") or tags.get("contact:website") or (OSM_BY_ID.get(oid) or {}).get("website", ""),
+                "email": tags.get("email") or tags.get("contact:email") or (OSM_BY_ID.get(oid) or {}).get("email", ""),
+                "area_sqft": round(area),
+                "center": [round(sum(lats) / len(lats), 6), round(sum(lons) / len(lons), 6)],
+                "polygon": pts,
+                "osmTimestamp": el.get("timestamp") or osm_base_ts,
+                "changeset": el.get("changeset"),
+                "fetchedAt": now_ts,
+            }
+            if inners:
+                rec_new["inner_polygons"] = inners
+            if oid in OSM_BY_ID:
+                ex = OSM_BY_ID[oid]
+                if ex.get("category") != cat_new:
+                    reclassified += 1
+                ex.update(rec_new)
+                updated += 1
+            else:
+                OSM_BUILDINGS.append(rec_new)
+                OSM_BY_ID[oid] = rec_new
+                added += 1
+
+        OSM_META["bbox"] = bbox_use
+        OSM_META["generatedAt"] = now_ts
+        OSM_META["generatedAtIso"] = now_iso
+        OSM_META["osmTimestamp"] = osm_base_ts
+        OSM_META["changesetsTracked"] = sum(1 for b in OSM_BUILDINGS if b.get("changeset") or b.get("osmTimestamp"))
+        payload_disk = {
+            "bbox": bbox_use,
+            "generatedAt": now_ts,
+            "generatedAtIso": now_iso,
+            "osmTimestamp": osm_base_ts,
+            "source": "OpenStreetMap / Overpass",
+            "license": "ODbL 1.0",
+            "count": len(OSM_BUILDINGS),
+            "buildings": OSM_BUILDINGS,
+        }
+    _atomic_write_json(OSM_CACHE_FILE, payload_disk, indent=None)
+    _invalidate_api_cache("buildings")
+    return {
+        "status": "success",
+        "mode": "overpass_incremental",
+        "mirror": used_mirror,
+        "added": added,
+        "updated": updated,
+        "reclassified": reclassified,
+        "totalBuildings": len(OSM_BUILDINGS),
+        "osmMetadata": dict(OSM_META),
+    }
 
 
 def find_building_for_coords(lat, lon, osm_id=None):
@@ -6946,6 +7141,15 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
     for vu in verified_rtus:
         for vp in (vu.get("aiProviders") or [vu.get("engine") or "CV"]):
             vote_tally[str(vp)] = vote_tally.get(str(vp), 0) + 1
+    scan_sources = ["Google Satellite Z20/Z21", "Esri Wayback", roof_source]
+    if roof_telemetry.get("solarDsmActive") and roof_telemetry.get("dsmSource"):
+        scan_sources.append(str(roof_telemetry["dsmSource"]))
+    if parcel_obj and parcel_obj.get("source"):
+        scan_sources.append(str(parcel_obj["source"]))
+    if jury_providers:
+        scan_sources.extend(list(jury_providers))
+    scan_lic_matrix = property_intel.build_license_matrix(scan_sources, fetched_at=int(time.time()))
+
     b_ident = (building or {}).get("id") or (f"osm-{osm_id}" if osm_id else "")
     evidence_snapshot = {
         "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
@@ -6965,6 +7169,7 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
         "providersVoted": vote_tally,
         "juryProviders": list(jury_providers),
         "doubtSupport": (consensus_phases or {}).get("doubtSupport"),
+        "licenseMatrix": scan_lic_matrix,
         "isHoldout": _is_holdout_building(b_ident, c_lat, c_lon),
     }
 
@@ -7957,6 +8162,7 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
         result["linkedinSearchUrl"] = f"https://www.google.com/search?q={urllib.parse.quote(f'\"{q_name}\" Somerset NJ facilities maintenance manager OR owner')}"
 
     result["sources"] = list(dict.fromkeys(result["sources"]))
+    result["licenseMatrix"] = property_intel.build_license_matrix(result["sources"], fetched_at=int(now_ts))
     with _LOOKUP_CACHE_LOCK:
         if len(_LOOKUP_CACHE) >= 512:
             expired = [k for k, (ts_v, _) in _LOOKUP_CACHE.items() if (now_ts - ts_v) >= _LOOKUP_TTL_SEC]
@@ -9558,6 +9764,29 @@ def generate_building_pdf_report(payload):
         ))
 
     story.append(Spacer(1, 8))
+    lic_list = list(ev_snap.get("licenseMatrix") or contact.get("licenseMatrix") or property_intel.build_license_matrix(sources))
+    if lic_list:
+        lic_rows = [[Paragraph("<b>MATRIZ DE LICENCIAS Y ATRIBUCIÓN DE FUENTES</b>", s_cell_hdr), Paragraph("", s_cell_hdr), Paragraph("", s_cell_hdr)]]
+        for lm in lic_list[:8]:
+            lic_rows.append([
+                Paragraph(xml_escape(str(lm.get("source") or "")), s_small),
+                Paragraph(xml_escape(str(lm.get("license") or "")), s_small),
+                Paragraph(xml_escape(str(lm.get("fetchedAtIso") or date_str)[:19]), s_small),
+            ])
+        lic_tbl = Table(lic_rows, colWidths=[2.35 * inch, 3.35 * inch, 1.75 * inch])
+        lic_tbl.setStyle(TableStyle([
+            ("SPAN", (0, 0), (2, 0)),
+            ("BACKGROUND", (0, 0), (2, 0), colors.HexColor("#334155")),
+            ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
+            ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+            ("INNERGRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#E2E8F0")),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ]))
+        story.append(lic_tbl)
+        story.append(Spacer(1, 6))
     story.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#CBD5E1")))
     story.append(Spacer(1, 4))
     story.append(Paragraph(
@@ -10069,6 +10298,17 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/osm/refresh-bbox":
+            try:
+                res_osm = refresh_osm_bbox_incremental(
+                    bbox_str=body.get("bbox"),
+                    reclassify_only=bool(body.get("reclassifyOnly", False)),
+                )
+                self._send_json(200, res_osm)
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/holdout/toggle":
             try:
                 bid = str(body.get("buildingId") or "").strip()
@@ -10402,6 +10642,13 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/osm/metadata":
+            with _MEMORY_LOCK:
+                meta_out = dict(OSM_META)
+                meta_out["totalBuildings"] = len(OSM_BUILDINGS)
+            self._send_json(200, {"status": "success", **meta_out})
+            return
+
         if parsed.path == "/api/holdout/status":
             with _MEMORY_LOCK:
                 hb_list = [
@@ -10575,6 +10822,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "apiTelemetry": api_telemetry,
                     "aiPerfMetrics": dict(_AI_PERF_COUNTERS),
                     "intelPerfMetrics": property_intel.get_intel_perf_snapshot(),
+                    "osmMetadata": dict(OSM_META),
                     "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
                     "totalBuildings": len(OSM_BUILDINGS),
                     "vaultPath": PERSISTENT_VAULT_DIR,

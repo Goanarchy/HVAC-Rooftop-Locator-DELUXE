@@ -854,6 +854,7 @@ const HVACApp = {
       if (info.fieldProvenance) b.contact.fieldProvenance = info.fieldProvenance;
       if (Array.isArray(info.conflictSources)) b.contact.conflictSources = info.conflictSources;
       if (info.contactVerification) b.contact.contactVerification = info.contactVerification;
+      if (Array.isArray(info.licenseMatrix)) b.contact.licenseMatrix = info.licenseMatrix;
       if (info.sources && info.sources.length > 0) b.contact.sources = info.sources;
     }
     if (this.currentBuilding === b) {
@@ -1346,7 +1347,7 @@ const HVACApp = {
           <span class="shrink-0">Contacto de Decisión Comercial</span>
           ${contactStatusBadge}
         </div>
-        ${(b.contact && b.contact.sources && b.contact.sources.length) ? `<div class="text-[9.5px] text-slate-400 mb-1.5 leading-snug">Fuentes: ${b.contact.sources.join(' • ')}</div>` : ''}
+        ${(b.contact && b.contact.sources && b.contact.sources.length) ? `<div class="text-[9.5px] text-slate-400 mb-1.5 leading-snug">Fuentes: ${b.contact.sources.join(' • ')}${((b.contact.licenseMatrix || (evSnap && evSnap.licenseMatrix) || []).length) ? ` <span class="text-slate-500">• ⚖️ ${(b.contact.licenseMatrix || evSnap.licenseMatrix).filter(l => l.requiresAttribution).map(l => l.attribution).filter((v,i,a) => a.indexOf(v) === i).slice(0,3).join(', ') || 'Public Domain / ODbL'}</span>` : ''}</div>` : ''}
 
         <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs">
           <div class="flex items-center justify-between pb-2 border-b border-slate-800">
