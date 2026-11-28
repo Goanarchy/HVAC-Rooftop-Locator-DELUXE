@@ -34,6 +34,7 @@ import property_intel
 import threading
 import uuid
 import gzip
+import hashlib
 import copy
 from collections import OrderedDict
 import concurrent.futures
@@ -79,6 +80,8 @@ VAULT_LEARN_FILE = os.path.join(PERSISTENT_VAULT_DIR, "active_learning_bank.json
 VAULT_AUDITS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "saved_audits.json")
 VAULT_ATLAS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "captcha_golden_atlas.jpg")
 VAULT_KEYS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "ai_keys.json")
+VAULT_HOLDOUT_FILE = os.path.join(PERSISTENT_VAULT_DIR, "holdout_census.json")
+HOLDOUT_FILE = os.path.join(DATA_DIR, "holdout_census.json")
 GOLDEN_ATLAS_FILE = os.path.join(DATA_DIR, "captcha_golden_atlas.jpg")
 
 
@@ -459,6 +462,65 @@ _DIRTY_STATE = {"bank": False, "audits": False, "lastSavedAt": int(time.time()),
 _REMOTE_SYNC_LOCK = threading.Lock()
 _REMOTE_SYNC_TIMER = None
 _GITHUB_TOKEN_MEM = {"checked": False, "token": ""}
+
+# [Bloque B - Punto 10] Censo Holdout de Validación Real (totalmente aislado de ACTIVE_BANK / entrenamiento)
+HOLDOUT_CENSUS = {"buildings": {}, "lastBenchmark": None}
+for _hf in (HOLDOUT_FILE, VAULT_HOLDOUT_FILE):
+    _hd = _load_json_safe(_hf)
+    if isinstance(_hd, dict):
+        for _hk, _hv in (_hd.get("buildings") or {}).items():
+            if isinstance(_hv, dict):
+                prev_h = HOLDOUT_CENSUS["buildings"].get(_hk)
+                if not prev_h or int(_hv.get("updatedAt", 0)) >= int(prev_h.get("updatedAt", 0)):
+                    HOLDOUT_CENSUS["buildings"][_hk] = _hv
+        _lb = _hd.get("lastBenchmark")
+        if isinstance(_lb, dict):
+            prev_lb = HOLDOUT_CENSUS.get("lastBenchmark")
+            if not prev_lb or int(_lb.get("evaluatedAt", 0)) >= int(prev_lb.get("evaluatedAt", 0)):
+                HOLDOUT_CENSUS["lastBenchmark"] = _lb
+
+
+def save_holdout_census():
+    with _MEMORY_LOCK:
+        snap = copy.deepcopy(HOLDOUT_CENSUS)
+    for target_p in (HOLDOUT_FILE, VAULT_HOLDOUT_FILE):
+        try:
+            _atomic_write_json(target_p, snap, indent=2)
+        except Exception:
+            pass
+
+
+def _is_holdout_coord(lat, lon, tol_ft=45.0):
+    if lat is None or lon is None:
+        return False
+    try:
+        lt, ln = float(lat), float(lon)
+    except Exception:
+        return False
+    with _MEMORY_LOCK:
+        h_vals = list((HOLDOUT_CENSUS.get("buildings") or {}).values())
+    for hb in h_vals:
+        poly = hb.get("roofPolygon")
+        if poly and len(poly) >= 3 and point_in_poly(lt, ln, poly):
+            return True
+        hc = hb.get("coordinates") or {}
+        if hc.get("lat") is not None and hc.get("lon") is not None:
+            if _coord_distance_ft(lt, ln, float(hc["lat"]), float(hc["lon"])) <= tol_ft:
+                return True
+        for gu in (hb.get("groundTruthUnits") or []):
+            gc = gu.get("coordinates") or gu
+            if gc.get("lat") is not None and gc.get("lon") is not None:
+                if _coord_distance_ft(lt, ln, float(gc["lat"]), float(gc["lon"])) <= 18.0:
+                    return True
+    return False
+
+
+def _is_holdout_building(building_id=None, lat=None, lon=None):
+    with _MEMORY_LOCK:
+        hb_map = HOLDOUT_CENSUS.get("buildings") or {}
+        if building_id and str(building_id) in hb_map:
+            return True
+    return _is_holdout_coord(lat, lon)
 
 
 def _read_dotenv_var(var_name):
@@ -6879,12 +6941,40 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
     else:
         engine_summary = "barrido-z21 + ref-atlas"
 
+    poly_sha = hashlib.md5(json.dumps(parts_polys or [], sort_keys=False).encode("utf-8")).hexdigest()[:12]
+    vote_tally = {}
+    for vu in verified_rtus:
+        for vp in (vu.get("aiProviders") or [vu.get("engine") or "CV"]):
+            vote_tally[str(vp)] = vote_tally.get(str(vp), 0) + 1
+    b_ident = (building or {}).get("id") or (f"osm-{osm_id}" if osm_id else "")
+    evidence_snapshot = {
+        "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
+        "tileZoom": 21,
+        "scannedAt": int(time.time()),
+        "scannedAtIso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "roofSource": roof_source,
+        "roofPolygonHash": poly_sha,
+        "roofAreaSqFt": int(round(roof_area_sqft)),
+        "pamsPin": (parcel_obj or {}).get("pamsPin", ""),
+        "parcelSource": (parcel_obj or {}).get("source", ""),
+        "dsmSource": roof_telemetry.get("dsmSource"),
+        "solarDsmActive": bool(roof_telemetry.get("solarDsmActive")),
+        "imageCondition": roof_telemetry.get("condition", "Nítida HD"),
+        "overexpPct": roof_telemetry.get("overexpPct", 0),
+        "blurScore": roof_telemetry.get("blurScore", 0),
+        "providersVoted": vote_tally,
+        "juryProviders": list(jury_providers),
+        "doubtSupport": (consensus_phases or {}).get("doubtSupport"),
+        "isHoldout": _is_holdout_building(b_ident, c_lat, c_lon),
+    }
+
     return {
         "status": "success",
         "engineUsed": engine_summary,
         "aiJuryProviders": jury_providers,
         "consensusPhases": consensus_phases,
         "imageTelemetry": roof_telemetry,
+        "evidenceSnapshot": evidence_snapshot,
         "trainingSessionsCount": train_sess_out,
         "selfEvolution": self_evo_out,
         "latitude": c_lat,
@@ -6969,6 +7059,9 @@ def record_active_learning_sample(
     ai_providers=None, precomputed_sig_v2=None, bg_recalibrate=False
 ):
     """Extrae parche real en Zoom 21 + embedding sig_v2 [C2], actualiza fiabilidad de proveedores y recalibra ACTIVE_BANK."""
+    # [Bloque B - Punto 10] Cero fuga de datos: bloquear entrenamiento sobre edificios del censo Holdout
+    if _is_holdout_coord(lat, lon):
+        return False
     sig_v2 = precomputed_sig_v2
     if precomputed_sig is not None:
         sig = precomputed_sig
@@ -7755,6 +7848,8 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
             num = addr.get("house_number", "")
             nom_addr = f"{num} {road}".strip() or data.get("display_name", "").split(",")[0]
             nom_name = data.get("name") or addr.get("building") or addr.get("amenity") or addr.get("shop") or addr.get("office") or ""
+            if nom_name and road and nom_name.strip().lower() == road.strip().lower():
+                nom_name = ""
             if nom_name and (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))):
                 result["name"] = nom_name
                 f_src["name"] = "Nominatim"
@@ -7851,6 +7946,8 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
             result["fieldProvenance"] = tri["fieldProvenance"]
         if tri.get("conflictSources"):
             result["conflictSources"] = tri["conflictSources"]
+        if tri.get("contactVerification"):
+            result["contactVerification"] = tri["contactVerification"]
         for tsrc in tri.get("sources") or []:
             result["sources"].append(tsrc)
     result.pop("fieldSources", None)
@@ -8224,6 +8321,9 @@ def _harvest_saved_audits_into_bank_async():
 
             jobs = []
             for rec in aud_snapshot:
+                rc = rec.get("coordinates") or {}
+                if _is_holdout_building(rec.get("buildingId"), rc.get("lat"), rc.get("lon")):
+                    continue
                 for u in (rec.get("confirmedUnits") or []):
                     coords = u.get("coordinates") or {}
                     ulat = coords.get("lat", u.get("lat"))
@@ -9388,6 +9488,43 @@ def generate_building_pdf_report(payload):
         story.append(Paragraph("No se confirmaron unidades tipo paquete en esta azotea hasta la fecha del informe.", s_body))
     story.append(Spacer(1, 8))
 
+    # 5B. Evidencia Técnica, Catastro y Verificación de Contacto (Bloque B)
+    ev_snap = payload.get("evidenceSnapshot") or {}
+    c_verif = contact.get("contactVerification") or {}
+    parcel_d = contact.get("parcel") or {}
+    ev_rows = [
+        [Paragraph("<b>EVIDENCIA TÉCNICA, CATASTRO &amp; VERIFICACIÓN (AUDITORÍA TRAZABLE)</b>", s_cell_hdr), Paragraph("", s_cell_hdr)],
+        [
+            Paragraph(f"<b>Mosaico / Fecha:</b> {xml_escape(str(ev_snap.get('tileSource') or 'Google Satellite Z20/Z21'))} ({xml_escape(str(ev_snap.get('scannedAtIso') or date_str))})", s_cell),
+            Paragraph(f"<b>Catastro PIN / Bloque-Lote:</b> {xml_escape(str(ev_snap.get('pamsPin') or parcel_d.get('pamsPin') or 'N/D'))} (Blk {xml_escape(str(parcel_d.get('block') or '?'))}/Lot {xml_escape(str(parcel_d.get('lot') or '?'))})", s_cell),
+        ],
+        [
+            Paragraph(f"<b>Huella Techo / LiDAR 3D:</b> Hash {xml_escape(str(ev_snap.get('roofPolygonHash') or 'N/A'))} · {xml_escape(str(ev_snap.get('roofSource') or 'OSM/CAD'))} · {xml_escape(str(ev_snap.get('dsmSource') or roof_tel.get('dsmSource') or 'CV 2D'))}", s_cell),
+            Paragraph(f"<b>Verificación Contacto:</b> {xml_escape(str(c_verif.get('badgeLabel') or 'Verificado'))} ({int(c_verif.get('scorePct') or 0)}/100)", s_cell),
+        ],
+    ]
+    if ev_snap.get("providersVoted"):
+        v_txt = ", ".join(f"{k}:{v}" for k, v in (ev_snap.get("providersVoted") or {}).items())
+        ev_rows.append([
+            Paragraph(f"<b>Proveedores IA Votantes:</b> {xml_escape(v_txt)}", s_small),
+            Paragraph(f"<b>Modo Validación:</b> {'Censo Holdout Patrón (Sin fuga)' if ev_snap.get('isHoldout') else 'Auditoría Comercial Activa'}", s_small),
+        ])
+    ev_tbl = Table(ev_rows, colWidths=[3.72 * inch, 3.73 * inch])
+    ev_tbl.setStyle(TableStyle([
+        ("SPAN", (0, 0), (1, 0)),
+        ("BACKGROUND", (0, 0), (1, 0), colors.HexColor("#1E293B")),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
+        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    story.append(ev_tbl)
+    story.append(Spacer(1, 8))
+
     # 6. Fotos de Internet del Edificio (si existen en fuentes verificadas)
     story.append(Paragraph("FOTOGRAFÍAS DEL EDIFICIO DISPONIBLES EN INTERNET", s_sec))
     if web_photos:
@@ -9699,60 +9836,82 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/save-building-audit":
             try:
                 building_id = str(body.get("buildingId") or f"custom-{int(time.time())}")
+                coords_b = body.get("coordinates") or {}
+                b_lat = coords_b.get("lat")
+                b_lon = coords_b.get("lon")
+                is_holdout = bool(body.get("isHoldout")) or _is_holdout_building(building_id, b_lat, b_lon)
                 confirmed_units = body.get("confirmedUnits") or []
                 pending_units = body.get("pendingUnits") or []
                 rejected_spots = body.get("rejectedSpots") or []
                 training_markers = body.get("trainingMarkers") or []
-
-                batch_jobs = []
-                for u in confirmed_units:
-                    coords = u.get("coordinates") or {}
-                    ulat = coords.get("lat", u.get("lat"))
-                    ulon = coords.get("lon", u.get("lon"))
-                    dims = u.get("dimensions") or {}
-                    l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
-                    w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
-                    if ulat is not None and ulon is not None:
-                        batch_jobs.append(("pos", float(ulat), float(ulon), l_ft, w_ft, "rtu", "rtu_package"))
-
-                for sp in rejected_spots:
-                    slat, slon = sp.get("lat"), sp.get("lon")
-                    if slat is not None and slon is not None:
-                        batch_jobs.append((
-                            "neg", float(slat), float(slon),
-                            float(sp.get("lengthFt", 8.0)), float(sp.get("widthFt", 6.0)),
-                            "false_positive", sp.get("equipmentClass", "false_positive")
-                        ))
-
-                for m in training_markers:
-                    mlat, mlon = m.get("lat"), m.get("lon")
-                    if mlat is not None and mlon is not None:
-                        batch_jobs.append(("aux", float(mlat), float(mlon), 5.0, 5.0, "false_positive", m.get("equipmentClass", "exhaust_fan")))
+                ev_snapshot = body.get("evidenceSnapshot")
 
                 trained_pos = 0
                 trained_neg = 0
-                if batch_jobs:
-                    def _run_job(j):
-                        kind, jlat, jlon, jl, jw, lbl, cls = j
-                        ok = record_active_learning_sample(
-                            jlat, jlon, jl, jw, lbl, cls, defer_save=True, promote_golden=(kind == "pos")
-                        )
-                        return kind, ok
+                if not is_holdout:
+                    batch_jobs = []
+                    for u in confirmed_units:
+                        coords = u.get("coordinates") or {}
+                        ulat = coords.get("lat", u.get("lat"))
+                        ulon = coords.get("lon", u.get("lon"))
+                        dims = u.get("dimensions") or {}
+                        l_ft = float(dims.get("lengthFt", u.get("lengthFt", 10.0)))
+                        w_ft = float(dims.get("widthFt", u.get("widthFt", 6.0)))
+                        if ulat is not None and ulon is not None:
+                            batch_jobs.append(("pos", float(ulat), float(ulon), l_ft, w_ft, "rtu", "rtu_package"))
 
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(batch_jobs))) as pool:
-                        for kind, ok in pool.map(_run_job, batch_jobs):
-                            if ok:
-                                if kind == "pos":
-                                    trained_pos += 1
-                                elif kind == "neg":
-                                    trained_neg += 1
+                    for sp in rejected_spots:
+                        slat, slon = sp.get("lat"), sp.get("lon")
+                        if slat is not None and slon is not None:
+                            batch_jobs.append((
+                                "neg", float(slat), float(slon),
+                                float(sp.get("lengthFt", 8.0)), float(sp.get("widthFt", 6.0)),
+                                "false_positive", sp.get("equipmentClass", "false_positive")
+                            ))
 
-                with _MEMORY_LOCK:
-                    _ensure_bank_schema(ACTIVE_BANK)
-                    ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
-                    _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
-                    _invalidate_al_cache()
-                save_active_bank()
+                    for m in training_markers:
+                        mlat, mlon = m.get("lat"), m.get("lon")
+                        if mlat is not None and mlon is not None:
+                            batch_jobs.append(("aux", float(mlat), float(mlon), 5.0, 5.0, "false_positive", m.get("equipmentClass", "exhaust_fan")))
+
+                    if batch_jobs:
+                        def _run_job(j):
+                            kind, jlat, jlon, jl, jw, lbl, cls = j
+                            ok = record_active_learning_sample(
+                                jlat, jlon, jl, jw, lbl, cls, defer_save=True, promote_golden=(kind == "pos")
+                            )
+                            return kind, ok
+
+                        with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(batch_jobs))) as pool:
+                            for kind, ok in pool.map(_run_job, batch_jobs):
+                                if ok:
+                                    if kind == "pos":
+                                        trained_pos += 1
+                                    elif kind == "neg":
+                                        trained_neg += 1
+
+                    with _MEMORY_LOCK:
+                        _ensure_bank_schema(ACTIVE_BANK)
+                        ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
+                        _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
+                        _invalidate_al_cache()
+                    save_active_bank()
+                else:
+                    # Edificio Holdout: actualiza verdad terreno SIN contaminar ACTIVE_BANK ni entrenamiento
+                    with _MEMORY_LOCK:
+                        h_map = HOLDOUT_CENSUS.setdefault("buildings", {})
+                        h_map[building_id] = {
+                            "buildingId": building_id,
+                            "osm_id": body.get("osm_id"),
+                            "name": body.get("name", ""),
+                            "coordinates": coords_b,
+                            "roofPolygon": body.get("roofPolygon"),
+                            "roofPartsPolygons": body.get("roofPartsPolygons"),
+                            "innerPolygons": body.get("innerPolygons", []),
+                            "groundTruthUnits": confirmed_units,
+                            "updatedAt": int(time.time()),
+                        }
+                    save_holdout_census()
 
                 ai_hits = sum(1 for u in confirmed_units if "manual" not in str((u or {}).get("engine") or "").lower())
                 manual_added = sum(1 for u in confirmed_units if "manual" in str((u or {}).get("engine") or "").lower())
@@ -9762,7 +9921,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "name": body.get("name", ""),
                     "badge": body.get("badge", ""),
                     "address": body.get("address", ""),
-                    "coordinates": body.get("coordinates"),
+                    "coordinates": coords_b,
                     "roofPolygon": body.get("roofPolygon"),
                     "roofPartsPolygons": body.get("roofPartsPolygons"),
                     "innerPolygons": body.get("innerPolygons", []),
@@ -9770,6 +9929,8 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "buildingMetrics": body.get("buildingMetrics"),
                     "hvacSummary": body.get("hvacSummary"),
                     "imageTelemetry": body.get("imageTelemetry"),
+                    "evidenceSnapshot": ev_snapshot,
+                    "isHoldout": is_holdout,
                     "confirmedUnits": confirmed_units,
                     "pendingUnits": pending_units,
                     "trainingMarkers": training_markers,
@@ -9793,6 +9954,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         "status": "success",
                         "buildingId": building_id,
                         "auditStatus": "saved",
+                        "isHoldout": is_holdout,
                         "trainedPositiveNow": trained_pos,
                         "trainedNegativeNow": trained_neg,
                         "savedPendingCount": len(pending_units),
@@ -9905,6 +10067,130 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 })
             except Exception as e:
                 self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/holdout/toggle":
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                if not bid:
+                    raise ValueError("buildingId requerido")
+                want_on = bool(body.get("isHoldout", True))
+                coords_b = body.get("coordinates") or {}
+                if want_on:
+                    gt_units = list(body.get("groundTruthUnits") or body.get("confirmedUnits") or [])
+                    if not gt_units:
+                        with _MEMORY_LOCK:
+                            aud = SAVED_AUDITS.get(bid) or {}
+                        gt_units = list(aud.get("confirmedUnits") or [])
+                    with _MEMORY_LOCK:
+                        HOLDOUT_CENSUS.setdefault("buildings", {})[bid] = {
+                            "buildingId": bid,
+                            "osm_id": body.get("osm_id"),
+                            "name": body.get("name") or bid,
+                            "coordinates": coords_b,
+                            "roofPolygon": body.get("roofPolygon"),
+                            "roofPartsPolygons": body.get("roofPartsPolygons"),
+                            "innerPolygons": body.get("innerPolygons", []),
+                            "groundTruthUnits": gt_units,
+                            "lockedAt": int(time.time()),
+                            "updatedAt": int(time.time()),
+                        }
+                        if bid in SAVED_AUDITS:
+                            SAVED_AUDITS[bid]["isHoldout"] = True
+                    save_holdout_census()
+                    save_saved_audits()
+                else:
+                    with _MEMORY_LOCK:
+                        (HOLDOUT_CENSUS.get("buildings") or {}).pop(bid, None)
+                        if bid in SAVED_AUDITS:
+                            SAVED_AUDITS[bid]["isHoldout"] = False
+                    save_holdout_census()
+                    save_saved_audits()
+                with _MEMORY_LOCK:
+                    h_cnt = len(HOLDOUT_CENSUS.get("buildings") or {})
+                self._send_json(200, {"status": "success", "buildingId": bid, "isHoldout": want_on, "holdoutCount": h_cnt})
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/holdout/benchmark":
+            try:
+                ai_keys = extract_ai_keys(self.headers, body, include_maps=True) if body.get("useAi") else {}
+                req_ids = body.get("buildingIds")
+                max_b = max(1, min(20, int(body.get("maxBuildings", 10))))
+                with _MEMORY_LOCK:
+                    hb_map = copy.deepcopy(HOLDOUT_CENSUS.get("buildings") or {})
+                targets = [hb_map[k] for k in hb_map if (not req_ids or k in req_ids)][:max_b]
+                if not targets:
+                    self._send_json(200, {"status": "success", "evaluatedBuildings": 0, "message": "Sin edificios Holdout registrados aún."})
+                    return
+
+                tot_tp = tot_fp = tot_fn = 0
+                abs_err_sum = 0
+                per_b = []
+                for hb in targets:
+                    hc = hb.get("coordinates") or {}
+                    if hc.get("lat") is None or hc.get("lon") is None:
+                        continue
+                    det = run_rooftop_cv_detection(float(hc["lat"]), float(hc["lon"]), zoom=20, osm_id=hb.get("osm_id"), ai_keys=ai_keys)
+                    pred = list(det.get("units") or [])
+                    gt = list(hb.get("groundTruthUnits") or [])
+                    used_pred = set()
+                    tp_b = 0
+                    for gu in gt:
+                        gc = gu.get("coordinates") or gu
+                        if gc.get("lat") is None or gc.get("lon") is None:
+                            continue
+                        glat, glon = float(gc["lat"]), float(gc["lon"])
+                        best_idx, best_d = None, 15.0
+                        for idx_p, pu in enumerate(pred):
+                            if idx_p in used_pred:
+                                continue
+                            pc = pu.get("coordinates") or pu
+                            if pc.get("lat") is None or pc.get("lon") is None:
+                                continue
+                            d_ft = _coord_distance_ft(glat, glon, float(pc["lat"]), float(pc["lon"]))
+                            if d_ft <= best_d:
+                                best_d = d_ft
+                                best_idx = idx_p
+                        if best_idx is not None:
+                            used_pred.add(best_idx)
+                            tp_b += 1
+                    fp_b = max(0, len(pred) - tp_b)
+                    fn_b = max(0, len(gt) - tp_b)
+                    tot_tp += tp_b
+                    tot_fp += fp_b
+                    tot_fn += fn_b
+                    abs_err_sum += abs(len(pred) - len(gt))
+                    per_b.append({
+                        "buildingId": hb.get("buildingId"),
+                        "name": hb.get("name"),
+                        "gtCount": len(gt),
+                        "predCount": len(pred),
+                        "tp": tp_b, "fp": fp_b, "fn": fn_b,
+                        "recallPct": round(100.0 * tp_b / len(gt), 1) if gt else None,
+                        "precisionPct": round(100.0 * tp_b / len(pred), 1) if pred else (100.0 if not gt else 0.0),
+                    })
+
+                prec = round(100.0 * tot_tp / max(1, tot_tp + tot_fp), 1) if (tot_tp + tot_fp) > 0 else 0.0
+                rec = round(100.0 * tot_tp / max(1, tot_tp + tot_fn), 1) if (tot_tp + tot_fn) > 0 else 0.0
+                f1 = round((2.0 * prec * rec) / max(1e-6, prec + rec), 1) if (prec + rec) > 0 else 0.0
+                summary = {
+                    "evaluatedBuildings": len(per_b),
+                    "tp": tot_tp, "fp": tot_fp, "fn": tot_fn,
+                    "precisionPct": prec,
+                    "recallPct": rec,
+                    "f1Pct": f1,
+                    "maeUnits": round(abs_err_sum / max(1, len(per_b)), 2),
+                    "evaluatedAt": int(time.time()),
+                    "perBuilding": per_b,
+                }
+                with _MEMORY_LOCK:
+                    HOLDOUT_CENSUS["lastBenchmark"] = summary
+                save_holdout_census()
+                self._send_json(200, {"status": "success", **summary})
+            except Exception as e:
+                self._send_json(500, {"status": "error", "message": str(e)})
             return
 
         if parsed.path == "/api/active-learn/checkpoint":
@@ -10116,6 +10402,21 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/holdout/status":
+            with _MEMORY_LOCK:
+                hb_list = [
+                    {
+                        "buildingId": v.get("buildingId"),
+                        "name": v.get("name"),
+                        "gtUnitsCount": len(v.get("groundTruthUnits") or []),
+                        "lockedAt": v.get("lockedAt"),
+                    }
+                    for v in (HOLDOUT_CENSUS.get("buildings") or {}).values()
+                ]
+                last_bm = copy.deepcopy(HOLDOUT_CENSUS.get("lastBenchmark"))
+            self._send_json(200, {"status": "success", "count": len(hb_list), "buildings": hb_list, "lastBenchmark": last_bm})
+            return
+
         if parsed.path == "/api/active-learn/stats":
             _get_al_matrices_and_meta()
             srv_keys = extract_ai_keys(include_maps=True)
@@ -10159,6 +10460,9 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 else:
                     overall_acc = round(min(99.2, ml_acc * 0.68 + captcha_hit_pct * 0.32), 1)
                 baseline_pct = 62.0
+                hb_map = HOLDOUT_CENSUS.get("buildings") or {}
+                last_bm = copy.deepcopy(HOLDOUT_CENSUS.get("lastBenchmark"))
+                holdout_ids = list(hb_map.keys())
                 recognition_metrics = {
                     "overallAccuracyPct": overall_acc,
                     "baselinePct": baseline_pct,
@@ -10179,6 +10483,11 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "prototypesCount": int(tm.get("prototypesCount") or 0),
                     "hardNegCount": int(tm.get("hardNegCount") or 0),
                     "yoloDatasetReady": os.path.isfile(os.path.join(BASE_DIR, "data", "yolo_hvac_dataset.zip")),
+                    "holdout": {
+                        "count": len(holdout_ids),
+                        "buildingIds": holdout_ids,
+                        "lastBenchmark": last_bm,
+                    },
                 }
 
                 # Telemetría real por proveedor (sin exponer secretos, solo últimos 4 caracteres como máscara)

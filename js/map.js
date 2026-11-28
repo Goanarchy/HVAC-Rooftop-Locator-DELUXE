@@ -643,6 +643,9 @@ const HVACMapManager = {
           if (data.parcelInfo) {
             this.activeBuilding.parcelInfo = data.parcelInfo;
           }
+          if (data.evidenceSnapshot) {
+            this.activeBuilding.evidenceSnapshot = data.evidenceSnapshot;
+          }
           this.activeBuilding._parcelResolved = true;
         }
         this._renderCVDetections(
@@ -655,7 +658,7 @@ const HVACMapManager = {
           data.imageTelemetry,
           data.consensusPhases,
           data.roofPartsPolygons,
-          { skipInternalLookup: !!options.skipInternalLookup }
+          { skipInternalLookup: !!options.skipInternalLookup, evidenceSnapshot: data.evidenceSnapshot || null }
         );
         const condTag = (data.imageTelemetry && data.imageTelemetry.correctionApplied) ? ` • ${imgCond}` : '';
         if (units.length > 0) {
@@ -832,6 +835,7 @@ const HVACMapManager = {
         roofPartsPolygons: partsToDraw,
         innerPolygons: innersToDraw,
         imageTelemetry: imageTelemetry,
+        evidenceSnapshot: (renderOpts && renderOpts.evidenceSnapshot) || null,
         consensusPhases: consensusPhases || null,
         auditStatus: 'scanned',
         rejectedSpots: [],

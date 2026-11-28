@@ -30,7 +30,8 @@ const HVACLeadExporter = {
         innerPolygons: building.innerPolygons || [],
         contact: building.contact || {},
         buildingMetrics: building.buildingMetrics || {},
-        units: building.preAuditRTUs || []
+        units: building.preAuditRTUs || [],
+        evidenceSnapshot: building.evidenceSnapshot || null
       };
       const resp = await fetch("/api/generate-building-pdf", {
         method: "POST",

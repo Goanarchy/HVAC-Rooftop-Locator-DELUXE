@@ -139,6 +139,8 @@ const HVACApp = {
       }
       b.trainingMarkers = au.trainingMarkers || [];
       b.imageTelemetry = au.imageTelemetry || null;
+      if (au.evidenceSnapshot) b.evidenceSnapshot = au.evidenceSnapshot;
+      if (au.isHoldout !== undefined) b.isHoldout = !!au.isHoldout;
       b.auditStatus = 'saved';
     });
   },
@@ -231,6 +233,19 @@ const HVACApp = {
     const negRej = Number(rm.negRejectionPct ?? 80.0);
     const sess = st.trainingSessionsCount || 0;
     const barW = Math.max(12, Math.min(100, Math.round(overall)));
+    const ho = rm.holdout || {};
+    const hoCnt = Number(ho.count || 0);
+    const hoBm = ho.lastBenchmark || null;
+    const hoRow = `
+      <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between gap-1.5 flex-wrap text-[9.5px]">
+        <span class="font-mono text-slate-300">
+          ${hoBm && hoBm.evaluatedBuildings > 0
+            ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
+            : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong> (fuera de entrenamiento)`}
+        </span>
+        ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
+      </div>
+    `;
     return `
       <div class="mt-2 bg-slate-900/95 border border-emerald-500/35 rounded-xl p-2.5 space-y-1.5">
         <div class="flex items-center justify-between gap-2">
@@ -246,8 +261,78 @@ const HVACApp = {
           <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Campo: <strong class="text-amber-300">${fieldHit != null ? fieldHit.toFixed(1) + '%' : `${sess} ses.`}</strong></span>
           <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Rechazo F.P.: <strong class="text-teal-300">${negRej.toFixed(1)}%</strong></span>
         </div>
+        ${hoRow}
       </div>
     `;
+  },
+
+  async toggleCurrentBuildingHoldout() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    const holdoutIds = ((this.activeStats && this.activeStats.recognitionMetrics && this.activeStats.recognitionMetrics.holdout && this.activeStats.recognitionMetrics.holdout.buildingIds) || []);
+    const currentlyOn = !!b.isHoldout || holdoutIds.includes(b.id);
+    const nextOn = !currentlyOn;
+    const units = Array.isArray(b.preAuditRTUs) ? b.preAuditRTUs : [];
+    const confirmed = units.filter(u => u.confirmed);
+    const gt = confirmed.length > 0 ? confirmed : units;
+    try {
+      const resp = await fetch('/api/holdout/toggle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buildingId: b.id,
+          osm_id: b.osm_id || null,
+          name: b.name || '',
+          coordinates: b.coordinates || null,
+          roofPolygon: b.roofPolygon || null,
+          roofPartsPolygons: b.roofPartsPolygons || null,
+          innerPolygons: b.innerPolygons || [],
+          groundTruthUnits: gt,
+          isHoldout: nextOn
+        })
+      });
+      const data = await resp.json();
+      if (resp.ok && data.status === 'success') {
+        b.isHoldout = !!data.isHoldout;
+        await this.refreshActiveLearningStats();
+        if (this.currentBuilding === b) this.renderProspectDrawer(b);
+        HVACMapManager._showToast(
+          b.isHoldout
+            ? `🔒 "${b.name}" fijado como Censo Holdout (${gt.length} RTUs patrón • aislado del entrenamiento).`
+            : `🔓 "${b.name}" removido del Censo Holdout.`
+        );
+      }
+    } catch (e) {
+      HVACMapManager._showToast('⚠️ Error actualizando Censo Holdout.');
+    }
+  },
+
+  async runHoldoutBenchmarkNow() {
+    if (this._isRunningHoldout) return;
+    this._isRunningHoldout = true;
+    const mount = document.getElementById('continuousHitRateMount');
+    if (mount) mount.innerHTML = this._renderContinuousHitRateHTML();
+    try {
+      HVACMapManager._showToast('🧪 Ejecutando evaluación real de Recall / Precision sobre Censo Holdout...');
+      const resp = await fetch('/api/holdout/benchmark', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ maxBuildings: 10, useAi: false })
+      });
+      const data = await resp.json();
+      await this.refreshActiveLearningStats();
+      if (resp.ok && data.status === 'success' && data.evaluatedBuildings > 0) {
+        HVACMapManager._showToast(`🎯 Holdout (${data.evaluatedBuildings} edif.): Recall ${data.recallPct}% • Precision ${data.precisionPct}% • F1 ${data.f1Pct}%`);
+      } else {
+        HVACMapManager._showToast(data.message || '⚠️ Registra al menos 1 edificio en Censo Holdout primero.');
+      }
+    } catch (e) {
+      HVACMapManager._showToast('⚠️ Error evaluando Censo Holdout.');
+    } finally {
+      this._isRunningHoldout = false;
+      const m2 = document.getElementById('continuousHitRateMount');
+      if (m2) m2.innerHTML = this._renderContinuousHitRateHTML();
+    }
   },
 
   renderLiveApiTelemetry() {
@@ -768,6 +853,7 @@ const HVACApp = {
       if (info.buildingPhotos && info.buildingPhotos.length > 0) b.contact.buildingPhotos = info.buildingPhotos;
       if (info.fieldProvenance) b.contact.fieldProvenance = info.fieldProvenance;
       if (Array.isArray(info.conflictSources)) b.contact.conflictSources = info.conflictSources;
+      if (info.contactVerification) b.contact.contactVerification = info.contactVerification;
       if (info.sources && info.sources.length > 0) b.contact.sources = info.sources;
     }
     if (this.currentBuilding === b) {
@@ -1046,6 +1132,8 @@ const HVACApp = {
           buildingMetrics: b.buildingMetrics,
           hvacSummary: b.hvacSummary,
           imageTelemetry: b.imageTelemetry || null,
+          evidenceSnapshot: b.evidenceSnapshot || null,
+          isHoldout: !!b.isHoldout,
           confirmedUnits,
           pendingUnits,
           trainingMarkers: b.trainingMarkers || HVACMapManager.trainingMarkers || [],
@@ -1151,10 +1239,39 @@ const HVACApp = {
     const dsmBadge = (tel && tel.solarDsmActive)
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-600/40 font-bold" title="Elevación real de unidades medida sobre la losa (${tel.dsmSource || 'USGS 3DEP LiDAR 3D'})">📐 ${tel.dsmSource && tel.dsmSource.includes('Google') ? 'Solar 3D' : 'LiDAR 3D Gratis'}</span>`
       : '';
+    const evSnap = b.evidenceSnapshot || null;
+    const snapBadge = evSnap
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-600/40 font-mono font-semibold" title="Snapshot trazable: ${evSnap.tileSource || 'Satélite Z21'} • PIN ${evSnap.pamsPin || 'N/D'} • Hash ${evSnap.roofPolygonHash || ''}">🛡️ Evidencia #${(evSnap.roofPolygonHash || 'Z21').slice(0, 6)}</span>`
+      : '';
+    const holdoutIdsList = ((this.activeStats && this.activeStats.recognitionMetrics && this.activeStats.recognitionMetrics.holdout && this.activeStats.recognitionMetrics.holdout.buildingIds) || []);
+    const isHoldoutB = !!b.isHoldout || holdoutIdsList.includes(b.id);
+    const holdoutBtnCls = isHoldoutB
+      ? 'bg-indigo-600/35 text-indigo-200 border-indigo-400/60'
+      : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700';
 
+    const cvf = b.contact && b.contact.contactVerification;
+    const hasLocalRealContact = Boolean(
+      b.contact && (
+        (b.contact.phone && !String(b.contact.phone).includes('No listado') && !String(b.contact.phone).includes('Pendiente') && !String(b.contact.phone).includes('Consultar'))
+        || (b.contact.email && String(b.contact.email).includes('@') && !String(b.contact.email).includes('audit-prospect'))
+        || (b.contact.propertyManager && !String(b.contact.propertyManager).includes('Administrador de Planta'))
+      )
+    );
+    const effectiveBadge = (cvf && !(cvf.tier === 'unverified' && hasLocalRealContact))
+      ? cvf.badgeLabel
+      : (hasLocalRealContact
+          ? ((b.contact && b.contact.parcel && b.contact.parcel.pamsPin) ? '🟡 Catastro NJ + Base Local' : '🟡 Base Local (Verificar)')
+          : '⚪ Sin datos de contacto');
+    const verifBadge = (cvf || hasLocalRealContact)
+      ? `<span class="text-[9.5px] px-1.5 py-0.5 rounded border font-semibold ${
+          (cvf && cvf.tier === 'verified')
+            ? 'bg-emerald-950/50 text-emerald-300 border-emerald-600/40'
+            : ((cvf && cvf.needsHumanReview) ? 'bg-amber-950/55 text-amber-200 border-amber-500/40' : 'bg-sky-950/45 text-sky-300 border-sky-700/40')
+        }" title="${cvf ? `Puntuación verificación: ${cvf.scorePct || 0}/100` : 'Registro local'}">${effectiveBadge}</span>`
+      : '';
     const contactStatusBadge = b._isLookingUpContact
       ? `<span class="text-cyan-300 text-[10px]">⏳ Buscando en línea...</span>`
-      : `<span class="text-slate-400 text-[10px]">${(b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' + ') : 'Verificado'}</span>`;
+      : `<div class="flex items-center gap-1 flex-wrap">${verifBadge}</div>`;
 
     drawerEl.innerHTML = `
       <!-- Cabecera del Inmueble -->
@@ -1166,6 +1283,7 @@ const HVACApp = {
             ${multiPartBadge}
             ${dsmBadge}
             ${imgBadge}
+            ${snapBadge}
           </div>
           <button onclick="HVACMapManager.openGoogle3DView()" class="text-xs bg-slate-800 hover:bg-slate-700 text-cyan-400 font-semibold px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 transition-colors">
             <span>🛰️</span>
@@ -1174,14 +1292,18 @@ const HVACApp = {
         </div>
         <h2 class="text-lg font-extrabold text-white mt-1.5 leading-snug">${b.name || 'Inmueble'}</h2>
         <p class="text-xs text-slate-400 mt-0.5">${b.address || 'Somerset Corridor'}, ${b.city || 'Somerset'}, ${b.state || 'NJ'} ${b.zip || '08873'}</p>
-        <div class="grid grid-cols-2 gap-2 mt-2.5">
-          <button onclick="HVACApp.runFullBuildingScan()" class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40' : 'bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 border-emerald-500/40'} border flex items-center justify-center gap-1.5 transition-colors">
+        <div class="grid grid-cols-3 gap-1.5 mt-2.5">
+          <button onclick="HVACApp.runFullBuildingScan()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40' : 'bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 border-emerald-500/40'} border flex items-center justify-center gap-1 transition-colors">
             <span>🔍</span>
-            <span>${this.isFullScanning ? 'Escaneando...' : 'Escaneo Completo'}</span>
+            <span>${this.isFullScanning ? 'Escaneando...' : 'Escanear'}</span>
           </button>
-          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" class="py-1.5 px-2.5 rounded-lg text-[11px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1.5 transition-colors">
+          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1 transition-colors">
             <span>💾</span>
-            <span>Guardar & Entrenar IA</span>
+            <span>${isHoldoutB ? 'Guardar Patrón' : 'Guardar & IA'}</span>
+          </button>
+          <button onclick="HVACApp.toggleCurrentBuildingHoldout()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold border ${holdoutBtnCls} flex items-center justify-center gap-1 transition-colors" title="Congelar como edificio patrón Holdout para medir Recall real sin entrenar sobre él">
+            <span>${isHoldoutB ? '🔒' : '🎯'}</span>
+            <span>${isHoldoutB ? 'Holdout ✓' : 'Holdout'}</span>
           </button>
         </div>
         ${superConsBanner}
@@ -1220,10 +1342,11 @@ const HVACApp = {
 
       <!-- Ficha de Contacto de Decisión Comercial (B2B Lead Profile) -->
       <div class="drawer-section">
-        <div class="section-title">
-          <span>Contacto de Decisión Comercial</span>
+        <div class="section-title flex-wrap gap-1.5">
+          <span class="shrink-0">Contacto de Decisión Comercial</span>
           ${contactStatusBadge}
         </div>
+        ${(b.contact && b.contact.sources && b.contact.sources.length) ? `<div class="text-[9.5px] text-slate-400 mb-1.5 leading-snug">Fuentes: ${b.contact.sources.join(' • ')}</div>` : ''}
 
         <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs">
           <div class="flex items-center justify-between pb-2 border-b border-slate-800">
@@ -1293,10 +1416,20 @@ const HVACApp = {
                 <div class="font-bold text-indigo-300">👔 Directivos / Encargados Detectados:</div>
                 ${b.contact.decisionMakers.map(dm => `
                   <div class="flex items-center justify-between gap-2 text-slate-300">
-                    <span><strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span></span>
+                    <span>${dm.verified ? '✅' : '👁️'} <strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span>${dm.needsHumanReview ? ' <span class="text-[8.5px] text-amber-300">(Revisar)</span>' : ''}</span>
                     ${dm.profileUrl ? `<a href="${dm.profileUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline shrink-0">LinkedIn →</a>` : ''}
                   </div>
                 `).join('')}
+              </div>`
+            : ''}
+          ${(cvf && ((cvf.warnings && cvf.warnings.length > 0) || cvf.emailDomainMatch || cvf.mxVerified))
+            ? `<div class="pt-1 border-t border-slate-800/70 text-[9px] space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap text-slate-300">
+                  ${cvf.emailDomainMatch ? `<span class="px-1 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/40">✓ Dominio Web = Email</span>` : ''}
+                  ${cvf.mxVerified ? `<span class="px-1 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-700/40">✓ MX Activo (${b.contact.emailProvider})</span>` : ''}
+                  ${cvf.independentSourcesCount ? `<span class="text-slate-400">${cvf.independentSourcesCount} fuente(s) indep.</span>` : ''}
+                </div>
+                ${(cvf.warnings || []).map(w => `<div class="text-amber-300/90">👁️ ${w}</div>`).join('')}
               </div>`
             : ''}
           ${(b.contact && (b.contact.emailProvider || (b.contact.secCorporate && b.contact.secCorporate.corporateLegalName)))

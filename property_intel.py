@@ -25,7 +25,7 @@ _GROUNDING_CACHE = OrderedDict()
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v2_hierarchy_e164"
+_SCHEMA_VER_LOOKUP = "v3_verify_b"
 _SCHEMA_VER_GROUND = "v2_ground_ttl"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
@@ -1022,15 +1022,21 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
 
     if not cur_val or _is_placeholder_val(cur_val):
         out[field] = val
-        field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+        field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": [source_name]}
         return True
 
     norm_new = _normalize_field_cmp(field, val)
     norm_cur = _normalize_field_cmp(field, cur_val)
     if norm_new == norm_cur or (norm_new and norm_cur and (norm_new in norm_cur or norm_cur in norm_new)):
+        all_srcs = list(cur_info.get("allSources") or [cur_src])
+        if source_name not in all_srcs:
+            all_srcs.append(source_name)
         if rank > cur_rank:
             out[field] = val
-            field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+            field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": all_srcs}
+        else:
+            cur_info["allSources"] = all_srcs
+            field_prov[field] = cur_info
         return False
 
     # Discrepancia real entre dos fuentes distintas
@@ -1044,7 +1050,7 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
             "alternative": {"value": cur_val, "source": cur_src, "rank": cur_rank},
         })
         out[field] = val
-        field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+        field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": [source_name]}
         with _INTEL_LOCK:
             _INTEL_METRICS["conflictsDetected"] += 1
         return True
@@ -1196,6 +1202,174 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
 def _ddg_triangulate_owner_and_contacts(company, address, city="Somerset", state="NJ"):
     """Desactivado HTTP DDG HTML directo por desafío anti-bot HTTP 202; mantiene interfaz rápida sin esperas."""
     return {"website": "", "phone": "", "title": "", "landlordClue": "", "linkedinCompanyUrl": "", "decisionMakers": []}
+
+
+_FREE_PERSONAL_EMAIL_DOMAINS = frozenset({
+    "gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "live.com",
+    "aol.com", "icloud.com", "me.com", "msn.com", "comcast.net", "verizon.net", "proton.me", "protonmail.com",
+})
+_SOURCE_FAMILY_MAP = {
+    "NJOGIS Catastro MOD-IV": "NJOGIS",
+    "NJParcels Clerk/Tax": "NJOGIS",
+    "SEC EDGAR": "SEC_EDGAR",
+    "US Census": "US_CENSUS",
+    "Somerset County CAD": "SOMERSET_CAD",
+    "Web Oficial JSON-LD": "WEB_OFICIAL",
+    "Web Oficial": "WEB_OFICIAL",
+    "RDAP Dominio": "RDAP",
+    "OSM Building": "OSM",
+    "Overpass POIs": "OSM",
+    "Nominatim": "OSM",
+    "Photon": "PHOTON",
+    "Visión Rótulos Calle": "STREET_OCR",
+    "Gemini Google Search": "GEMINI_LLM",
+}
+
+
+def _extract_host_clean(url_or_email):
+    s = str(url_or_email or "").strip().lower()
+    if "@" in s and not s.startswith("http"):
+        host = s.split("@", 1)[1].strip()
+    else:
+        host = urllib.parse.urlparse(s if "://" in s else ("https://" + s)).netloc.lower().split(":")[0]
+    if host.startswith("www."):
+        host = host[4:]
+    return host
+
+
+def verify_contact_evidence(out, field_prov):
+    """[Bloque B - Punto 5] Calcula semáforo de verificación (2+ fuentes / Dominio vs Web / MX / rol DM / revisión humana Gemini)."""
+    prov = field_prov or {}
+    site_host = _extract_host_clean(out.get("website"))
+    email_str = str(out.get("email") or "").strip().lower()
+    email_host = _extract_host_clean(email_str) if "@" in email_str else ""
+    email_is_personal = bool(email_host and email_host in _FREE_PERSONAL_EMAIL_DOMAINS)
+    email_domain_match = bool(
+        site_host and email_host and not email_is_personal
+        and (email_host == site_host or email_host.endswith("." + site_host) or site_host.endswith("." + email_host))
+    )
+    mx_verified = bool(out.get("emailProvider"))
+
+    def _fams(fk):
+        info = prov.get(fk) or {}
+        srcs = info.get("allSources") or ([info["source"]] if info.get("source") else [])
+        return sorted({_SOURCE_FAMILY_MAP.get(s, s) for s in srcs if s})
+
+    phone_fams = _fams("phone")
+    email_fams = _fams("email")
+    owner_fams = _fams("ownerName")
+    op_fams = _fams("operator")
+    web_fams = _fams("website")
+
+    warnings = []
+    needs_human_review = False
+    llm_only_fields = []
+    for fk in ("ownerName", "operator", "phone", "email", "website"):
+        fams = _fams(fk)
+        if fams == ["GEMINI_LLM"] and out.get(fk):
+            llm_only_fields.append(fk)
+    if llm_only_fields:
+        needs_human_review = True
+        warnings.append(f"Revisar datos de Gemini LLM sin 2ª fuente ({', '.join(llm_only_fields)})")
+
+    if email_is_personal:
+        warnings.append(f"Correo personal ({email_host}): no validado como rol directivo corporativo")
+    elif email_str and site_host and not email_domain_match:
+        warnings.append(f"Dominio de correo ({email_host}) difiere de web ({site_host})")
+
+    clean_dms = []
+    for dm in (out.get("decisionMakers") or []):
+        if not isinstance(dm, dict):
+            continue
+        nm = str(dm.get("name") or "").strip()
+        tt = str(dm.get("title") or "").strip()
+        src = str(dm.get("source") or "").strip()
+        dm_email = str(dm.get("email") or "").strip().lower()
+        if not nm:
+            continue
+        if dm_email and _extract_host_clean(dm_email) in _FREE_PERSONAL_EMAIL_DOMAINS:
+            dm_email = ""
+        is_llm = "gemini" in src.lower()
+        has_role = bool(tt and tt.lower() not in ("contacto", "unknown", ""))
+        dm_verified = (not is_llm) and has_role
+        if is_llm:
+            needs_human_review = True
+        dm_copy = dict(dm)
+        dm_copy.pop("email", None)
+        if dm_email:
+            dm_copy["email"] = dm_email
+        dm_copy["verified"] = dm_verified
+        dm_copy["needsHumanReview"] = is_llm or (not has_role)
+        clean_dms.append(dm_copy)
+    if clean_dms:
+        out["decisionMakers"] = clean_dms
+
+    all_indep = sorted({
+        _SOURCE_FAMILY_MAP.get(s, s)
+        for s in (out.get("sources") or [])
+        if _SOURCE_FAMILY_MAP.get(s, s) not in ("PHOTON", "GEMINI_LLM")
+    })
+
+    corroborated = (
+        len(phone_fams) >= 2
+        or len(owner_fams) >= 2
+        or len(web_fams) >= 2
+        or (email_domain_match and mx_verified)
+        or (len(all_indep) >= 2 and bool(out.get("phone") or out.get("ownerName")) and not needs_human_review)
+    )
+    has_any_contact = bool(out.get("phone") or out.get("email") or out.get("ownerName") or out.get("operator") or out.get("website"))
+
+    score = 0
+    if len(phone_fams) >= 2:
+        score += 30
+    elif phone_fams:
+        score += 15
+    if len(owner_fams) >= 2 or len(op_fams) >= 2:
+        score += 25
+    elif owner_fams or op_fams:
+        score += 12
+    if email_domain_match and mx_verified:
+        score += 25
+    elif mx_verified and site_host:
+        score += 15
+    elif out.get("email") and not email_is_personal:
+        score += 10
+    if any(d.get("verified") for d in clean_dms):
+        score += 20
+    if needs_human_review:
+        score = max(10, score - 15)
+    score = min(100, score)
+
+    if corroborated and not email_is_personal and not needs_human_review:
+        tier = "verified"
+        badge = "✅ Verificado (2+ fuentes / Dominio+MX)" if (email_domain_match and mx_verified) else "✅ Verificado (2+ fuentes)"
+    elif corroborated or (has_any_contact and score >= 35):
+        tier = "partial"
+        badge = "👁️ Revisar datos Gemini (1 fuente LLM)" if needs_human_review else "🟡 1-2 Fuentes (Verificar)"
+    elif has_any_contact:
+        tier = "partial" if not needs_human_review else "review_llm"
+        badge = "👁️ Revisión Humana (LLM)" if needs_human_review else "🟡 1 Fuente (Verificar)"
+    else:
+        tier = "unverified"
+        badge = "⚪ Sin datos de contacto"
+
+    return {
+        "tier": tier,
+        "scorePct": score,
+        "badgeLabel": badge,
+        "independentSourcesCount": len(all_indep),
+        "independentFamilies": all_indep,
+        "phoneSources": phone_fams,
+        "emailSources": email_fams,
+        "ownerSources": owner_fams,
+        "websiteSources": web_fams,
+        "emailDomainMatch": email_domain_match,
+        "emailIsPersonal": email_is_personal,
+        "mxVerified": mx_verified,
+        "needsHumanReview": needs_human_review,
+        "llmOnlyFields": llm_only_fields,
+        "warnings": warnings[:4],
+    }
 
 
 def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key=""):
@@ -1484,6 +1658,8 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     out["buildingPhotos"] = out["buildingPhotos"][:6]
     out["conflictSources"] = conflicts[:8]
     out["sources"] = list(dict.fromkeys(out["sources"]))
+    out["contactVerification"] = verify_contact_evidence(out, field_prov)
+    out["decisionMakers"] = out["decisionMakers"][:6]
 
     _write_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, out, is_neg=False)
     with _INTEL_LOCK:
