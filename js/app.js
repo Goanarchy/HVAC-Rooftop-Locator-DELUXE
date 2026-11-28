@@ -1026,29 +1026,37 @@ const HVACApp = {
         const idLbl = nextIdx < 10 ? `RTU-0${nextIdx}` : `RTU-${nextIdx}`;
         const lFt = it.lengthFt || 10.0;
         const wFt = it.widthFt || 6.0;
-        const tons = lFt * wFt >= 95 ? 20.0 : (lFt * wFt >= 55 ? 12.5 : 7.5);
+        const capEst = (window.RTUTonnageEngine && window.RTUTonnageEngine.estimateCapacityFromDimensions)
+          ? window.RTUTonnageEngine.estimateCapacityFromDimensions(lFt, wFt, 'ft')
+          : null;
+        const tons = capEst ? capEst.estimatedTonnage : (lFt * wFt >= 95 ? 20.0 : (lFt * wFt >= 55 ? 12.5 : 7.5));
+        const capCands = capEst && capEst.candidateBrands ? capEst.candidateBrands.slice(0, 3) : [];
         building.preAuditRTUs.push({
           id: idLbl,
           equipmentClass: "rtu_package",
           confirmed: true,
           label: `${idLbl} (Confirmada vía Captcha del Edificio)`,
-          brand: "Carrier",
-          modelSeries: "WeatherMaster Series",
+          brand: capCands.length >= 2 ? `Compatible: ${capCands[0].brand} / ${capCands[1].brand}` : "Confirmada (Por verificar placa)",
+          modelSeries: capCands.length ? `Chasis ~${tons} TR (${capCands[0].series})` : "Chasis comercial",
+          topBrandMatches: capCands.map(c => ({ brand: c.brand, series: c.series, similarityPct: c.confidence, reasons: [c.reason] })),
           estimatedTonnage: tons,
-          dimensions: { lengthFt: lFt, widthFt: wFt, heightFt: 4.5, areaSqFt: Math.round(lFt * wFt) },
+          capacityRange: `${tons} TR (por huella)`,
+          dimensions: { lengthFt: lFt, widthFt: wFt, heightFt: null, areaSqFt: Math.round(lFt * wFt) },
+          heightSource: "Por medir",
           circleRadiusFt: Math.max(4.5, Math.min(13.0, Math.hypot(lFt, wFt) * 0.55)),
-          fanCount: it.z21Fans || 2,
-          fansDetectedVisually: it.z21Fans || 2,
-          fanLayout: `${it.z21Fans || 2} Ventilador(es)`,
-          refrigerant: "R-410A (AIM Act Sunset)",
-          ageYears: 12,
-          conditionTier: "Tier 2: Confirmada Visualmente (Captcha + IA)",
-          replacementUrgency: "Alta",
+          fanCount: it.z21Fans || (capEst ? capEst.probableFans : 2),
+          fansDetectedVisually: it.z21Fans || 0,
+          fanLayout: `${it.z21Fans || (capEst ? capEst.probableFans : 2)} Ventilador(es)`,
+          refrigerant: "Por confirmar en placa",
+          ageRangeEst: "Por confirmar en placa",
+          ageYears: null,
+          conditionTier: "Confirmada Visualmente (Captcha + IA)",
+          replacementUrgency: "Media",
           visualDefects: ["Validada por usuario ante duda en azotea"],
           coordinates: { lat: it.lat, lon: it.lon },
           _trainedCoords: { lat: it.lat, lon: it.lon },
-          estReplacementCost: Math.round(tons * 2200),
-          annualPmValue: Math.round(tons * 75),
+          estReplacementCost: capEst ? Math.round((capEst.estimatedCostRange[0] + capEst.estimatedCostRange[1]) / 2) : Math.round(tons * 2250),
+          annualPmValue: capEst ? capEst.annualPmEstimate : Math.round(tons * 90),
           aiConsensus: "Captcha Edificio ✓",
           confidence: 99
         });
@@ -1594,15 +1602,39 @@ const HVACApp = {
     }
 
     const dims = u.dimensions || {};
+    const topMatches = Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [];
+    const oemPills = topMatches.length
+      ? topMatches.slice(0, 3).map((m, idx) => `
+          <span class="text-[9px] px-1.5 py-0.5 rounded ${idx === 0 ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-600/50' : 'bg-slate-800/90 text-slate-300 border border-slate-700/70'} font-semibold"
+                title="${(m.reasons || []).join(' • ')}">
+            ${idx + 1}. ${m.brand} ${m.similarityPct}%${m.modelCode ? ` (${m.modelCode})` : ''}
+          </span>
+        `).join('')
+      : '';
+    const capTxt = u.capacityRange || `${u.estimatedTonnage || 0} TR`;
+    const htTxt = dims.heightFt != null ? ` × ${dims.heightFt}'H` : '';
+    const ageBadgeTxt = u.ageRangeEst || (u.ageYears != null ? `~${u.ageYears} años` : 'Confirmar placa');
+    const visFinishTxt = u.surfaceFinish || 'Apariencia estándar comercial';
+    const visFeatures = u.visualFeatures || {};
+    const rustNote = (visFeatures.rustPct != null && visFeatures.rustPct >= 2.5) ? ` • Óxido ${visFeatures.rustPct}%` : '';
 
     return `
       <div class="rtu-unit-card ${tierClass}">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="font-mono font-bold text-white text-xs">${u.id}</span>
-            <span class="text-xs text-slate-300 font-medium">${u.brand || 'RTU'} ${u.modelSeries || ''}</span>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-bold text-white text-xs">${u.id}</span>
+              <span class="text-xs text-slate-200 font-semibold">${u.brand || 'Compatible 6 OEM'}</span>
+            </div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${u.modelSeries || 'Clasificación por geometría y vista cenital'}</div>
           </div>
-          <span class="font-mono tabular-nums font-extrabold text-sm text-emerald-400">${u.estimatedTonnage || 0} TR</span>
+          <span class="font-mono tabular-nums font-extrabold text-xs px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 whitespace-nowrap">${capTxt}</span>
+        </div>
+
+        ${oemPills ? `<div class="mt-1.5 flex items-center gap-1 flex-wrap">${oemPills}</div>` : ''}
+
+        <div class="text-[10px] text-slate-300/90 mt-1.5 px-2 py-1 rounded bg-slate-900/70 border border-slate-800/90">
+          <span class="text-slate-400">Aspecto cenital Z21:</span> ${visFinishTxt}${rustNote}
         </div>
 
         <div class="text-[11px] text-slate-400 mt-1 flex items-center justify-between gap-2 flex-wrap">
@@ -1617,16 +1649,16 @@ const HVACApp = {
 
         <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[10px]">
           <div>
-            <span class="text-slate-500 block">Dimensiones / Huella:</span>
-            <span class="text-slate-300 font-mono tabular-nums">${dims.lengthFt || 0}' × ${dims.widthFt || 0}' (${dims.areaSqFt || 0} sq ft)</span>
+            <span class="text-slate-500 block">Dimensiones / Altura:</span>
+            <span class="text-slate-300 font-mono tabular-nums">${dims.lengthFt || 0}'×${dims.widthFt || 0}'${htTxt} (${dims.areaSqFt || 0} ft²)</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Ventiladores:</span>
-            <span class="text-slate-300">${u.fanCount || 1} (${u.fanLayout || 'Estándar'})</span>
+            <span class="text-slate-500 block">Ventiladores (Vista Arriba):</span>
+            <span class="text-slate-300">${u.fanLayout || `${u.fanCount || 1} vent.`}</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Ref. Externa / Edad:</span>
-            <span class="text-slate-300">${u.externalRefScore ? `ASHRAE ${u.externalRefScore}%` : (u.refrigerant || 'R-410A')}</span>
+            <span class="text-slate-500 block">Refrig. / Similitud OEM:</span>
+            <span class="text-slate-300">${u.refrigerant || 'Confirmar placa'}${u.externalRefScore ? ` • ${u.externalRefScore}%` : ''}</span>
           </div>
           <div>
             <span class="text-slate-500 block">Costo Reemplazo Est.:</span>
@@ -1634,9 +1666,9 @@ const HVACApp = {
           </div>
         </div>
 
-        <div class="mt-2 flex items-center justify-between text-[10px]">
+        <div class="mt-2 flex items-center justify-between gap-2 text-[10px]">
           <span class="px-2 py-0.5 rounded border ${u.confirmed ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : badgeColor} font-semibold">
-            ${u.confirmed ? '✓ Confirmada' : `${u.ageYears ?? 12} años • Pendiente`}
+            ${u.confirmed ? '✓ Confirmada' : `${ageBadgeTxt} • Pendiente`}
           </span>
           <div class="flex items-center gap-1.5">
             <button onclick="HVACMapManager.focusUnitById('${u.id}')" class="text-cyan-400 hover:underline mr-1 font-bold" title="Acercar en Zoom 21">Zoom 21</button>

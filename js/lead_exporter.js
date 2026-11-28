@@ -335,15 +335,15 @@ const HVACLeadExporter = {
                 <td><strong>${u.id}</strong></td>
                 <td>${u.label}</td>
                 <td>${u.brand} ${u.modelSeries}</td>
-                <td><strong>${u.estimatedTonnage} TR</strong></td>
+                <td><strong>${u.capacityRange || `${u.estimatedTonnage} TR`}</strong></td>
                 <td>${u.fanCount} (${u.fanLayout})</td>
                 <td>${u.refrigerant}</td>
                 <td>
-                  <span class="badge ${u.conditionTier.includes('Tier 4') ? 'badge-critical' : (u.conditionTier.includes('Tier 3') ? 'badge-aged' : 'badge-ok')}">
-                    ${u.ageYears} años • ${u.conditionTier.split(':')[0]}
+                  <span class="badge ${(u.conditionTier || '').includes('Tier 4') ? 'badge-critical' : ((u.conditionTier || '').includes('Tier 3') ? 'badge-aged' : 'badge-ok')}">
+                    ${u.ageRangeEst || (u.ageYears != null ? `${u.ageYears} años` : 'Est. pendiente')} • ${(u.conditionTier || '').split(':')[0]}
                   </span>
                 </td>
-                <td>$${u.estReplacementCost.toLocaleString()}</td>
+                <td>$${(u.estReplacementCost || 0).toLocaleString()}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -433,12 +433,14 @@ const HVACLeadExporter = {
     let r410aCount = 0;
 
     b.preAuditRTUs.forEach(u => {
-      totalTonnage += u.estimatedTonnage;
-      pipelineValue += u.estReplacementCost;
-      annualPm += u.annualPmValue;
-      if (u.conditionTier.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
-      if (u.refrigerant.includes("R-22")) r22Count++;
-      if (u.refrigerant.includes("R-410A")) r410aCount++;
+      totalTonnage += (u.estimatedTonnage || 0);
+      pipelineValue += (u.estReplacementCost || 0);
+      annualPm += (u.annualPmValue || 0);
+      const tier = String(u.conditionTier || "");
+      const refg = String(u.refrigerant || "");
+      if (tier.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
+      if (refg.includes("R-22")) r22Count++;
+      if (refg.includes("R-410A")) r410aCount++;
     });
 
     return {

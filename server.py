@@ -62,6 +62,7 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 OSM_CACHE_FILE = os.path.join(DATA_DIR, "somerset_osm_buildings.json")
 ZONES_CACHE_FILE = os.path.join(DATA_DIR, "somerset_zones.json")
 ATLAS_FILE = os.path.join(DATA_DIR, "rtu_reference_atlas.json")
+MASTER_CATALOG_FILE = os.path.join(DATA_DIR, "rtuMasterCatalog.json")
 ACTIVE_LEARN_FILE = os.path.join(DATA_DIR, "active_learning_bank.json")
 AUDITS_FILE = os.path.join(DATA_DIR, "saved_audits.json")
 TILE_CACHE_DIR = os.path.join(BASE_DIR, ".tile_cache")
@@ -164,12 +165,93 @@ if os.path.exists(ZONES_CACHE_FILE):
         print(f"Advertencia cargando zones: {e}")
 
 REFERENCE_PROFILES = []
-if os.path.exists(ATLAS_FILE):
-    try:
-        with open(ATLAS_FILE, "r", encoding="utf-8") as f:
-            REFERENCE_PROFILES = json.load(f).get("manufacturerProfiles", [])
-    except Exception:
-        REFERENCE_PROFILES = []
+OEM_VISUAL_SIGNATURES = {}
+TONNAGE_COST_TABLE = {}
+OEM_ENGINEERING_CATALOG = []
+
+_OEM_CANON_BRANDS = {
+    "daikin": "Daikin",
+    "carrier": "Carrier",
+    "lennox": "Lennox",
+    "aaon": "AAON",
+    "york": "YORK",
+    "trane": "Trane",
+}
+
+def _normalize_fan_grid_class(fan_count, fan_pattern=""):
+    p = str(fan_pattern or "").lower()
+    fc = int(fan_count or 1)
+    if "2x3" in p or fc >= 6:
+        return "2x3"
+    if "2x2" in p or fc == 4:
+        return "2x2"
+    if fc == 3 or "triple" in p or "3 fans" in p or "3 staged" in p:
+        return "3x1"
+    if fc == 2 or "2 fans" in p or "dual" in p:
+        return "2x1"
+    return "1"
+
+def _load_oem_engineering_catalog():
+    global REFERENCE_PROFILES, OEM_VISUAL_SIGNATURES, TONNAGE_COST_TABLE, OEM_ENGINEERING_CATALOG
+    atlas_data = {}
+    if os.path.exists(ATLAS_FILE):
+        try:
+            with open(ATLAS_FILE, "r", encoding="utf-8") as f:
+                atlas_data = json.load(f)
+            REFERENCE_PROFILES = atlas_data.get("manufacturerProfiles", [])
+            OEM_VISUAL_SIGNATURES = atlas_data.get("oemVisualSignatures", {})
+            TONNAGE_COST_TABLE = atlas_data.get("tonnageCostTableUsd", {})
+        except Exception as e:
+            print(f"Advertencia cargando atlas visual RTU: {e}")
+
+    entries = []
+    if os.path.exists(MASTER_CATALOG_FILE):
+        try:
+            with open(MASTER_CATALOG_FILE, "r", encoding="utf-8") as f:
+                cat = json.load(f)
+            brands_dict = cat.get("brands") or {}
+            for b_key, b_obj in brands_dict.items():
+                brand_canon = _OEM_CANON_BRANDS.get(str(b_key).lower(), str(b_key))
+                vis_sig = OEM_VISUAL_SIGNATURES.get(brand_canon, {})
+                for fam in (b_obj.get("productFamilies") or []):
+                    fam_series = str(fam.get("series") or "").strip()
+                    eff_tier = str(fam.get("efficiencyTier") or "").strip()
+                    for m in (fam.get("models") or []):
+                        l_in = float(m.get("lengthInches") or (float(m.get("lengthFt") or 8.0) * 12.0))
+                        w_in = float(m.get("widthInches") or (float(m.get("widthFt") or 5.0) * 12.0))
+                        h_in = float(m.get("heightInches") or 48.0)
+                        long_in = max(l_in, w_in)
+                        short_in = min(l_in, w_in)
+                        ar_val = round(long_in / max(1.0, short_in), 2)
+                        fc = int(m.get("fanCount") or 1)
+                        entries.append({
+                            "brand": brand_canon,
+                            "brandDisplay": str(b_obj.get("brandName") or brand_canon),
+                            "series": fam_series,
+                            "efficiencyTier": eff_tier,
+                            "modelCode": str(m.get("modelCode") or ""),
+                            "tonnage": float(m.get("tonnage") or 10.0),
+                            "lengthIn": long_in,
+                            "widthIn": short_in,
+                            "heightIn": h_in,
+                            "lengthFt": round(long_in / 12.0, 2),
+                            "widthFt": round(short_in / 12.0, 2),
+                            "areaSqFt": float(m.get("footprintSqFt") or round((long_in * short_in) / 144.0, 2)),
+                            "aspectRatio": ar_val,
+                            "fanCount": fc,
+                            "fanDiameterIn": float(m.get("fanDiameterIn") or 24.0),
+                            "fanPattern": str(m.get("fanPattern") or ""),
+                            "fanGridClass": _normalize_fan_grid_class(fc, m.get("fanPattern", "")),
+                            "isWideSquare": bool(short_in >= 76.0 and ar_val <= 1.48),
+                            "isWideCabinet": bool(short_in >= 76.0),
+                            "visualSig": vis_sig,
+                        })
+            print(f"Cargado Catálogo de Ingeniería OEM v3.0: {len(entries)} modelos across 6 fabricantes (Daikin, Carrier, Lennox, AAON, YORK, Trane).")
+        except Exception as e:
+            print(f"Advertencia cargando rtuMasterCatalog.json: {e}")
+    OEM_ENGINEERING_CATALOG = entries
+
+_load_oem_engineering_catalog()
 
 _MEMORY_LOCK = threading.RLock()
 _TILE_RAM_CACHE = OrderedDict()
@@ -2067,42 +2149,582 @@ def fallback_cv_roof_polygon(lat, lon, zoom=20):
     return poly_latlon
 
 
-def classify_against_reference_atlas(l_ft, w_ft, area_sqft, fan_count):
-    """Compara dimensiones y ventiladores contra el Atlas Externo ASHRAE de Fabricantes."""
-    best_prof = None
-    best_dist = 1e9
-    for prof in REFERENCE_PROFILES:
-        l_mid = sum(prof["lengthRangeFt"]) / 2.0
-        w_mid = sum(prof["widthRangeFt"]) / 2.0
-        a_mid = sum(prof["areaRangeSqFt"]) / 2.0
-        d = abs(area_sqft - a_mid) / max(1.0, a_mid) + abs(l_ft - l_mid) / max(1.0, l_mid)
-        if fan_count in prof["typicalFans"]:
-            d *= 0.75
-        if d < best_dist:
-            best_dist = d
-            best_prof = prof
+def _lookup_tonnage_cost(tonnage):
+    """Retorna costo llave en mano promedio, rango [min, max] y PM anual según catálogo por tonelaje."""
+    if not TONNAGE_COST_TABLE:
+        t = float(tonnage or 10.0)
+        avg = int(round(t * 2250))
+        return avg, [int(avg * 0.85), int(avg * 1.18)], int(round(t * 95))
+    best_k = None
+    best_diff = 1e9
+    for k in TONNAGE_COST_TABLE.keys():
+        try:
+            d = abs(float(k) - float(tonnage))
+            if d < best_diff:
+                best_diff = d
+                best_k = k
+        except Exception:
+            continue
+    row = TONNAGE_COST_TABLE.get(best_k, {})
+    return (
+        int(row.get("turnkeyAvg", 23500)),
+        list(row.get("range", [20000, 27500])),
+        int(row.get("pmAnnual", 880)),
+    )
 
-    if best_prof:
-        match_pct = max(65, min(98, int(round((1.0 - min(0.4, best_dist * 0.45)) * 100))))
-        return (
-            float(best_prof["estimatedTonnage"]),
-            best_prof["brand"],
-            best_prof["series"].split(" (")[0],
-            int(best_prof["replacementCost"]),
-            best_prof["visualSignature"],
-            match_pct
-        )
 
-    if area_sqft <= 35.0:
-        return 5.0, "Trane", "Precedent", 13500, "1 Ventilador axial cenital", 85
-    elif area_sqft <= 52.0:
-        return 8.5, "Lennox", "Landmark KG", 19500, "2 Ventiladores axiales longitudinales", 85
-    elif area_sqft <= 78.0:
-        return 15.0, "Carrier", "WeatherMaster 48HC", 33000, "2-3 Ventiladores condensación", 85
-    elif area_sqft <= 125.0:
-        return 25.0, "Trane", "Voyager Commercial", 48000, "Cuadrícula 2x2 de 4 ventiladores", 85
+def _infer_fan_grid_from_crop(core_gray, expected_fans):
+    """Inspecciona la distribución espacial de orificios circulares oscuros dentro del núcleo del gabinete."""
+    fc = int(expected_fans or 0)
+    if fc <= 0:
+        return "N/A (estimado por huella)"
+    if fc == 1:
+        return "1"
+    if fc >= 6:
+        return "2x3"
+    if core_gray is None or core_gray.size < 64:
+        if fc == 4:
+            return "2x2"
+        if fc == 3:
+            return "3x1"
+        return "2x1"
+    # Detectar centros de áreas oscuras (< 95) dentro del gabinete
+    h, w = core_gray.shape[:2]
+    dark_mask = (core_gray < 95).astype(np.uint8) * 255
+    n_lbl, _, stats, cents = cv2.connectedComponentsWithStats(dark_mask, connectivity=8)
+    pts = []
+    min_a = max(4, int(h * w * 0.012))
+    max_a = int(h * w * 0.35)
+    for idx in range(1, n_lbl):
+        area_i = int(stats[idx, cv2.CC_STAT_AREA])
+        if min_a <= area_i <= max_a:
+            pts.append((float(cents[idx][0]) / max(1, w), float(cents[idx][1]) / max(1, h), area_i))
+    pts.sort(key=lambda x: x[2], reverse=True)
+    pts = pts[:max(2, min(6, fc))]
+    if len(pts) >= 2 and (fc == 4 or len(pts) >= 4):
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        if (max(xs) - min(xs)) >= 0.22 and (max(ys) - min(ys)) >= 0.22:
+            return "2x2"
+    if fc == 3:
+        return "3x1"
+    if fc == 2:
+        return "2x1"
+    return "2x2" if fc >= 4 else "2x1"
+
+
+def extract_rtu_topview_features(crop_bgr, length_ft, width_ft, solar_dsm_height_ft=None, parcel_yr_built=None, fan_count_obs=0):
+    """Extrae firma radiométrica real (HSV/albedo/espectral/oxidación/esquinas) del recorte cenital Z21."""
+    if crop_bgr is None or crop_bgr.size == 0:
+        yr_note = f"Edificio año {parcel_yr_built}" if parcel_yr_built else "Sin foto cenital nítida"
+        return {
+            "visualSampled": False,
+            "albedoPct": None,
+            "saturationPct": None,
+            "warmBalance": 0.0,
+            "metallicPct": 0.0,
+            "rustPct": 0.0,
+            "tarCurbPct": 0.0,
+            "crossBreakScore": 0.0,
+            "blurScore": 0.0,
+            "clarityOk": False,
+            "surfaceFinish": "Sin muestra visual Z21 suficiente",
+            "fanGridObserved": _infer_fan_grid_from_crop(None, fan_count_obs),
+            "healthTier": "UNVERIFIED",
+            "conditionTier": f"Pendiente verificación en campo ({yr_note})",
+            "ageRangeEst": "Por confirmar en placa",
+            "ageYearsEst": None,
+            "refrigerantLikely": "Por confirmar en placa (R-410A / R-22 / A2L)",
+            "visualDefects": ["Imagen Z21 no disponible para radiometría de gabinete"],
+        }
+
+    h, w = crop_bgr.shape[:2]
+    # Escala exacta del recorte fetch_z21_crop (span_ft = max(26, L + 10)):
+    # muestrear estrictamente DENTRO de la tapa metálica del gabinete sin invadir membrana blanca TPO del techo.
+    span_ft_est = max(26.0, max(float(length_ft or 6.0), float(width_ft or 4.0)) + 10.0)
+    min_side_ft = max(3.5, min(float(length_ft or 6.0), float(width_ft or 4.0)))
+    core_half_frac = min(0.32, max(0.09, (min_side_ft * 0.42) / span_ft_est))
+    cy, cx = h // 2, w // 2
+    hy = max(6, int(round(h * core_half_frac)))
+    hx = max(6, int(round(w * core_half_frac)))
+    y1, y2 = max(0, cy - hy), min(h, cy + hy)
+    x1, x2 = max(0, cx - hx), min(w, cx + hx)
+    core_bgr = crop_bgr[y1:y2, x1:x2]
+    if core_bgr.size == 0:
+        core_bgr = crop_bgr
+
+    gray_full = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+    blur_score = float(cv2.Laplacian(gray_full, cv2.CV_64F).var())
+    clarity_ok = blur_score >= 38.0
+
+    # Brillo ambiente del techo circundante para normalizar exposición solar (membrana blanca TPO vs techo oscuro)
+    hsv_full = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2HSV)
+    outer_mask = np.ones((h, w), dtype=bool)
+    oy1, oy2 = max(0, cy - int(round(hy * 1.6))), min(h, cy + int(round(hy * 1.6)))
+    ox1, ox2 = max(0, cx - int(round(hx * 1.6))), min(w, cx + int(round(hx * 1.6)))
+    outer_mask[oy1:oy2, ox1:ox2] = False
+    roof_v_med = float(np.median(hsv_full[:, :, 2][outer_mask])) if np.count_nonzero(outer_mask) >= 40 else 160.0
+
+    hsv_core = cv2.cvtColor(core_bgr, cv2.COLOR_BGR2HSV)
+    gray_core = cv2.cvtColor(core_bgr, cv2.COLOR_BGR2GRAY)
+
+    # Separar lámina metálica/pintura del gabinete excluyendo orificios oscuros de ventiladores (V < 72)
+    h_ch, s_ch, v_ch = hsv_core[:, :, 0], hsv_core[:, :, 1], hsv_core[:, :, 2]
+    b_ch, g_ch, r_ch = core_bgr[:, :, 0].astype(np.float32), core_bgr[:, :, 1].astype(np.float32), core_bgr[:, :, 2].astype(np.float32)
+
+    deck_mask = v_ch >= 72
+    if int(np.count_nonzero(deck_mask)) < 25:
+        deck_mask = np.ones_like(v_ch, dtype=bool)
+
+    deck_v = v_ch[deck_mask].astype(np.float32)
+    deck_s = s_ch[deck_mask].astype(np.float32)
+    deck_r = r_ch[deck_mask]
+    deck_b = b_ch[deck_mask]
+    deck_h = h_ch[deck_mask]
+
+    med_v = float(np.median(deck_v))
+    std_v = float(np.std(deck_v))
+    p90_v = float(np.percentile(deck_v, 90))
+    albedo = round(med_v / 255.0, 3)
+    sat = round(float(np.median(deck_s)) / 255.0, 3)
+    # Balance cálido (+ = beige/putty/almendra/arenisca) vs frío (- = azulado/pizarra Trane)
+    warm_bal = round(float((np.mean(deck_r) - np.mean(deck_b)) / 255.0), 4)
+
+    # Brillo especular metálico real: requiere intensidad alta + varianza de textura estucada (no pintura blanca plana)
+    spec_thresh = 216 if roof_v_med >= 205 else 204
+    spec_mask = (v_ch >= spec_thresh) & (s_ch <= 24) & deck_mask
+    raw_spec_pct = 100.0 * float(np.count_nonzero(spec_mask)) / max(1, int(np.count_nonzero(deck_mask)))
+    metallic_pct = round(raw_spec_pct if std_v >= 13.5 else raw_spec_pct * 0.45, 1)
+
+    # Detección real de corrosión / óxido HSV (H OpenCV 4..20 => 8°..40°, S >= 68, V 55..205)
+    rust_mask = (h_ch >= 4) & (h_ch <= 20) & (s_ch >= 68) & (v_ch >= 55) & (v_ch <= 205)
+    rust_pct = round(100.0 * float(np.count_nonzero(rust_mask)) / max(1, int(core_bgr.shape[0] * core_bgr.shape[1])), 1)
+
+    # Anillo de bordillo perimetral alrededor de la unidad para sellado asfáltico negro / parches
+    rim_mask = np.zeros((h, w), dtype=bool)
+    rim_mask[oy1:oy2, ox1:ox2] = True
+    rim_mask[y1:y2, x1:x2] = False
+    if int(np.count_nonzero(rim_mask)) >= 20:
+        rv = hsv_full[:, :, 2][rim_mask]
+        rs = hsv_full[:, :, 1][rim_mask]
+        tar_pct = round(100.0 * float(np.count_nonzero((rv <= 52) & (rs <= 68))) / float(np.count_nonzero(rim_mask)), 1)
     else:
-        return 40.0, "AAON", "RN Series", 92000, f"Batería de alta capacidad ({fan_count} ventiladores)", 85
+        tar_pct = 0.0
+
+    # Textura de pliegues en cruz (cross-break diagonal típico de YORK / Lennox vs panel liso)
+    gx = cv2.Sobel(gray_core, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray_core, cv2.CV_32F, 0, 1, ksize=3)
+    diag_energy = float(np.mean(np.abs(gx) * np.abs(gy) / 255.0))
+    cross_break_score = round(min(1.0, diag_energy / 85.0), 3)
+
+    # Etiqueta legible de acabado cenital observado
+    if rust_pct >= 9.0:
+        finish_lbl = f"Cubierta con oxidación visible ({rust_pct}%)"
+    elif metallic_pct >= 32.0 and sat <= 0.10 and std_v >= 14.0:
+        finish_lbl = f"Aluminio/Galvalume especular ({metallic_pct}% reflejo)"
+    elif albedo >= 0.64 and sat <= 0.13:
+        finish_lbl = f"Off-White / Gris muy claro (albedo {int(albedo*100)}%)"
+    elif warm_bal <= 0.012 and albedo <= 0.49:
+        finish_lbl = f"Gris pizarra frío / tono medio oscuro (albedo {int(albedo*100)}%)"
+    elif warm_bal >= 0.032 and albedo >= 0.44:
+        finish_lbl = f"Beige almendra / arenisca cálido (albedo {int(albedo*100)}%)"
+    else:
+        finish_lbl = f"Gris neutro comercial / Putty (albedo {int(albedo*100)}%)"
+
+    fan_grid_obs = _infer_fan_grid_from_crop(gray_core, fan_count_obs)
+
+    # Condición y rango de edad/refrigerante honestos (NUNCA edad inventada fija)
+    defects = []
+    if rust_pct >= 3.0:
+        defects.append(f"Corrosión/óxido superficial en tapa (~{rust_pct}%)")
+    if tar_pct >= 14.0:
+        defects.append(f"Parches/mástico asfáltico alrededor del bordillo (~{tar_pct}%)")
+    if albedo < 0.36 and metallic_pct < 10.0:
+        defects.append("Oscurecimiento/suciedad acumulada en cubierta superior")
+
+    cur_yr = time.gmtime().tm_year
+    bldg_max_age = (cur_yr - int(parcel_yr_built)) if (parcel_yr_built and 1940 <= int(parcel_yr_built) <= cur_yr) else None
+
+    if not clarity_ok:
+        health_tier = "TIER_UNVERIFIED_BLUR"
+        cond_tier = "Pendiente verificación en placa (imagen cenital suave)"
+        age_range = "A confirmar en placa (nitidez baja)"
+        age_num = None
+        refrig = "Por confirmar en placa (R-410A / R-22 / A2L)"
+    elif rust_pct >= 8.0 or tar_pct >= 24.0:
+        health_tier = "TIER_4_CRITICAL_FAILURE_RISK"
+        cond_tier = "Tier 4: Desgaste Severo / Oxidación Visible (Est. Visual)"
+        age_range = "16 - 22+ años (est. radiométrica)"
+        age_num = 18
+        refrig = "Probable R-22 o R-410A temprano (confirmar en placa)"
+    elif rust_pct >= 3.0 or tar_pct >= 13.0 or (albedo < 0.36 and warm_bal >= 0.03):
+        health_tier = "TIER_3_AGING_DEGRADED"
+        cond_tier = "Tier 3: Desgaste Moderado / Envejecimiento (Est. Visual)"
+        age_range = "11 - 16 años (est. radiométrica)"
+        age_num = 13
+        refrig = "Probable R-410A pre-AIM Act (confirmar en placa)"
+    elif rust_pct >= 1.0 or tar_pct >= 7.0 or albedo < 0.50:
+        health_tier = "TIER_2_MODERATE_WEAR"
+        cond_tier = "Tier 2: Servicio Activo / Desgaste Leve (Est. Visual)"
+        age_range = "5 - 11 años (est. radiométrica)"
+        age_num = 8
+        refrig = "Probable R-410A comercial (confirmar en placa)"
+    else:
+        health_tier = "TIER_1_PRISTINE"
+        cond_tier = "Tier 1: Gabinete Íntegro / Pintura Limpia (Est. Visual)"
+        age_range = "1 - 6 años (est. radiométrica)"
+        age_num = 4
+        refrig = "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)"
+
+    if bldg_max_age is not None and age_num is not None and age_num > bldg_max_age:
+        age_num = max(1, bldg_max_age)
+        age_range = f"<= {bldg_max_age} años (según año catastral {parcel_yr_built})"
+        if bldg_max_age <= 5:
+            refrig = "Probable R-410A reciente / A2L (edificio reciente, confirmar placa)"
+
+    if not defects:
+        defects.append("Sin oxidación ni parches severos visibles desde vista aérea Z21")
+
+    return {
+        "visualSampled": True,
+        "albedoPct": int(round(albedo * 100)),
+        "albedo": albedo,
+        "saturation": sat,
+        "warmBalance": warm_bal,
+        "metallicPct": metallic_pct,
+        "rustPct": rust_pct,
+        "tarCurbPct": tar_pct,
+        "crossBreakScore": cross_break_score,
+        "blurScore": round(blur_score, 1),
+        "clarityOk": clarity_ok,
+        "surfaceFinish": finish_lbl,
+        "fanGridObserved": fan_grid_obs,
+        "healthTier": health_tier,
+        "conditionTier": cond_tier,
+        "ageRangeEst": age_range,
+        "ageYearsEst": age_num,
+        "refrigerantLikely": refrig,
+        "visualDefects": defects,
+    }
+
+
+def _score_visual_similarity_against_oem(vis_feats, oem_sig, l_in, w_in):
+    """Calcula compatibilidad visual cenital (0..1) frente a la firma de color/albedo/chasis de un OEM."""
+    if not vis_feats or not vis_feats.get("visualSampled") or not oem_sig:
+        return 0.65, []
+    reasons = []
+    albedo = float(vis_feats.get("albedo", 0.5))
+    sat = float(vis_feats.get("saturation", 0.12))
+    warm = float(vis_feats.get("warmBalance", 0.0))
+    metallic = float(vis_feats.get("metallicPct", 0.0))
+    xbreak = float(vis_feats.get("crossBreakScore", 0.2))
+
+    alo, ahi = oem_sig.get("albedoRange", [0.35, 0.70])
+    if alo <= albedo <= ahi:
+        alb_sc = 1.0
+    else:
+        dist_a = min(abs(albedo - alo), abs(albedo - ahi))
+        alb_sc = max(0.15, math.exp(- (dist_a / 0.18) ** 2))
+
+    pref = oem_sig.get("huePreference", "neutral")
+    hue_sc = 0.72
+    if pref == "neutral_bright":  # Daikin RAL 9002
+        hue_sc = 0.96 if (albedo >= 0.56 and sat <= 0.15) else (0.72 if albedo >= 0.48 else 0.38)
+        if hue_sc >= 0.90:
+            reasons.append("Acabado claro de alto albedo compatible con RAL 9002")
+    elif pref == "metallic_specular":  # AAON
+        hue_sc = 0.98 if (metallic >= 24.0 or (albedo >= 0.58 and sat <= 0.11)) else 0.55
+        if metallic >= 24.0:
+            reasons.append("Reflectancia metálica alta compatible con aluminio/galvalume AAON")
+    elif pref == "cool_slate":  # Trane
+        hue_sc = 0.95 if (warm <= 0.015 and 0.28 <= albedo <= 0.52) else (0.70 if warm <= 0.025 else 0.40)
+        if hue_sc >= 0.90:
+            reasons.append("Tono gris pizarra frío acorde a Trane RAL 7005")
+    elif pref == "warm_neutral":  # Carrier
+        hue_sc = 0.92 if (-0.01 <= warm <= 0.055 and 0.36 <= albedo <= 0.64) else 0.65
+        if hue_sc >= 0.90:
+            reasons.append("Tono gris neutro cálido (putty) compatible con Carrier")
+    elif pref == "warm_almond":  # Lennox
+        hue_sc = 0.94 if (warm >= 0.025 or albedo >= 0.50) else 0.62
+        if warm >= 0.025:
+            reasons.append("Acabado almendra/crema cálido compatible con Lennox")
+    elif pref == "warm_sandstone":  # YORK
+        hue_sc = 0.94 if (warm >= 0.018 and 0.40 <= albedo <= 0.68) else 0.64
+        if xbreak >= 0.42:
+            reasons.append("Pliegues diagonales marcados compatibles con YORK")
+
+    xb_exp = float(oem_sig.get("crossBreakExpect", 0.35))
+    xb_sc = max(0.35, 1.0 - abs(xbreak - xb_exp) * 0.65)
+    max_sat = float(oem_sig.get("maxSat", 0.22))
+    sat_sc = 1.0 if sat <= max_sat else max(0.35, 1.0 - (sat - max_sat) * 2.5)
+
+    # Penalización por óxido muy intenso solo en claridad (el óxido distorsiona el color original de fábrica)
+    rust_pct = float(vis_feats.get("rustPct", 0.0))
+    if rust_pct >= 12.0:
+        # Si está muy oxidada no sobrerrepresentar color original
+        score = 0.62 + 0.15 * xb_sc
+        reasons.append("Color original atenuado por oxidación superficial")
+    else:
+        score = 0.40 * alb_sc + 0.36 * hue_sc + 0.14 * xb_sc + 0.10 * sat_sc
+
+    return round(max(0.15, min(0.99, score)), 3), reasons
+
+
+def classify_rtu_by_visual_engineering(
+    l_ft, w_ft, area_sqft, fan_count,
+    crop_bgr=None, solar_dsm_height_ft=None, fans_visually_detected=0, parcel_yr_built=None
+):
+    """
+    Motor de clasificación real multi-marca (Daikin, Carrier, Lennox, AAON, YORK, Trane).
+    Combina dimensiones en pulgadas + relación de aspecto cenital + altura LiDAR 3D + rejilla de ventiladores
+    + firma radiométrica HSV/albedo desde vista aérea Z21. Reporta candidatos ordenados por similitud real sin inventar certeza.
+    """
+    l_raw = max(float(l_ft or 6.0), float(w_ft or 4.0))
+    w_raw = min(float(l_ft or 6.0), float(w_ft or 4.0))
+    # Leve compensación de borde de sombra Z21 (~5%) para comparar con huella metálica real OEM
+    l_in = l_raw * 12.0 * 0.955
+    w_in = w_raw * 12.0 * 0.955
+    area_eff = (l_in * w_in) / 144.0
+    ar_eff = l_in / max(1.0, w_in)
+
+    vis_feats = extract_rtu_topview_features(
+        crop_bgr, l_raw, w_raw, solar_dsm_height_ft=solar_dsm_height_ft,
+        parcel_yr_built=parcel_yr_built, fan_count_obs=(fans_visually_detected or fan_count)
+    )
+    obs_grid = vis_feats.get("fanGridObserved") or _normalize_fan_grid_class(fan_count)
+    f_vis = int(fans_visually_detected or 0)
+    f_use = int(fan_count or f_vis or 0)
+    if f_use <= 0:
+        if area_eff < 38.0:
+            f_use = 1
+        elif area_eff < 74.0:
+            f_use = 2
+        elif area_eff < 118.0:
+            f_use = 4
+        else:
+            f_use = 6
+        fan_source = "Estimado por huella (sin aros visibles en Z21)"
+    else:
+        fan_source = "Detectados en Z21" if f_vis > 0 else "Validados IA / Z21"
+
+    has_lidar = solar_dsm_height_ft is not None and float(solar_dsm_height_ft) >= 1.8
+    h_in_obs = float(solar_dsm_height_ft) * 12.0 if has_lidar else None
+
+    if not OEM_ENGINEERING_CATALOG:
+        cost_avg, cost_rng, pm_est = _lookup_tonnage_cost(10.0)
+        return {
+            "estimatedTonnage": 10.0,
+            "capacityRange": "7.5 - 12.5 TR",
+            "candidateBrand": "Compatible (Catálogo no cargado)",
+            "candidateModel": "Requiere inspección",
+            "brandConfidenceStatus": "unloaded",
+            "topBrandMatches": [],
+            "fanCount": f_use,
+            "fanCountSource": fan_source,
+            "fanLayout": f"{f_use} ventilador(es) ({obs_grid})",
+            "heightFt": round(float(solar_dsm_height_ft), 1) if has_lidar else 4.2,
+            "heightSource": "LiDAR 3D" if has_lidar else "Estándar RTU",
+            "replacementCost": cost_avg,
+            "replacementCostRange": cost_rng,
+            "annualPmEst": pm_est,
+            "visualSignature": f"{obs_grid} • {vis_feats['surfaceFinish']}",
+            "externalRefScore": 70,
+            "visualFeatures": vis_feats,
+        }
+
+    # LiDAR > 8.6 ft suele reflejar parapeto o penthouse arquitectónico, no altura pura de gabinete
+    has_lidar_clean = has_lidar and float(solar_dsm_height_ft) <= 8.6
+
+    # Pesos dinámicos según sensores reales disponibles para este candidato
+    w_dim = 0.44 if not has_lidar_clean else 0.36
+    w_fan = 0.22 if (0 < f_vis <= 6) else 0.12
+    w_vis = 0.24 if vis_feats.get("visualSampled") else 0.10
+    w_ht = 0.16 if has_lidar_clean else 0.0
+    w_tot = w_dim + w_fan + w_vis + w_ht
+
+    # Si Z21 contó >6 manchas oscuras (ruido/sombras de rejilla), acotar el patrón máximo según huella física
+    f_match = min(6, f_use)
+    grid_match = obs_grid if f_use <= 6 else ("2x2" if area_eff < 120.0 else "2x3")
+
+    scored_models = []
+    vis_cache_by_brand = {}
+    for m in OEM_ENGINEERING_CATALOG:
+        # 1) Similitud dimensional L, W, Área y Proporción (con bloqueo físico anti-50T en chasis chicos)
+        dl = abs(l_in - m["lengthIn"]) / max(24.0, m["lengthIn"])
+        dw = abs(w_in - m["widthIn"]) / max(18.0, m["widthIn"])
+        da = abs(area_eff - m["areaSqFt"]) / max(12.0, m["areaSqFt"])
+        dar = abs(ar_eff - m["aspectRatio"]) / max(0.45, m["aspectRatio"])
+        dim_sc = math.exp(- (0.42 * dl + 0.30 * dw + 0.28 * da) ** 2 * 5.8)
+        ar_sc = math.exp(- (dar ** 2) * 3.0)
+        geom_sc = 0.80 * dim_sc + 0.20 * ar_sc
+
+        # Envolvente física: una unidad cuya longitud observada es <68% del chasis OEM no puede ser ese tonelaje pesado
+        if l_in < m["lengthIn"] * 0.68 or area_eff < m["areaSqFt"] * 0.60:
+            geom_sc *= 0.42
+
+        # Bonificación real por chasis cuadrado ancho (Daikin Rebel DPS) o gabinete ancho doble pared (AAON RN)
+        extra_reasons = []
+        if m.get("isWideSquare") and w_in >= 74.0 and ar_eff <= 1.32:
+            geom_sc = min(1.0, geom_sc + 0.11)
+            extra_reasons.append(f"Chasis compacto ancho (relación {ar_eff:.2f}x tipo Daikin Rebel)")
+        elif m.get("isWideCabinet") and w_in >= 74.0 and m["tonnage"] <= 15.0:
+            geom_sc = min(1.0, geom_sc + 0.07)
+            extra_reasons.append(f"Gabinete ancho {round(w_in)}\" (característico AAON RN / Voyager)")
+
+        # 2) Similitud de ventiladores (cantidad + patrón 2x1 / 2x2 / 2x3 / 3x1)
+        m_fc = int(m["fanCount"])
+        m_grid = m["fanGridClass"]
+        if grid_match == m_grid:
+            fan_sc = 1.0
+            extra_reasons.append(f"Disposición {m_grid} ({m_fc} fans) coincidente")
+        elif f_match == m_fc:
+            fan_sc = 0.88
+        elif abs(f_match - m_fc) == 1:
+            fan_sc = 0.56
+        elif abs(f_match - m_fc) == 2:
+            fan_sc = 0.25
+        else:
+            fan_sc = 0.08
+
+        # 3) Similitud altura 3D LiDAR (cuando está dentro de rango realista de gabinete <= 8.6 ft)
+        if has_lidar_clean and h_in_obs is not None:
+            dh = abs(h_in_obs - m["heightIn"]) / max(14.0, m["heightIn"])
+            ht_sc = max(0.10, math.exp(- (dh ** 2) * 4.2))
+            if ht_sc >= 0.84:
+                extra_reasons.append(f"Altura 3D LiDAR {round(solar_dsm_height_ft, 1)}ft acorde a {round(m['heightIn']/12, 1)}ft OEM")
+        else:
+            ht_sc = 0.0
+
+        # 4) Similitud radiométrica/apariencia cenital por marca
+        b_name = m["brand"]
+        if b_name not in vis_cache_by_brand:
+            vis_cache_by_brand[b_name] = _score_visual_similarity_against_oem(vis_feats, m.get("visualSig"), l_in, w_in)
+        vis_sc, vis_reasons = vis_cache_by_brand[b_name]
+
+        comb = (w_dim * geom_sc + w_fan * fan_sc + w_vis * vis_sc + w_ht * ht_sc) / max(0.01, w_tot)
+        sim_pct = int(round(max(25, min(98, comb * 100.0))))
+
+        all_reasons = []
+        if geom_sc >= 0.78:
+            all_reasons.append(f"Huella {m['lengthFt']}×{m['widthFt']}' ({m['areaSqFt']} sq ft)")
+        all_reasons.extend(extra_reasons)
+        all_reasons.extend(vis_reasons)
+        if not all_reasons:
+            all_reasons.append(f"Dimensiones próximas a {m['modelCode']} ({m['tonnage']}T)")
+
+        scored_models.append({
+            "brand": b_name,
+            "series": m["series"],
+            "modelCode": m["modelCode"],
+            "tonnage": m["tonnage"],
+            "heightIn": m["heightIn"],
+            "fanCount": m_fc,
+            "fanGridClass": m_grid,
+            "fanPattern": m["fanPattern"],
+            "similarityPct": sim_pct,
+            "combScore": comb,
+            "geomScore": round(geom_sc * 100),
+            "visScore": round(vis_sc * 100),
+            "reasons": list(dict.fromkeys(all_reasons))[:3],
+        })
+
+    scored_models.sort(key=lambda x: (x["combScore"], x["geomScore"]), reverse=True)
+    top_overall = scored_models[0]
+
+    # Mejor representante por cada fabricante (Daikin, Carrier, Lennox, AAON, YORK, Trane)
+    best_by_brand = {}
+    for sm in scored_models:
+        if sm["brand"] not in best_by_brand:
+            best_by_brand[sm["brand"]] = sm
+    brand_ranking = sorted(best_by_brand.values(), key=lambda x: (x["similarityPct"], x["geomScore"]), reverse=True)
+    top3_brands = brand_ranking[:3]
+
+    # Rango honesto de capacidad a partir de todos los modelos cercanos al mejor puntaje (-5 pts)
+    cutoff = max(0.0, top_overall["combScore"] - 0.055)
+    near_models = [sm for sm in scored_models if sm["combScore"] >= cutoff][:10]
+    tons_near = [sm["tonnage"] for sm in near_models] or [top_overall["tonnage"]]
+    t_min, t_max = min(tons_near), max(tons_near)
+
+    def _fmt_ton(tv):
+        return str(int(tv)) if float(tv).is_integer() else f"{tv:.1f}"
+
+    cap_range = f"{_fmt_ton(t_min)} TR" if abs(t_max - t_min) < 0.1 else f"{_fmt_ton(t_min)} - {_fmt_ton(t_max)} TR"
+
+    # Consenso ponderado de tonelaje nominal comercial
+    w_sum = sum(sm["combScore"] ** 2 for sm in near_models) or 1.0
+    t_weighted = sum(sm["tonnage"] * (sm["combScore"] ** 2) for sm in near_models) / w_sum
+    std_steps = [3.0, 4.0, 5.0, 6.0, 7.5, 10.0, 12.5, 15.0, 17.5, 20.0, 25.0, 30.0, 35.0, 40.0, 50.0]
+    est_tonnage = min(std_steps, key=lambda s: abs(s - t_weighted))
+
+    # Decisión honesta sobre marca: no fingir certeza si dos marcas están prácticamente empatadas
+    top1 = top3_brands[0]
+    top2 = top3_brands[1] if len(top3_brands) > 1 else None
+    gap = (top1["similarityPct"] - top2["similarityPct"]) if top2 else 99
+
+    if top1["similarityPct"] >= 76 and gap >= 6:
+        cand_brand = f"{top1['brand']} (Probable {top1['similarityPct']}%)"
+        cand_model = f"{top1['series']} • Ref. {top1['modelCode']}"
+        brand_status = "probable_leader"
+    elif top2 and gap <= 5:
+        tied = [b["brand"] for b in top3_brands if (top1["similarityPct"] - b["similarityPct"]) <= 5][:3]
+        cand_brand = f"Compatible: {' / '.join(tied)}"
+        cand_model = f"Chasis {cap_range} ({top1['series']} equiv.)"
+        brand_status = "multi_brand_tie"
+    else:
+        cand_brand = f"Posible {top1['brand']} ({top1['similarityPct']}%)"
+        cand_model = f"{top1['series']} (requiere confirmación en placa)"
+        brand_status = "low_certainty_candidate"
+
+    cost_avg, cost_rng, pm_est = _lookup_tonnage_cost(est_tonnage)
+    ht_ft_out = round(float(solar_dsm_height_ft), 1) if has_lidar else round(top_overall["heightIn"] / 12.0, 1)
+    ht_source_out = "LiDAR 3D" if has_lidar else f"Catálogo OEM est. (~{round(top_overall['heightIn'])} in)"
+
+    fan_layout_desc = f"{obs_grid} ({f_use} vent.) • {fan_source}"
+    vis_sig_desc = f"{obs_grid} • {vis_feats['surfaceFinish']}"
+
+    return {
+        "estimatedTonnage": float(est_tonnage),
+        "capacityRange": cap_range,
+        "candidateBrand": cand_brand,
+        "candidateModel": cand_model,
+        "brandConfidenceStatus": brand_status,
+        "topBrandMatches": [
+            {
+                "brand": b["brand"],
+                "series": b["series"],
+                "modelCode": b["modelCode"],
+                "tonnage": b["tonnage"],
+                "similarityPct": b["similarityPct"],
+                "reasons": b["reasons"],
+            }
+            for b in top3_brands
+        ],
+        "fanCount": int(f_use),
+        "fanCountSource": fan_source,
+        "fanLayout": fan_layout_desc,
+        "fanGridObserved": obs_grid,
+        "heightFt": ht_ft_out,
+        "heightSource": ht_source_out,
+        "replacementCost": int(cost_avg),
+        "replacementCostRange": cost_rng,
+        "annualPmEst": int(pm_est),
+        "visualSignature": vis_sig_desc,
+        "externalRefScore": int(top1["similarityPct"]),
+        "visualFeatures": vis_feats,
+    }
+
+
+def classify_against_reference_atlas(l_ft, w_ft, area_sqft, fan_count):
+    """Compatibilidad heredada (tupla de 6 valores) respaldada por el Catálogo Real de 6 Fabricantes OEM."""
+    res = classify_rtu_by_visual_engineering(l_ft, w_ft, area_sqft, fan_count)
+    return (
+        float(res["estimatedTonnage"]),
+        res["candidateBrand"],
+        res["candidateModel"],
+        int(res["replacementCost"]),
+        res["fanLayout"],
+        int(res["externalRefScore"]),
+    )
 
 
 def analyze_and_restore_image(bgr, mask=None):
@@ -6961,19 +7583,18 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             r_item["_esri_ok"] = bool(check_esri_external_persistence(r_item["lat"], r_item["lon"], esri_tile_cache=esri_cache, cand_dict=r_item)[0])
 
     def _build_verified_rtu_dict(r_obj, fan_cnt, z21_fans_v, conf_val, engine_lbl, badge_lbl, provs_list, acc_var, sh_filt, tel_u, esri_flag, idx_num):
-        f_out = int(fan_cnt)
-        if f_out == 0:
-            if r_obj["areaSqFt"] < 38:
-                f_out = 1
-            elif r_obj["areaSqFt"] < 72:
-                f_out = 2
-            elif r_obj["areaSqFt"] < 120:
-                f_out = 4
-            else:
-                f_out = 6
-        tonnage, brand, model, cost, fan_layout, ref_score = classify_against_reference_atlas(
-            r_obj["lengthFt"], r_obj["widthFt"], r_obj["areaSqFt"], f_out
+        parcel_yr = (parcel_obj or {}).get("yrBuilt")
+        oem_cls = classify_rtu_by_visual_engineering(
+            r_obj["lengthFt"],
+            r_obj["widthFt"],
+            r_obj["areaSqFt"],
+            fan_cnt,
+            crop_bgr=r_obj.get("_crop_bgr"),
+            solar_dsm_height_ft=r_obj.get("_solar_dsm_height_ft"),
+            fans_visually_detected=z21_fans_v,
+            parcel_yr_built=parcel_yr,
         )
+        vis_feats = oem_cls.get("visualFeatures") or {}
         circle_rad_ft = round(max(3.8, min(14.5, math.hypot(r_obj["lengthFt"], r_obj["widthFt"]) * 0.55)), 1)
         return {
             "id": f"RTU-{idx_num:02d}",
@@ -6984,17 +7605,37 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             "lon": r_obj["lon"],
             "lengthFt": r_obj["lengthFt"],
             "widthFt": r_obj["widthFt"],
+            "heightFt": oem_cls["heightFt"],
+            "heightSource": oem_cls["heightSource"],
             "areaSqFt": r_obj["areaSqFt"],
             "circleRadiusFt": circle_rad_ft,
             "aspectRatio": r_obj["aspectRatio"],
-            "fanCount": int(f_out),
+            "fanCount": int(oem_cls["fanCount"]),
             "fansDetectedVisually": int(z21_fans_v),
-            "fanLayout": fan_layout,
-            "candidateBrand": brand,
-            "candidateModel": model,
-            "estimatedTonnage": float(tonnage),
-            "replacementCost": int(cost),
-            "externalRefScore": ref_score,
+            "fanCountSource": oem_cls["fanCountSource"],
+            "fanGridObserved": oem_cls["fanGridObserved"],
+            "fanLayout": oem_cls["fanLayout"],
+            "candidateBrand": oem_cls["candidateBrand"],
+            "candidateModel": oem_cls["candidateModel"],
+            "brandConfidenceStatus": oem_cls["brandConfidenceStatus"],
+            "topBrandMatches": oem_cls["topBrandMatches"],
+            "estimatedTonnage": float(oem_cls["estimatedTonnage"]),
+            "capacityRange": oem_cls["capacityRange"],
+            "replacementCost": int(oem_cls["replacementCost"]),
+            "replacementCostRange": oem_cls["replacementCostRange"],
+            "annualPmEst": int(oem_cls["annualPmEst"]),
+            "externalRefScore": int(oem_cls["externalRefScore"]),
+            "visualSignature": oem_cls["visualSignature"],
+            "surfaceFinish": vis_feats.get("surfaceFinish"),
+            "conditionTier": vis_feats.get("conditionTier"),
+            "ageRangeEst": vis_feats.get("ageRangeEst"),
+            "ageYears": vis_feats.get("ageYearsEst"),
+            "refrigerantLikely": vis_feats.get("refrigerantLikely"),
+            "visualDefects": vis_feats.get("visualDefects") or [],
+            "visualFeatures": {
+                k: v for k, v in vis_feats.items()
+                if k in ("visualSampled", "albedoPct", "metallicPct", "rustPct", "tarCurbPct", "crossBreakScore", "blurScore", "clarityOk", "surfaceFinish", "healthTier")
+            },
             "esriPersistence": bool(esri_flag),
             "aiConsensus": badge_lbl,
             "aiProviders": list(provs_list or []),
@@ -9509,12 +10150,18 @@ def generate_building_pdf_report(payload):
     total_pipeline = int(round(sum(float(u.get("estReplacementCost") or 0) for u in units)))
     total_pm = int(round(sum(float(u.get("annualPmValue") or 0) for u in units)))
 
-    # Obtener imagen anotada y fotos reales de internet en paralelo
+    # Obtener imagen anotada y fotos reales de internet en paralelo con tolerancia a timeout
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         roof_fut = pool.submit(render_annotated_rooftop_jpeg, roof_poly, inner_polys, units, lat, lon)
         web_fut = pool.submit(fetch_building_internet_photos, name, address, lat, lon, website, osm_id)
-        roof_jpg, rw_px, rh_px, roof_tel = roof_fut.result(timeout=18)
-        web_photos = web_fut.result(timeout=18)
+        try:
+            roof_jpg, rw_px, rh_px, roof_tel = roof_fut.result(timeout=22)
+        except Exception:
+            roof_jpg, rw_px, rh_px, roof_tel = None, 0, 0, {}
+        try:
+            web_photos = web_fut.result(timeout=22)
+        except Exception:
+            web_photos = []
 
     pdf_buf = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -9664,17 +10311,22 @@ def generate_building_pdf_report(payload):
             l_ft = dims.get("lengthFt", u.get("lengthFt", 10.0))
             w_ft = dims.get("widthFt", u.get("widthFt", 6.0))
             st_lbl = "✓ Confirmada" if u.get("confirmed") else "Detectada CV/IA"
-            brand_txt = f"{u.get('brand') or u.get('candidateBrand') or 'RTU'} {u.get('modelSeries') or u.get('candidateModel') or ''}".strip()
-            cons_txt = u.get("aiConsensus") or u.get("engine") or "Zoom-21 + Atlas"
+            top_m = u.get("topBrandMatches") or []
+            if top_m:
+                brand_txt = " / ".join(f"{m.get('brand')} {m.get('similarityPct')}%" for m in top_m[:2])
+            else:
+                brand_txt = f"{u.get('brand') or u.get('candidateBrand') or 'RTU'} {u.get('modelSeries') or u.get('candidateModel') or ''}".strip()
+            cap_txt = u.get("capacityRange") or f"{u.get('estimatedTonnage', 0)} TR"
+            cons_txt = u.get("surfaceFinish") or u.get("aiConsensus") or u.get("engine") or "Zoom-21 + Atlas"
             cost_val = int(u.get("estReplacementCost") or u.get("replacementCost") or 0)
             rows_tbl.append([
                 Paragraph(f"<b>#{idx + 1}</b> {xml_escape(str(u.get('id', '')))}", s_cell),
                 Paragraph(st_lbl, s_cell),
-                Paragraph(xml_escape(brand_txt[:34]), s_cell),
-                Paragraph(f"<b>{u.get('estimatedTonnage', 0)} TR</b>", s_cell),
+                Paragraph(xml_escape(brand_txt[:38]), s_cell),
+                Paragraph(f"<b>{xml_escape(str(cap_txt))}</b>", s_cell),
                 Paragraph(f"{l_ft}×{w_ft}'", s_cell),
                 Paragraph(f"{u.get('fanCount', 0)}", s_cell),
-                Paragraph(xml_escape(str(cons_txt)[:30]), s_small),
+                Paragraph(xml_escape(str(cons_txt)[:34]), s_small),
                 Paragraph(f"${cost_val:,}", s_cell),
             ])
         eq_tbl = Table(rows_tbl, colWidths=[0.78*inch, 0.88*inch, 1.38*inch, 0.62*inch, 0.68*inch, 0.42*inch, 1.85*inch, 0.84*inch])

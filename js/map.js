@@ -741,32 +741,44 @@ const HVACMapManager = {
     const mappedUnits = cvUnits.map((u) => {
       const fanCount = u.fanCount || 1;
       const radiusFt = u.circleRadiusFt || Math.max(u.lengthFt, u.widthFt) * 0.62;
+      const realHeightFt = u.heightFt ?? u.solarDsmHeightFt ?? null;
       return {
         id: u.id,
         equipmentClass: u.equipmentClass || 'rtu_package',
         confirmed: !!u.confirmed,
         label: `${u.id} (${u.lengthFt}' × ${u.widthFt}', ${fanCount}F)`,
-        brand: u.candidateBrand,
-        modelSeries: u.candidateModel,
+        brand: u.candidateBrand || 'Compatible (Ver similitud)',
+        modelSeries: u.candidateModel || 'Confirmar en placa',
+        brandConfidenceStatus: u.brandConfidenceStatus || 'multi_brand_tie',
+        topBrandMatches: Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [],
         estimatedTonnage: u.estimatedTonnage,
-        dimensions: { lengthFt: u.lengthFt, widthFt: u.widthFt, heightFt: 4.5, areaSqFt: u.areaSqFt },
+        capacityRange: u.capacityRange || `${u.estimatedTonnage || 0} TR`,
+        dimensions: { lengthFt: u.lengthFt, widthFt: u.widthFt, heightFt: realHeightFt, areaSqFt: u.areaSqFt },
+        heightSource: u.heightSource || (u.solarDsmHeightFt != null ? 'LiDAR 3D' : 'Catálogo OEM est.'),
         circleRadiusFt: radiusFt,
         fanCount: fanCount,
-        fansDetectedVisually: u.fansDetectedVisually || fanCount,
+        fansDetectedVisually: (u.fansDetectedVisually !== undefined ? u.fansDetectedVisually : fanCount),
+        fanCountSource: u.fanCountSource || (u.fansDetectedVisually > 0 ? 'Detectados en Z21' : 'Estimado por huella'),
+        fanGridObserved: u.fanGridObserved || null,
         fanLayout: u.fanLayout || `${fanCount} Ventilador(es) cenital(es)`,
-        refrigerant: "R-410A (AIM Act Sunset)",
-        ageYears: 13,
-        conditionTier: u.confirmed
+        surfaceFinish: u.surfaceFinish || null,
+        visualFeatures: u.visualFeatures || null,
+        refrigerant: u.refrigerantLikely || "Por confirmar en placa",
+        ageRangeEst: u.ageRangeEst || "Por confirmar en placa",
+        ageYears: (u.ageYears !== undefined ? u.ageYears : null),
+        conditionTier: u.conditionTier || (u.confirmed
           ? "Tier 2: Confirmada Visualmente (IA Activa)"
-          : "Tier 3: Pendiente de Confirmación Visual",
-        replacementUrgency: "Alta",
-        visualDefects: ["Verificada mediante barrido Zoom-21 + Atlas Externo"],
+          : "Pendiente verificación visual / placa"),
+        replacementUrgency: (u.conditionTier && u.conditionTier.includes("Tier 4")) ? "Inmediata" : ((u.conditionTier && u.conditionTier.includes("Tier 3")) ? "Alta" : "Media"),
+        visualDefects: Array.isArray(u.visualDefects) && u.visualDefects.length ? u.visualDefects : ["Verificada por similitud cenital + catálogo OEM"],
         coordinates: { lat: u.lat, lon: u.lon },
         estReplacementCost: u.replacementCost,
-        annualPmValue: Math.round(u.estimatedTonnage * 75),
+        replacementCostRange: u.replacementCostRange || null,
+        annualPmValue: u.annualPmEst || Math.round((u.estimatedTonnage || 10) * 90),
         externalRefScore: u.externalRefScore || null,
         esriPersistence: u.esriPersistence || null,
         solarDsmHeightFt: (u.solarDsmHeightFt !== undefined ? u.solarDsmHeightFt : null),
+        dsmSource: u.dsmSource || null,
         multiDateScore: (u.multiDateScore !== undefined ? u.multiDateScore : null),
         rowCollinear: !!u.rowCollinear,
         axisAlignErr: (u.axisAlignErr !== undefined ? u.axisAlignErr : null),
@@ -899,8 +911,19 @@ const HVACMapManager = {
   _buildUnitPopupHtml(u) {
     const isConfirmed = !!u.confirmed;
     const dims = u.dimensions || {};
+    const topMatches = Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [];
+    const matchesLine = topMatches.length
+      ? `<strong>Similitud 6 OEM:</strong> ${topMatches.map(m => `${m.brand} ${m.similarityPct}%`).join(' • ')}<br>`
+      : '';
+    const finishLine = u.surfaceFinish
+      ? `<strong>Acabado Cenital:</strong> ${u.surfaceFinish}<br>`
+      : '';
+    const heightStr = dims.heightFt != null ? ` × ${dims.heightFt}' H (${u.heightSource || 'Est.'})` : '';
+    const fansVisTxt = (u.fansDetectedVisually != null && u.fansDetectedVisually === 0)
+      ? `0 visibles en Z21 (${u.fanCount || 1} est. por huella)`
+      : `${u.fansDetectedVisually ?? u.fanCount ?? 1} visibles en Z21 (${u.fanGridObserved || u.fanLayout || 'Estándar'})`;
     const refLine = u.externalRefScore
-      ? `<strong>Ref. Externa ASHRAE:</strong> ${u.externalRefScore}% • ${u.esriPersistence || 'Dual-Source'}<br>`
+      ? `<strong>Similitud Máxima:</strong> ${u.externalRefScore}% • ${u.esriPersistence ? 'Dual-Source Esri' : 'Z21'}<br>`
       : '';
     const aiLine = u.aiConsensus
       ? `<strong>Consenso IA:</strong> <span style="color:#059669; font-weight:bold;">${u.aiConsensus}</span><br>`
@@ -915,20 +938,23 @@ const HVACMapManager = {
     const lonStr = (u.coordinates && Number.isFinite(u.coordinates.lon)) ? u.coordinates.lon.toFixed(5) : '0.00000';
 
     return `
-      <div style="font-family: sans-serif; min-width: 235px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+      <div style="font-family: sans-serif; min-width: 245px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
           <strong style="color: #0f172a; font-size: 13px;">${u.id}: ${u.brand || 'RTU'}</strong>
-          <span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; background: ${isConfirmed ? '#dcfce7' : '#e0f2fe'}; color: ${isConfirmed ? '#166534' : '#0369a1'};">
-            ${isConfirmed ? '✓ Confirmada • ' : ''}${u.estimatedTonnage || 0} TR
+          <span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: ${isConfirmed ? '#dcfce7' : '#e0f2fe'}; color: ${isConfirmed ? '#166534' : '#0369a1'};">
+            ${isConfirmed ? '✓ Confirmada • ' : ''}${u.capacityRange || `${u.estimatedTonnage || 0} TR`}
           </span>
         </div>
         <div style="font-size: 11px; color: #475569; margin-bottom: 6px; line-height: 1.4;">
-          <strong>Modelo Estimado:</strong> ${u.modelSeries || 'Comercial'}<br>
-          <strong>Dimensiones:</strong> ${dims.lengthFt || 0}' L × ${dims.widthFt || 0}' W (${dims.areaSqFt || 0} sq ft)<br>
-          <strong>Ventiladores:</strong> ${u.fanCount || 1} (${u.fansDetectedVisually || u.fanCount || 1} círculos visibles)<br>
+          <strong>Chasis / Serie Ref.:</strong> ${u.modelSeries || 'Comercial'}<br>
+          ${matchesLine}
+          ${finishLine}
+          <strong>Dimensiones:</strong> ${dims.lengthFt || 0}' L × ${dims.widthFt || 0}' W${heightStr} (${dims.areaSqFt || 0} sq ft)<br>
+          <strong>Ventiladores:</strong> ${fansVisTxt}<br>
+          <strong>Edad / Refrig. Est.:</strong> ${u.ageRangeEst || 'Confirmar placa'} • ${u.refrigerant || 'Confirmar placa'}<br>
           <strong>Coord:</strong> ${latStr}, ${lonStr}<br>
           ${refLine}${aiLine}${sotaLine}
-          <strong>Confianza:</strong> ${u.confidence || 92}%
+          <strong>Confianza Detección:</strong> ${u.confidence || 92}%
         </div>
         <div style="border-top: 1px solid #e2e8f0; padding-top: 6px; display: flex; justify-content: space-between; font-size: 11px;">
           <span>Reemplazo Llave en Mano:</span>
@@ -1490,28 +1516,38 @@ const HVACMapManager = {
     this.activeBuilding.preAuditRTUs = this.activeBuilding.preAuditRTUs || [];
     const idx = this.activeBuilding.preAuditRTUs.length + 1;
     const idLabel = idx < 10 ? `RTU-0${idx}` : `RTU-${idx}`;
+    const estEngine = (window.RTUTonnageEngine && window.RTUTonnageEngine.estimateCapacityFromDimensions)
+      ? window.RTUTonnageEngine.estimateCapacityFromDimensions(10.0, 6.0, 'ft')
+      : null;
+    const manualCands = estEngine && estEngine.candidateBrands ? estEngine.candidateBrands.slice(0, 3) : [];
     const newUnit = {
       id: idLabel,
       equipmentClass: "rtu_package",
       confirmed: true,
       label: `${idLabel} (Círculo Confirmado Manual)`,
-      brand: "Carrier",
-      modelSeries: "WeatherMaster 48HC",
-      estimatedTonnage: 15.0,
-      dimensions: { lengthFt: 10.5, widthFt: 5.8, heightFt: 4.3, areaSqFt: 60.9 },
+      brand: manualCands.length >= 2 ? `Compatible: ${manualCands[0].brand} / ${manualCands[1].brand}` : "Pendiente identificar placa",
+      modelSeries: manualCands.length ? `Ref. manual (~${estEngine.estimatedTonnage} TR)` : "Arrastra círculo o verifica placa",
+      brandConfidenceStatus: "manual_circle",
+      topBrandMatches: manualCands.map(c => ({ brand: c.brand, series: c.series, similarityPct: c.confidence, reasons: [c.reason] })),
+      estimatedTonnage: estEngine ? estEngine.estimatedTonnage : 12.5,
+      capacityRange: estEngine ? `${estEngine.estimatedTonnage} TR (est. círculo)` : "10 - 15 TR (est. círculo)",
+      dimensions: { lengthFt: 10.0, widthFt: 6.0, heightFt: null, areaSqFt: 60.0 },
+      heightSource: "Por medir en campo",
       circleRadiusFt: 6.5,
-      fanCount: 2,
-      fansDetectedVisually: 2,
-      fanLayout: "2 Ventiladores axiales longitudinales",
-      refrigerant: "R-410A (AIM Act Sunset)",
-      ageYears: 12,
-      conditionTier: "Tier 2: Confirmada Visualmente (IA Activa)",
-      replacementUrgency: "Alta",
+      fanCount: estEngine ? estEngine.probableFans : 2,
+      fansDetectedVisually: 0,
+      fanCountSource: "Estimado por círculo manual",
+      fanLayout: `${estEngine ? estEngine.probableFans : 2} Ventilador(es) est.`,
+      refrigerant: "Por confirmar en placa",
+      ageRangeEst: "Por confirmar en placa",
+      ageYears: null,
+      conditionTier: "Confirmada Manualmente (IA Activa)",
+      replacementUrgency: "Media",
       visualDefects: ["Marcada manualmente con círculo verde sobre azotea"],
       coordinates: { lat, lon },
       _trainedCoords: { lat, lon },
-      estReplacementCost: 33500,
-      annualPmValue: 1400,
+      estReplacementCost: estEngine ? Math.round((estEngine.estimatedCostRange[0] + estEngine.estimatedCostRange[1]) / 2) : 28500,
+      annualPmValue: estEngine ? estEngine.annualPmEstimate : 1100,
       confidence: 99
     };
 

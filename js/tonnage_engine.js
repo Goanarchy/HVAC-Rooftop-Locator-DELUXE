@@ -190,35 +190,111 @@ const RTUTonnageEngine = {
   },
 
   /**
-   * Infiere qué marcas son más plausibles dadas las dimensiones
+   * Infiere qué marcas OEM (Daikin, Carrier, Lennox, AAON, YORK, Trane) son compatibles por geometría real cenital
    */
   _inferCandidateBrands(l_ft, w_ft, tonnage) {
     const candidates = [];
+    const aspectRatio = l_ft / Math.max(0.5, w_ft);
+    const lIn = l_ft * 12;
+    const wIn = w_ft * 12;
 
-    // AAON tiene gabinetes notablemente más anchos (w > 7.5 ft incluso en tonelajes medianos)
-    if (w_ft >= 7.2 && tonnage >= 15) {
-      candidates.push({ brand: "AAON", series: "RN Series", confidence: 85, reason: "Ancho de gabinete extendido con pasillo de servicio interior" });
+    // Daikin Rebel DPS: proporción notablemente compacta/cuadrada (87x85" o 107x97")
+    if (wIn >= 74 && aspectRatio <= 1.32 && tonnage <= 25) {
+      candidates.push({
+        brand: "Daikin",
+        series: "Rebel DPS (Chasis Cuadrado)",
+        confidence: 86,
+        reason: `Gabinete ancho casi cuadrado (${lIn.toFixed(0)}×${wIn.toFixed(0)}", AR ${aspectRatio.toFixed(2)}x) típico de Daikin Rebel`
+      });
+    } else if (tonnage >= 3 && tonnage <= 15) {
+      candidates.push({
+        brand: "Daikin",
+        series: "DSC / DPG Comercial",
+        confidence: 77,
+        reason: "Chasis rectangular estándar de alto albedo RAL 9002"
+      });
+    } else if (tonnage >= 20) {
+      candidates.push({
+        brand: "Daikin",
+        series: "RoofPak / Rebel DPS",
+        confidence: 78,
+        reason: "Plataforma modular blanca/gris claro de alta capacidad"
+      });
     }
 
-    // Trane Voyager y Precedent
-    if (tonnage >= 12.5 && tonnage <= 25) {
-      candidates.push({ brand: "Trane", series: "Voyager Commercial", confidence: 90, reason: "Relación de aspecto 1.8-2.0x estándar de curb Voyager" });
-      candidates.push({ brand: "Carrier", series: "WeatherMaster 48HC", confidence: 88, reason: "Huella clásica WeatherMaster de 2 a 4 ventiladores" });
-    } else if (tonnage <= 10) {
-      candidates.push({ brand: "Trane", series: "Precedent", confidence: 92, reason: "Huella compacta de 1 a 2 ventiladores en línea" });
-      candidates.push({ brand: "Lennox", series: "Landmark KG", confidence: 86, reason: "Chasis liviano de alta compacidad" });
-      candidates.push({ brand: "Carrier", series: "WeatherMaker 48TC", confidence: 85, reason: "Bordillo de reemplazo directo de 3 a 10 toneladas" });
+    // AAON: gabinetes notablemente anchos (w >= 76-80" desde 10T, doble pared)
+    if (wIn >= 74 && tonnage >= 10) {
+      candidates.push({
+        brand: "AAON",
+        series: "RN Series (Doble Pared)",
+        confidence: 84,
+        reason: `Ancho extendido (${w_ft.toFixed(1)} ft) con pasillo central y aluminio/poliuretano`
+      });
+    } else if (tonnage <= 6) {
+      candidates.push({
+        brand: "AAON",
+        series: "RQ Series",
+        confidence: 76,
+        reason: "Chasis compacto de aluminio estucado / gris claro"
+      });
     }
 
-    // York Predator
-    if (tonnage >= 7.5 && tonnage <= 25) {
-      candidates.push({ brand: "York (JCI)", series: "Predator ZF/ZR", confidence: 82, reason: "Gabinete perimetral con compatibilidad directa Sunline" });
+    // Trane Precedent / Voyager / IntelliPak
+    if (tonnage <= 10) {
+      candidates.push({
+        brand: "Trane",
+        series: "Precedent",
+        confidence: 83,
+        reason: "Huella 1-2 fans y acabado gris pizarra RAL 7005"
+      });
+    } else if (tonnage <= 25) {
+      candidates.push({
+        brand: "Trane",
+        series: "Voyager Commercial",
+        confidence: 84,
+        reason: "Gabinete mediano-grande de bordillo estándar Voyager"
+      });
+    } else {
+      candidates.push({
+        brand: "Trane",
+        series: "IntelliPak",
+        confidence: 82,
+        reason: "Chasis aplicado pesado 30-50+ TR"
+      });
     }
 
-    // Daikin
-    if (tonnage >= 15 && tonnage <= 30) {
-      candidates.push({ brand: "Daikin", series: "Rebel / Maverick II", confidence: 80, reason: "Plataforma de alta eficiencia inverter" });
+    // Carrier WeatherMaster / WeatherSeries
+    if (tonnage <= 25) {
+      candidates.push({
+        brand: "Carrier",
+        series: "WeatherMaster 48HC",
+        confidence: 84,
+        reason: "Huella clásica 48HC compatible con bordillos comerciales estándar"
+      });
+    } else {
+      candidates.push({
+        brand: "Carrier",
+        series: "WeatherSeries 48/50PG",
+        confidence: 81,
+        reason: "Configuración matricial 2×2 / 2×3 de alta capacidad"
+      });
     }
+
+    // Lennox Landmark / Energence / Model L
+    candidates.push({
+      brand: "Lennox",
+      series: tonnage >= 15 ? "Energence / Model L" : "Landmark KGA/KCA",
+      confidence: 80,
+      reason: "Chasis compatible en peso/bordillo con acabado almendra o platino"
+    });
+
+    // YORK Predator / Sun Choice / Sun Premier
+    candidates.push({
+      brand: "YORK",
+      series: tonnage >= 30 ? "Sun Premier" : (tonnage >= 15 ? "Sun Choice" : "Predator ZF/ZR"),
+      confidence: 79,
+      reason: "Panel superior con nervaduras en X (cross-breaks) y compatibilidad Sunline"
+    });
 
     return candidates.sort((a, b) => b.confidence - a.confidence);
   },
