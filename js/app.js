@@ -230,6 +230,14 @@ const HVACApp = {
     return { min: lo, max: hi, mid: (lo + hi) / 2, basis: 'proxy N3' };
   },
 
+  _defaultStreetViewUrl(b) {
+    const c = (b && b.coordinates) || {};
+    const lat = Number(c.lat);
+    const lon = Number(c.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '';
+    return `https://www.google.com/maps?q=${lat},${lon}&layer=c&cbll=${lat},${lon}`;
+  },
+
   _wfEsc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -2707,7 +2715,7 @@ const HVACApp = {
       `CHECKS: conteo=${wf.count.approved ? 'aprobado' : 'pendiente'} · contacto=${wf.contact.approved ? 'aprobado' : 'pendiente'} · fotos=${wf.photos.approved ? 'aprobado' : 'pendiente'}`,
       `CONTACTO: ${[c.phone, c.email, c.website, c.ownerName, c.operator, c.decisionMakers].filter(Boolean).join(' | ') || 'sin datos'}`,
       `ORIGEN CONTACTO: ${c.notes || 'sin nota de origen'}`,
-      `FOTOS: ${pe.photos.length} URL(s) distintas · Street View: ${pe.streetViewUrl || 'sin enlace'}`,
+      `FOTOS: ${pe.photos.length} URL(s) distintas · Street View: ${pe.streetViewUrl || this._defaultStreetViewUrl(b) || 'sin coordenadas'}`,
       ...pe.photos.map((u, i) => `  ${i + 1}. ${u}`),
       `ORIGEN DE DATOS: ${d.dataOrigin || 'app'}`,
       `INVESTIGACIÓN PROPIA: ${d.ownResearch || 'sin notas'}`,
@@ -2734,7 +2742,8 @@ const HVACApp = {
     const area = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[9px] text-slate-500 uppercase">${label}<textarea id="${id}" rows="${rows}" placeholder="${e(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">${e(value)}</textarea></label>`;
     const snap = b.evidenceSnapshot || {};
     const appNotesAuto = `Conteo círculos: ${this.countRooftopCircles(b)} · Evidencia: ${snap.tileSource || 'N/D'} · ${snap.scannedAtIso || 'sin fecha'} · Capacidad: ${(b.hvacSummary || {}).capacityText || (b.hvacSummary || {}).capacityMethod || 'sin medir'}`;
-    const photoOk = pe.photos.length >= 5 && !!pe.streetViewUrl;
+    const streetUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
+    const photoOk = pe.photos.length >= 5 && !!streetUrl;
     return `
       <div class="drawer-section">
         <div class="section-title">
@@ -2760,9 +2769,9 @@ const HVACApp = {
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
           <div class="text-[9px] font-bold text-cyan-300">3 · Dirección, fotos y Street View</div>
           ${input('wfAddress', 'Dirección', b.address || '', 'Dirección completa')}
-          ${input('wfStreet', 'Enlace Google Street View', pe.streetViewUrl || '', 'https://maps.google.com/maps?q=...&layer=c')}
+          ${input('wfStreet', 'Enlace Google Street View', streetUrl, 'https://maps.google.com/maps?q=...&layer=c')}
           ${area('wfPhotos', 'Fotos (una URL por línea, mínimo 5 distintas)', pe.photos.join('\n'), 4, 'https://.../foto1.jpg')}
-          <div class="text-[9px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${pe.streetViewUrl ? 'sí' : 'pendiente'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
+          <div class="text-[9px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${streetUrl ? (pe.streetViewUrl ? 'guardado' : 'sugerido por coordenadas') : 'sin coordenadas'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
         </div>
 
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
