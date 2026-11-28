@@ -1461,7 +1461,21 @@ const HVACApp = {
   },
 
   /**
-   * Confirma (o corrige/retira) el conteo de RTUs verificado en campo.
+   * Cuenta los círculos verdes de RTU dibujados en la azotea.
+   * Incluye confirmados y pendientes; excluye rechazados y marcadores auxiliares.
+   */
+  countRooftopCircles(building) {
+    const units = Array.isArray(building && building.preAuditRTUs) ? building.preAuditRTUs : [];
+    return units.filter(u => {
+      if (!u || !u.coordinates) return false;
+      const lat = Number(u.coordinates.lat);
+      const lon = Number(u.coordinates.lon);
+      return Number.isFinite(lat) && Number.isFinite(lon);
+    }).length;
+  },
+
+  /**
+   * Confirma el conteo automáticamente desde los círculos de la azotea.
    * Registro ligero: NO entrena IA, NO toca contacto, NO calcula dinero.
    */
   async confirmBuildingCount(options = {}) {
@@ -1472,46 +1486,30 @@ const HVACApp = {
     }
     if (this._isConfirmingCount) return;
 
-    const existing = !!b.countConfirmed;
-    let remove = !!options.remove;
-    let note = options.note !== undefined ? options.note : (b.countNote || '');
-    let confirmedCount = options.confirmedCount;
-
-    if (!remove && confirmedCount === undefined) {
-      const suggested = existing
-        ? Number(b.confirmedCount || 0)
-        : (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
-      const input = window.prompt(
-        existing
-          ? `Conteo actual: ${b.confirmedCount}. Escribe el número correcto de RTUs (0 permitido con nota). Deja vacío para quitar la confirmación.`
-          : `¿Cuántas RTUs confirmaste en campo en ${b.name || 'este edificio'}?`,
-        String(suggested || 0)
-      );
-      if (input === null) return;
-      const trimmed = String(input).trim();
-      if (!trimmed) {
-        if (!existing) return;
-        remove = true;
-        confirmedCount = null;
-      } else {
-        const parsed = Number(trimmed);
-        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 500) {
-          HVACMapManager._showToast("⚠️ Escribe un número entero entre 0 y 500.");
-          return;
-        }
-        confirmedCount = parsed;
-        if (parsed === 0 && !String(note).trim()) {
-          note = window.prompt('Para confirmar 0 equipos, escribe una nota breve (ej: "0 RTUs en azotea").') || '';
-          if (!String(note).trim()) return;
-        }
+    const remove = !!options.remove;
+    const circleCount = this.countRooftopCircles(b);
+    let confirmedCount = null;
+    if (!remove) {
+      confirmedCount = options.confirmedCount !== undefined ? options.confirmedCount : circleCount;
+      if (!Number.isInteger(confirmedCount) || confirmedCount < 0 || confirmedCount > 500) {
+        HVACMapManager._showToast("⚠️ Conteo automático fuera de rango (0–500). Escanea la azotea primero.");
+        return;
       }
     }
+
+    const evidenceCount = Number.isInteger(confirmedCount) ? confirmedCount : circleCount;
+    const note = options.note !== undefined
+      ? options.note
+      : (remove
+        ? (b.countNote || '')
+        : `Conteo automático: ${evidenceCount} círculo(s) de RTU visibles en azotea (confirmados + pendientes)${evidenceCount === 0 ? ' · sin unidades detectadas' : ''}.`);
+    const countEvidence = options.countEvidence || 'auto_circle_count';
 
     this._isConfirmingCount = true;
     const btn = document.getElementById('btnConfirmCount');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = `<span>⏳</span><span>Guardando conteo...</span>`;
+      btn.innerHTML = `<span>⏳</span><span>Contando círculos...</span>`;
     }
 
     try {
@@ -1525,6 +1523,7 @@ const HVACApp = {
           address: b.address,
           coordinates: b.coordinates,
           confirmedCount: remove ? null : confirmedCount,
+          countEvidence: countEvidence,
           note: String(note || '').slice(0, 400)
         })
       });
@@ -1536,7 +1535,7 @@ const HVACApp = {
       b.countConfirmed = data.action === 'confirmed';
       b.confirmedCount = data.confirmedCount;
       b.countConfirmedAt = data.countConfirmedAt || null;
-      b.countEvidence = b.countConfirmed ? 'field_manual' : null;
+      b.countEvidence = b.countConfirmed ? (data.countEvidence || countEvidence) : null;
       b.countNote = String(note || '');
       if (b.countConfirmed && (!b.auditStatus || b.auditStatus === 'unreviewed')) b.auditStatus = 'count_confirmed';
       if (!b.countConfirmed && b.auditStatus === 'count_confirmed') b.auditStatus = 'unreviewed';
@@ -1546,7 +1545,7 @@ const HVACApp = {
       if (this.currentBuilding === b) this.renderProspectDrawer(b);
       HVACMapManager._showToast(
         data.action === 'confirmed'
-          ? `✅ Conteo confirmado: ${data.confirmedCount} RTUs en ${b.name || 'este edificio'}. Sin entrenar IA.`
+          ? `✅ ${data.confirmedCount} círculo(s) contados automáticamente en ${b.name || 'este edificio'}. Sin entrenar IA.`
           : '✔ Conteo retirado para este edificio.'
       );
     } catch (e) {
@@ -1556,9 +1555,9 @@ const HVACApp = {
       this._isConfirmingCount = false;
       const latestBtn = document.getElementById('btnConfirmCount');
       if (latestBtn) {
-        const cc = (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
+        const circles = this.countRooftopCircles(b);
         latestBtn.disabled = false;
-        latestBtn.innerHTML = `<span>${b.countConfirmed ? '✔' : '✅'}</span><span>${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para corregir o quitar)` : `Confirmar conteo${cc ? ` (${cc})` : ''}`}</span>`;
+        latestBtn.innerHTML = `<span>${b.countConfirmed ? '✔' : '✅'}</span><span>${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${circles})`}</span>`;
       }
     }
   },
@@ -1621,7 +1620,7 @@ const HVACApp = {
     const countBadge = b.countConfirmed
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-200 border border-cyan-500/40 font-bold" title="Conteo confirmado en campo${b.countConfirmedAt ? ' el ' + new Date(b.countConfirmedAt * 1000).toLocaleString() : ''}">✅ Conteo ${b.confirmedCount}</span>`
       : '';
-    const drawerConfirmedCount = (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
+    const drawerCircleCount = this.countRooftopCircles(b);
     const partsCount = (b.roofPartsPolygons && b.roofPartsPolygons.length) ? b.roofPartsPolygons.length : 1;
     const multiPartBadge = partsCount > 1
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-600/40 font-bold" title="Edificio compuesto detectado y aislado con sus ${partsCount} secciones conectadas">🧩 ${partsCount} Partes</span>`
@@ -1697,9 +1696,9 @@ const HVACApp = {
             <span>${isHoldoutB ? 'Holdout ✓' : 'Holdout'}</span>
           </button>
         </div>
-        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 py-1.5 px-2 rounded-lg text-[10.5px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border-cyan-500/40' : 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-700/50'}" title="Confirmar que el conteo de unidades ya fue verificado en campo. No entrena IA ni calcula dinero.">
+        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 py-1.5 px-2 rounded-lg text-[10.5px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border-cyan-500/40' : 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
           <span>${b.countConfirmed ? '✔' : '✅'}</span>
-          <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para corregir o quitar)` : `Confirmar conteo${drawerConfirmedCount ? ` (${drawerConfirmedCount})` : ''}`}</span>
+          <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${drawerCircleCount})`}</span>
         </button>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>

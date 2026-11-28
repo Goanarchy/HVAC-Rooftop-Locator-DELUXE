@@ -11367,6 +11367,9 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 undo = raw_count is None or (isinstance(raw_count, str) and raw_count.strip().lower() in ("null", "none", ""))
                 confirmed_count = None
                 note_txt = str(body.get("note") or "")[:400]
+                count_evidence_c = str(body.get("countEvidence") or "field_manual").strip().lower()
+                if count_evidence_c not in ("field_manual", "auto_circle_count"):
+                    count_evidence_c = "field_manual"
                 if not undo:
                     if isinstance(raw_count, bool):
                         raise ValueError("confirmedCount debe ser un número entero")
@@ -11426,7 +11429,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         rec["countConfirmed"] = True
                         rec["countConfirmedAt"] = count_confirmed_at
                         rec["confirmedCount"] = confirmed_count
-                        rec["countEvidence"] = "field_manual"
+                        rec["countEvidence"] = count_evidence_c
                         rec["countNote"] = note_txt
                         rec["updatedAt"] = count_confirmed_at
                         SAVED_AUDITS[building_id] = rec
@@ -11445,6 +11448,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "confirmedCount": confirmed_count,
                     "countConfirmed": action == "confirmed",
                     "countConfirmedAt": count_confirmed_at,
+                    "countEvidence": count_evidence_c if action == "confirmed" else None,
                     "savedAuditsCount": aud_c,
                     "positiveCount": pos_c,
                     "negativeCount": neg_c,
