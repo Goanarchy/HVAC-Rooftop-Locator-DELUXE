@@ -594,7 +594,7 @@ _REMOTE_SYNC_TIMER = None
 _GITHUB_TOKEN_MEM = {"checked": False, "token": ""}
 
 # [Bloque B - Punto 10] Censo Holdout de Validación Real (totalmente aislado de ACTIVE_BANK / entrenamiento)
-HOLDOUT_CENSUS = {"buildings": {}, "lastBenchmark": None}
+HOLDOUT_CENSUS = {"buildings": {}, "lastBenchmark": None, "contactHoldout": {"buildings": {}, "lastBenchmark": None}}
 for _hf in (HOLDOUT_FILE, VAULT_HOLDOUT_FILE):
     _hd = _load_json_safe(_hf)
     if isinstance(_hd, dict):
@@ -608,6 +608,57 @@ for _hf in (HOLDOUT_FILE, VAULT_HOLDOUT_FILE):
             prev_lb = HOLDOUT_CENSUS.get("lastBenchmark")
             if not prev_lb or int(_lb.get("evaluatedAt", 0)) >= int(prev_lb.get("evaluatedAt", 0)):
                 HOLDOUT_CENSUS["lastBenchmark"] = _lb
+        _ch = _hd.get("contactHoldout")
+        if isinstance(_ch, dict):
+            for _ck, _cv in (_ch.get("buildings") or {}).items():
+                if isinstance(_cv, dict):
+                    HOLDOUT_CENSUS["contactHoldout"]["buildings"][_ck] = _cv
+            if isinstance(_ch.get("lastBenchmark"), dict):
+                HOLDOUT_CENSUS["contactHoldout"]["lastBenchmark"] = _ch["lastBenchmark"]
+
+
+def _ensure_holdout_schema():
+    """Normaliza HOLDOUT_CENSUS en memoria sin editar JSON a mano; exige >=10 edificios para métricas de contacto y marca benchmarks QA."""
+    hb = HOLDOUT_CENSUS.setdefault("buildings", {})
+    lb = HOLDOUT_CENSUS.get("lastBenchmark")
+    if isinstance(lb, dict):
+        per_b = lb.get("perBuilding") or []
+        is_qa = (
+            len(hb) == 0
+            or int(lb.get("evaluatedBuildings") or 0) <= 0
+            or any("qa" in str(x.get("name") or "").lower() or "qa" in str(x.get("buildingId") or "").lower() or "prueba" in str(x.get("name") or "").lower() for x in per_b if isinstance(x, dict))
+        )
+        lb["isValid"] = not is_qa
+        if is_qa:
+            lb["validationNote"] = "prueba interna QA, no válida"
+    ch = HOLDOUT_CENSUS.setdefault("contactHoldout", {"buildings": {}, "lastBenchmark": None})
+    ch_b = ch.setdefault("buildings", {})
+    ch_cnt = len(ch_b)
+    ch_bm = ch.get("lastBenchmark")
+    if not isinstance(ch_bm, dict):
+        ch_bm = {
+            "count": ch_cnt,
+            "minRequiredForMetrics": 10,
+            "ready": ch_cnt >= 10,
+            "recallPct": None,
+            "precisionPct": None,
+            "isValid": False,
+            "message": f"Censo Holdout de contacto: {ch_cnt}/10 edificios verificados manualmente (mínimo 10 para reportar recall/precisión).",
+        }
+    else:
+        ch_bm["count"] = ch_cnt
+        ch_bm["minRequiredForMetrics"] = 10
+        ch_bm["ready"] = ch_cnt >= 10
+        if ch_cnt < 10:
+            ch_bm["recallPct"] = None
+            ch_bm["precisionPct"] = None
+            ch_bm["isValid"] = False
+            ch_bm["message"] = f"Censo Holdout de contacto: {ch_cnt}/10 edificios verificados manualmente (mínimo 10)."
+    ch["lastBenchmark"] = ch_bm
+    return ch
+
+
+_ensure_holdout_schema()
 
 
 def save_holdout_census():
@@ -4934,6 +4985,9 @@ def _dispatch_ai_providers_concurrent(prompt, b64_sheet, ai_keys, phase_depth="f
                     try:
                         items, model_used = fut.result(timeout=0.1)
                         if items:
+                            for it_p in items:
+                                if isinstance(it_p, dict):
+                                    it_p.setdefault("provider_tag", provider_name)
                             provider_outputs[provider_name] = (items, model_used)
                     except Exception:
                         continue
@@ -10396,7 +10450,7 @@ def generate_building_pdf_report(payload):
     # 1. Banner Encabezado Ejecutivo
     hdr_data = [[
         [
-            Paragraph("INFORME TÉCNICO DE INSPECCIÓN HVAC ROOFTOP", s_sub),
+            Paragraph("INFORME TÉCNICO DE INSPECCIÓN HVAC ROOFTOP — BETA (RANGO ESTIMADO · VERIFICACIÓN EN CAMPO PENDIENTE)", s_sub),
             Paragraph(xml_escape(name), s_title),
             Paragraph(xml_escape(f"{address}, {city}, {state} {zip_code}  •  GPS: {lat:.6f}, {lon:.6f}"), s_sub),
         ],
@@ -11361,10 +11415,12 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "f1Pct": f1,
                     "maeUnits": round(abs_err_sum / max(1, len(per_b)), 2),
                     "evaluatedAt": int(time.time()),
+                    "isValid": (len(per_b) > 0 and not any("qa" in str(x.get("name") or "").lower() or "qa" in str(x.get("buildingId") or "").lower() for x in per_b)),
                     "perBuilding": per_b,
                 }
                 with _MEMORY_LOCK:
                     HOLDOUT_CENSUS["lastBenchmark"] = summary
+                    _ensure_holdout_schema()
                 save_holdout_census()
                 self._send_json(200, {"status": "success", **summary})
             except Exception as e:
@@ -11463,7 +11519,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "app": APP_NAME,
                     "version": APP_VERSION,
                     "persistence": {
-                        "vaultDir": PERSISTENT_VAULT_DIR,
+                        "vaultDir": os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or "vault",
                         "positiveCount": len(ACTIVE_BANK.get("positive_samples", [])),
                         "negativeCount": len(ACTIVE_BANK.get("negative_samples", [])),
                         "savedAuditsCount": len(SAVED_AUDITS),
@@ -11500,8 +11556,6 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
         if parsed.path == "/api/active-learn/download-yolo.zip":
             zip_path = os.path.join(BASE_DIR, "data", "yolo_hvac_dataset.zip")
-            if not os.path.isfile(zip_path):
-                build_local_yolo_dataset_and_retrain()
             if os.path.isfile(zip_path):
                 with open(zip_path, "rb") as zf:
                     zbytes = zf.read()
@@ -11513,14 +11567,14 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self._write_safe(zbytes)
                 return
-            self._send_json(404, {"status": "error", "message": "YOLO ZIP no encontrado"})
+            self._send_json(404, {"status": "error", "message": "YOLO ZIP no generado aún. Usa POST /api/active-learn/export-yolo para construirlo."})
             return
 
         if parsed.path == "/api/memory/export":
             with _MEMORY_LOCK:
                 payload_mem = {
                     "exportedAt": int(time.time()),
-                    "vaultDir": PERSISTENT_VAULT_DIR,
+                    "vaultDir": os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or "vault",
                     "activeBank": copy.deepcopy(ACTIVE_BANK),
                     "savedAudits": copy.deepcopy(SAVED_AUDITS),
                 }
@@ -11706,8 +11760,82 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/api/opportunity-radius":
+            try:
+                lat = float(params.get("lat", [40.535462])[0])
+                lon = float(params.get("lon", [-74.540955])[0])
+                miles = max(0.1, min(25.0, float(params.get("miles", [2.0])[0])))
+                cls_filter = str(params.get("class", params.get("category", [""]))[0] or "").strip().lower()
+                max_ft = miles * 5280.0
+                now_s = time.time()
+                ranked = []
+                with _MEMORY_LOCK:
+                    audits_snap = dict(SAVED_AUDITS)
+                for ob in OSM_BUILDINGS:
+                    c = ob.get("center") or []
+                    if len(c) < 2:
+                        continue
+                    cat_s = str(ob.get("category") or ob.get("building_tag") or "").lower()
+                    if cls_filter and cls_filter not in cat_s and cls_filter not in str(ob.get("name") or "").lower():
+                        continue
+                    d_ft = _coord_distance_ft(lat, lon, float(c[0]), float(c[1]))
+                    if d_ft > max_ft:
+                        continue
+                    oid = str(ob.get("osm_id") or "")
+                    aud = audits_snap.get(f"osm-{oid}") or audits_snap.get(oid) or None
+                    area_sqft = float(ob.get("area_sqft") or 0.0)
+                    if aud:
+                        aud_rec = _lazy_backfill_audit_record(aud)
+                        u_cnt = len(aud_rec.get("confirmedUnits") or aud_rec.get("units") or [])
+                        rtu_range = f"{max(0, u_cnt - 1)}-{u_cnt + 1} RTUs" if u_cnt > 0 else "0-1 RTUs"
+                        cv = aud_rec.get("contactVerification") or {}
+                        conf_score = min(1.0, max(0.15, float(cv.get("scorePct") or 30) / 100.0 + (0.25 if u_cnt > 0 else 0.0)))
+                        ts_aud = float(aud_rec.get("updatedAt") or aud_rec.get("savedAt") or now_s)
+                        age_days = max(0.0, (now_s - ts_aud) / 86400.0)
+                        fresh_score = max(0.3, min(1.0, 1.0 - (age_days / 90.0)))
+                        conflicts_cnt = len(aud_rec.get("conflictSources") or [])
+                    else:
+                        est_low = max(1, int(round(area_sqft / 6500.0))) if area_sqft > 0 else 1
+                        est_high = max(est_low + 1, int(round(area_sqft / 3200.0))) if area_sqft > 0 else 3
+                        rtu_range = f"{est_low}-{est_high} RTUs (est. BETA)"
+                        conf_score = 0.25 + (0.15 if ob.get("phone") or ob.get("website") else 0.0)
+                        fresh_score = 0.4
+                        conflicts_cnt = 0
+                    conflict_pen = min(0.45, conflicts_cnt * 0.12)
+                    opp_score = round(max(0.0, (conf_score * fresh_score * 100.0) + min(40.0, area_sqft / 2500.0) - (conflict_pen * 100.0)), 1)
+                    ranked.append({
+                        "osm_id": oid,
+                        "name": ob.get("name") or f"Inmueble #{oid}",
+                        "category": ob.get("category") or "Comercial",
+                        "address": ob.get("address") or "",
+                        "center": [round(float(c[0]), 6), round(float(c[1]), 6)],
+                        "distanceMiles": round(d_ft / 5280.0, 2),
+                        "areaSqFt": round(area_sqft),
+                        "rtuRange": rtu_range,
+                        "confidenceScore": round(conf_score, 2),
+                        "freshnessScore": round(fresh_score, 2),
+                        "conflictPenalty": round(conflict_pen, 2),
+                        "opportunityScore": opp_score,
+                        "audited": bool(aud),
+                    })
+                ranked.sort(key=lambda x: (-x["opportunityScore"], x["distanceMiles"]))
+                self._send_json(200, {
+                    "status": "success",
+                    "center": [lat, lon],
+                    "radiusMiles": miles,
+                    "classFilter": cls_filter or "all",
+                    "totalCandidates": len(ranked),
+                    "estimatedCostUsd": 0,
+                    "betaNotice": "rango estimado · verificación en campo pendiente",
+                    "opportunities": ranked[:50],
+                })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/holdout/status":
             with _MEMORY_LOCK:
+                ch = _ensure_holdout_schema()
                 hb_list = [
                     {
                         "buildingId": v.get("buildingId"),
@@ -11718,7 +11846,21 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     for v in (HOLDOUT_CENSUS.get("buildings") or {}).values()
                 ]
                 last_bm = copy.deepcopy(HOLDOUT_CENSUS.get("lastBenchmark"))
-            self._send_json(200, {"status": "success", "count": len(hb_list), "buildings": hb_list, "lastBenchmark": last_bm})
+                ch_bm = copy.deepcopy(ch.get("lastBenchmark"))
+                ch_list = list((ch.get("buildings") or {}).keys())
+            self._send_json(200, {
+                "status": "success",
+                "count": len(hb_list),
+                "buildings": hb_list,
+                "lastBenchmark": last_bm,
+                "contactHoldout": {
+                    "count": len(ch_list),
+                    "minRequiredForMetrics": 10,
+                    "ready": len(ch_list) >= 10,
+                    "buildingIds": ch_list,
+                    "lastBenchmark": ch_bm,
+                },
+            })
             return
 
         if parsed.path == "/api/active-learn/stats":
@@ -11764,9 +11906,11 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 else:
                     overall_acc = round(min(99.2, ml_acc * 0.68 + captcha_hit_pct * 0.32), 1)
                 baseline_pct = 62.0
+                ch_state = _ensure_holdout_schema()
                 hb_map = HOLDOUT_CENSUS.get("buildings") or {}
                 last_bm = copy.deepcopy(HOLDOUT_CENSUS.get("lastBenchmark"))
                 holdout_ids = list(hb_map.keys())
+                ch_ids = list((ch_state.get("buildings") or {}).keys())
                 recognition_metrics = {
                     "overallAccuracyPct": overall_acc,
                     "baselinePct": baseline_pct,
@@ -11791,6 +11935,12 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         "count": len(holdout_ids),
                         "buildingIds": holdout_ids,
                         "lastBenchmark": last_bm,
+                    },
+                    "contactHoldout": {
+                        "count": len(ch_ids),
+                        "minRequiredForMetrics": 10,
+                        "ready": len(ch_ids) >= 10,
+                        "lastBenchmark": copy.deepcopy(ch_state.get("lastBenchmark")),
                     },
                 }
 
@@ -11882,7 +12032,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "osmMetadata": dict(OSM_META),
                     "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
                     "totalBuildings": len(OSM_BUILDINGS),
-                    "vaultPath": PERSISTENT_VAULT_DIR,
+                    "vaultPath": os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or "vault",
                     "byClass": aux_counts,
                     "savedAuditsCount": len(SAVED_AUDITS),
                     "hasServerGeminiKey": bool(srv_keys.get("gemini")),

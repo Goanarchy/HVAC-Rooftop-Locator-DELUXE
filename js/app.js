@@ -1367,23 +1367,23 @@ const HVACApp = {
       <div class="drawer-section">
         <div class="section-title">
           <span>Potencial de Servicio HVAC</span>
-          <span class="text-emerald-400 text-xs">Pipeline Estimado</span>
+          <span class="text-emerald-400 text-[11px]">BETA · rango estimado</span>
         </div>
         <div class="stat-grid">
           <div class="stat-box highlight">
             <div class="stat-label">Valor Reemplazo Estimado</div>
             <div class="stat-value text-emerald-400">$${Math.round(pipelineVal).toLocaleString()}</div>
-            <div class="stat-sub">Llave en mano con grúa</div>
+            <div class="stat-sub">BETA · verificación en campo pendiente</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">Contrato Preventivo Anual</div>
             <div class="stat-value text-cyan-400">$${Math.round(pmVal).toLocaleString()}<span class="text-xs text-slate-400 font-normal">/año</span></div>
-            <div class="stat-sub">Mantenimiento estacional</div>
+            <div class="stat-sub">Rango estimado estacional</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">Capacidad en Techo</div>
             <div class="stat-value">${totalTonnage} <span class="text-xs text-slate-400 font-normal">TR</span></div>
-            <div class="stat-sub">1 Ton / ${coolingDensity} sq ft</div>
+            <div class="stat-sub">1 Ton / ${coolingDensity} sq ft · rango estimado</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">Equipos en Riesgo</div>

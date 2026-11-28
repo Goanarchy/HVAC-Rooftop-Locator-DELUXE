@@ -411,7 +411,7 @@ const HVACLeadExporter = {
       if (phoneProv.status) statusParts.push(`tel:${phoneProv.status}`);
       if (fp.email && fp.email.status) statusParts.push(`email:${fp.email.status}`);
       if (webProv.status) statusParts.push(`web:${webProv.status}`);
-      const estadoEvidencia = statusParts.join(' · ') || cv.tier || 'unverified';
+      const estadoEvidencia = `${statusParts.join(' · ') || cv.tier || 'unverified'} | BETA (rango estimado · verificacion en campo pendiente)`;
       const row = [
         this._safeCsvCell(b.id),
         this._safeCsvCell(b.name),
