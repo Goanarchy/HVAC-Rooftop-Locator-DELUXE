@@ -23,26 +23,6 @@
         -74.540378
       ],
       [
-        40.534884,
-        -74.540461
-      ],
-      [
-        40.534905,
-        -74.540552
-      ],
-      [
-        40.534972,
-        -74.540843
-      ],
-      [
-        40.535047,
-        -74.541169
-      ],
-      [
-        40.535069,
-        -74.541262
-      ],
-      [
         40.535113,
         -74.541452
       ],
@@ -99,10 +79,6 @@
         -74.540925
       ],
       [
-        40.535498,
-        -74.540861
-      ],
-      [
         40.535451,
         -74.540659
       ]
@@ -120,26 +96,6 @@
         [
           40.534864,
           -74.540378
-        ],
-        [
-          40.534884,
-          -74.540461
-        ],
-        [
-          40.534905,
-          -74.540552
-        ],
-        [
-          40.534972,
-          -74.540843
-        ],
-        [
-          40.535047,
-          -74.541169
-        ],
-        [
-          40.535069,
-          -74.541262
         ],
         [
           40.535113,
@@ -198,10 +154,6 @@
           -74.540925
         ],
         [
-          40.535498,
-          -74.540861
-        ],
-        [
           40.535451,
           -74.540659
         ]
@@ -255,8 +207,340 @@
           -74.539735
         ],
         "source": "NJOGIS MOD-IV Parcelas"
+      },
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar (Auditor\u00eda previa)",
+        "needsHumanReview": false,
+        "multiTenantNeedsReview": false,
+        "warnings": []
+      },
+      "fieldProvenance": {
+        "pamsPin": {
+          "value": "1808_523.04_1.02",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "address": {
+          "value": "270 Pierce St",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "phone": {
+          "value": "(732) 805-4400",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "email": {
+          "value": "labfacilities@piercelifesciences.com",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "website": {
+          "value": "https://www.piercelifesciences-somerset.com",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T23:08:31Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T23:08:31Z"
+            }
+          ]
+        }
+      },
+      "conflictSources": [],
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        },
+        {
+          "source": "KartaView Street",
+          "license": "CC BY-SA 4.0",
+          "attribution": "KartaView Contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        }
+      ]
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar (Auditor\u00eda previa)",
+      "needsHumanReview": false,
+      "multiTenantNeedsReview": false,
+      "warnings": []
+    },
+    "fieldProvenance": {
+      "pamsPin": {
+        "value": "1808_523.04_1.02",
+        "source": "Base / Auditor\u00eda Previa",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 40,
+        "rank": 40,
+        "status": "suggested",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "ok",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "address": {
+        "value": "270 Pierce St",
+        "source": "Base / Auditor\u00eda Previa",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 40,
+        "rank": 40,
+        "status": "suggested",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "ok",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "phone": {
+        "value": "(732) 805-4400",
+        "source": "Base / Auditor\u00eda Previa",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 40,
+        "rank": 40,
+        "status": "suggested",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "ok",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "email": {
+        "value": "labfacilities@piercelifesciences.com",
+        "source": "Base / Auditor\u00eda Previa",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 40,
+        "rank": 40,
+        "status": "suggested",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "ok",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "website": {
+        "value": "https://www.piercelifesciences-somerset.com",
+        "source": "Base / Auditor\u00eda Previa",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 40,
+        "rank": 40,
+        "status": "suggested",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "ok",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "ownerName": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "sin_registro_previo",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
+      },
+      "operator": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-11-27T23:08:31Z",
+        "license": "Registro hist\u00f3rico",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "attempts": [
+          {
+            "source": "Backfill Auditor\u00eda",
+            "url": "",
+            "reason": "sin_registro_previo",
+            "at": "2026-11-27T23:08:31Z"
+          }
+        ]
       }
     },
+    "conflictSources": [],
+    "licenseMatrix": [
+      {
+        "source": "OSM Building",
+        "license": "ODbL 1.0 (Share-Alike)",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795820911,
+        "fetchedAtIso": "2026-11-27T23:08:31Z"
+      },
+      {
+        "source": "Nominatim",
+        "license": "ODbL 1.0",
+        "attribution": "\u00a9 OpenStreetMap Nominatim",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795820911,
+        "fetchedAtIso": "2026-11-27T23:08:31Z"
+      },
+      {
+        "source": "KartaView Street",
+        "license": "CC BY-SA 4.0",
+        "attribution": "KartaView Contributors",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795820911,
+        "fetchedAtIso": "2026-11-27T23:08:31Z"
+      }
+    ],
     "buildingMetrics": {
       "yearBuilt": 2008,
       "lastHvacUpgrade": 2016,
@@ -264,19 +548,26 @@
       "roofSqFt": 65886,
       "roofMembrane": "TPO Blanco Reflectivo Reforzado",
       "stories": 2,
-      "coolingLoadRuleOfThumb": "1 Ton por cada 220 sq ft (Laboratorios 100% aire exterior)",
-      "targetTotalTonnage": 230,
-      "roofAreaSqFt": 65379
+      "coolingLoadRuleOfThumb": "Pendiente de placa (demo)",
+      "targetTotalTonnage": null,
+      "roofAreaSqFt": 65398
     },
     "hvacSummary": {
       "totalUnits": 6,
-      "totalTonnage": 93.5,
+      "totalTonnage": null,
       "averageAgeYears": 10.5,
       "criticalUnitsCount": 1,
       "legacyRefrigerantCount": 4,
-      "estimatedPipelineValue": 201500,
-      "annualMaintenanceContractEst": 8113,
-      "pendingCVScan": false
+      "estimatedPipelineValue": null,
+      "annualMaintenanceContractEst": null,
+      "pendingCVScan": false,
+      "tonnageRange": {
+        "min": 102.5,
+        "max": 115
+      },
+      "capacityText": "\u2265102.5\u2013115 TR (6 pendientes de placa)",
+      "capacityMethod": "N2",
+      "capacityStatus": "estimated"
     },
     "imageTelemetry": {
       "condition": "N\u00edtida HD",
@@ -288,6 +579,44 @@
       "dynamicRange": 84,
       "correctionApplied": false
     },
+    "evidenceSnapshot": {
+      "tileSource": "Google Satellite Z20/Z21",
+      "scannedAt": 1795820911,
+      "scannedAtIso": "2026-11-27T23:08:31Z",
+      "roofSource": "osm_archive",
+      "pamsPin": "1808_523.04_1.02",
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        },
+        {
+          "source": "KartaView Street",
+          "license": "CC BY-SA 4.0",
+          "attribution": "KartaView Contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795820911,
+          "fetchedAtIso": "2026-11-27T23:08:31Z"
+        }
+      ],
+      "backfilled": true
+    },
+    "isHoldout": false,
     "confirmedUnits": [
       {
         "id": "RTU-01",
@@ -531,7 +860,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795820911
+    "updatedAt": 1795886160
   },
   "area-40.53367--74.54801": {
     "buildingId": "area-40.53367--74.54801",
