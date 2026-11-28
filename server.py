@@ -25,6 +25,7 @@ import urllib.error
 import requests
 import json
 import math
+import difflib
 import os
 import io
 import base64
@@ -8501,6 +8502,100 @@ def analyze_street_imagery_and_signage(lat, lon, building_name="", ai_keys=None,
     return out
 
 
+_STREET_SUFFIX_MAP = {
+    "st": "street", "str": "street",
+    "ave": "avenue", "av": "avenue",
+    "rd": "road",
+    "blvd": "boulevard",
+    "dr": "drive",
+    "ln": "lane",
+    "ct": "court",
+    "pl": "place",
+    "cir": "circle",
+    "pkwy": "parkway", "pky": "parkway",
+    "hwy": "highway",
+    "rt": "route", "rte": "route",
+    "tpke": "turnpike", "tpk": "turnpike",
+    "n": "north", "s": "south", "e": "east", "w": "west",
+}
+
+
+def _normalize_street_tokens(addr_str):
+    s = re.sub(r"[^\w\s-]", " ", str(addr_str or "").lower()).strip()
+    if not s:
+        return "", ""
+    # Tomar solo primera línea / segmento antes de ciudad
+    s = re.split(r"[,;]", s)[0].strip()
+    toks = [t for t in s.split() if t]
+    num = ""
+    if toks and re.match(r"^\d+[a-z]?$", toks[0]):
+        num = toks[0]
+        toks = toks[1:]
+    norm_toks = [_STREET_SUFFIX_MAP.get(t, t) for t in toks if t not in ("unit", "ste", "suite", "apt", "fl")]
+    return num, " ".join(norm_toks)
+
+
+def _is_generic_building_name(name_str):
+    s = str(name_str or "").strip()
+    return (not s) or s.startswith(("Edificio", "Inmueble", "Área"))
+
+
+def _poi_name_similarity(bldg_name, poi_name):
+    if _is_generic_building_name(bldg_name) or not str(poi_name or "").strip():
+        return 0.0
+    def _clean(x):
+        s = re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(x).lower())
+        s = re.sub(r"[^\w\s]", " ", s)
+        s = re.sub(r"\b(inc|llc|corp|co|ltd|pllc|lp|nj|somerset|franklin)\b", " ", s)
+        return " ".join(s.split())
+    a, b = _clean(bldg_name), _clean(poi_name)
+    if not a or not b:
+        return 0.0
+    return round(difflib.SequenceMatcher(None, a, b).ratio(), 3)
+
+
+def _evaluate_poi_building_match(bldg_names, bldg_addrs, tags, in_parcel=False):
+    """
+    Exige antes de asociar un POI cercano al edificio:
+      - coincidencia de número de puerta / calle, O
+      - similitud de nombre >= 0.7 entre b.name y el POI.
+    """
+    tname = str(tags.get("name") or tags.get("brand") or tags.get("operator") or "").strip()
+    p_addr_raw = f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip()
+    p_num, p_st = _normalize_street_tokens(p_addr_raw)
+
+    door_or_street_match = False
+    match_reason = ""
+    for b_addr in bldg_addrs:
+        b_num, b_st = _normalize_street_tokens(b_addr)
+        if not b_num and not b_st:
+            continue
+        if p_num and b_num:
+            if p_num == b_num and (not p_st or not b_st or p_st == b_st or p_st.split()[0] == b_st.split()[0]):
+                door_or_street_match = True
+                match_reason = f"puerta/calle ({p_num} {p_st or b_st})"
+                break
+        elif (not p_num) and p_st and b_st and in_parcel:
+            if p_st == b_st or (p_st.split()[0] == b_st.split()[0]):
+                door_or_street_match = True
+                match_reason = f"calle en parcela ({p_st})"
+                break
+
+    best_sim = 0.0
+    for bn in bldg_names:
+        sim = _poi_name_similarity(bn, tname)
+        if sim > best_sim:
+            best_sim = sim
+
+    name_match = best_sim >= 0.7
+    if name_match and not match_reason:
+        match_reason = f"similitud nombre ({best_sim:.2f})"
+    elif name_match and match_reason:
+        match_reason = f"{match_reason} + similitud {best_sim:.2f}"
+
+    return (door_or_street_match or name_match), door_or_street_match, best_sim, match_reason
+
+
 def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, maps_key=""):
     """Búsqueda paralela profunda de contacto, dueño y empresa residente (OSM + Street View OCR + Overpass + Nominatim + Web Oficial)."""
     cache_key = (
@@ -8529,7 +8624,10 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
         "ownerName": "",
         "sector": "",
         "openingHours": "",
+        "primaryTenant": None,
+        "multiTenantNeedsReview": False,
         "tenants": [],
+        "tenantCandidates": [],
         "streetSignage": [],
         "streetPhotosCount": 0,
         "streetPreviewUrls": [],
@@ -8625,92 +8723,6 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
         except Exception:
             ov = {}
         try:
-            p_ring = parcel_info.get("polygon") if parcel_info else None
-            p_street = str((parcel_info or {}).get("propLoc") or "").lower().split(" ")
-            p_street_tok = next((t for t in p_street if len(t) >= 4 and not t.isdigit()), "")
-
-            raw_elems = list(ov.get("elements") or [])
-            # Complementar con los edificios OSM locales ya cargados en memoria (0 ms, nunca falla por espejo caído)
-            for lb in OSM_BUILDINGS:
-                lc = lb.get("center") or [0.0, 0.0]
-                if abs(lc[0] - float(lat)) < 0.0025 and abs(lc[1] - float(lon)) < 0.0030:
-                    l_name = str(lb.get("name") or "")
-                    if l_name.startswith("Edificio") and not (lb.get("phone") or lb.get("website")):
-                        continue
-                    raw_elems.append({
-                        "center": {"lat": lc[0], "lon": lc[1]},
-                        "tags": {
-                            "name": "" if l_name.startswith("Edificio") else l_name,
-                            "phone": lb.get("phone") or "",
-                            "email": lb.get("email") or "",
-                            "website": lb.get("website") or "",
-                            "addr:street": lb.get("address") or "",
-                        },
-                    })
-
-            scored_elems = []
-            for el in raw_elems:
-                ec = el.get("center") or {}
-                elat = el.get("lat") if el.get("lat") is not None else ec.get("lat")
-                elon = el.get("lon") if el.get("lon") is not None else ec.get("lon")
-                if elat is None or elon is None:
-                    continue
-                d_center = math.hypot((float(elat) - float(lat)) * 111132.0, (float(elon) - float(lon)) * 84600.0)
-                tags = el.get("tags", {})
-                if p_ring:
-                    in_parcel = property_intel.point_in_ring(float(elat), float(elon), p_ring)
-                    same_st = bool(p_street_tok and p_street_tok in str(tags.get("addr:street") or "").lower())
-                    # [Bloque A - Punto 7] Radios 0/25/100/250 m solo dentro de la parcela (o acceso <=22m misma calle); nunca cruzar a otro lote
-                    if not in_parcel and not (d_center <= 22.0 and same_st):
-                        continue
-                    tier = 0 if d_center <= 5.0 else (25 if d_center <= 25.0 else (100 if d_center <= 100.0 else 250))
-                else:
-                    if d_center > 35.0:
-                        continue
-                    tier = 0 if d_center <= 5.0 else (25 if d_center <= 25.0 else 35)
-                scored_elems.append((0 if (p_ring and property_intel.point_in_ring(float(elat), float(elon), p_ring)) else 1, tier, d_center, tags))
-
-            scored_elems.sort(key=lambda x: (x[0], x[1], x[2]))
-            tenants = []
-            tiers_used = []
-            for _, tier, _, tags in scored_elems:
-                if tier not in tiers_used:
-                    tiers_used.append(tier)
-                tname = tags.get("name") or tags.get("brand") or tags.get("operator") or ""
-                tphone = tags.get("phone") or tags.get("contact:phone") or ""
-                temail = tags.get("email") or tags.get("contact:email") or ""
-                tweb = tags.get("website") or tags.get("contact:website") or tags.get("url") or ""
-                if tname:
-                    tenants.append(tname)
-                if tname and (not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área"))):
-                    result["name"] = tname
-                    f_src["name"] = "Overpass POIs"
-                if not result["phone"] and tphone:
-                    result["phone"] = property_intel.normalize_phone_e164(tphone) or tphone
-                    f_src["phone"] = "Overpass POIs"
-                if not result["email"] and temail:
-                    result["email"] = temail
-                    f_src["email"] = "Overpass POIs"
-                if not result["website"] and tweb:
-                    result["website"] = tweb
-                    f_src["website"] = "Overpass POIs"
-                if not result["operator"] and (tags.get("operator") or tags.get("brand") or tags.get("owner")):
-                    result["operator"] = tags.get("operator") or tags.get("brand") or tags.get("owner")
-                    f_src["operator"] = "Overpass POIs"
-                if not result["openingHours"] and tags.get("opening_hours"):
-                    result["openingHours"] = tags.get("opening_hours")
-                if not result["address"] and tags.get("addr:street"):
-                    result["address"] = f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip()
-                    f_src["address"] = "Overpass POIs"
-            if tiers_used:
-                result["enrichmentTiersUsed"] = tiers_used
-            if tenants:
-                result["tenants"] = list(dict.fromkeys(tenants))[:6]
-                result["sources"].append("Overpass POIs")
-        except Exception:
-            pass
-
-        try:
             data = f_nom.result(timeout=6.0)
             addr = data.get("address", {})
             extra = data.get("extratags", {}) or {}
@@ -8743,6 +8755,154 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
                 f_src["operator"] = "Nominatim"
             result["sources"].append("Nominatim")
         except Exception:
+            nom_addr = ""
+            nom_name = ""
+
+        try:
+            p_ring = parcel_info.get("polygon") if parcel_info else None
+            p_street = str((parcel_info or {}).get("propLoc") or "").lower().split(" ")
+            p_street_tok = next((t for t in p_street if len(t) >= 4 and not t.isdigit()), "")
+
+            raw_elems = list(ov.get("elements") or [])
+            # Complementar con los edificios OSM locales ya cargados en memoria (0 ms, nunca falla por espejo caído)
+            for lb in OSM_BUILDINGS:
+                lc = lb.get("center") or [0.0, 0.0]
+                if abs(lc[0] - float(lat)) < 0.0025 and abs(lc[1] - float(lon)) < 0.0030:
+                    l_name = str(lb.get("name") or "")
+                    if l_name.startswith("Edificio") and not (lb.get("phone") or lb.get("website")):
+                        continue
+                    raw_elems.append({
+                        "center": {"lat": lc[0], "lon": lc[1]},
+                        "tags": {
+                            "name": "" if l_name.startswith("Edificio") else l_name,
+                            "phone": lb.get("phone") or "",
+                            "email": lb.get("email") or "",
+                            "website": lb.get("website") or "",
+                            "addr:street": lb.get("address") or "",
+                        },
+                    })
+
+            bldg_names = [
+                n for n in (name_hint, result.get("name"), (parcel_info or {}).get("facName"), nom_name)
+                if n and not _is_generic_building_name(n)
+            ]
+            bldg_addrs = [
+                a for a in (result.get("address"), (parcel_info or {}).get("propLoc"), nom_addr)
+                if a and not str(a).startswith(("Coordenadas", "Somerset Corridor"))
+            ]
+
+            scored_elems = []
+            for el in raw_elems:
+                ec = el.get("center") or {}
+                elat = el.get("lat") if el.get("lat") is not None else ec.get("lat")
+                elon = el.get("lon") if el.get("lon") is not None else ec.get("lon")
+                if elat is None or elon is None:
+                    continue
+                d_center = math.hypot((float(elat) - float(lat)) * 111132.0, (float(elon) - float(lon)) * 84600.0)
+                tags = el.get("tags", {})
+                in_parcel = bool(p_ring and property_intel.point_in_ring(float(elat), float(elon), p_ring))
+                if p_ring:
+                    same_st = bool(p_street_tok and p_street_tok in str(tags.get("addr:street") or "").lower())
+                    # [Bloque A - Punto 7] Radios 0/25/100/250 m solo dentro de la parcela (o acceso <=22m misma calle); nunca cruzar a otro lote
+                    if not in_parcel and not (d_center <= 22.0 and same_st):
+                        continue
+                    tier = 0 if d_center <= 5.0 else (25 if d_center <= 25.0 else (100 if d_center <= 100.0 else 250))
+                else:
+                    if d_center > 35.0:
+                        continue
+                    tier = 0 if d_center <= 5.0 else (25 if d_center <= 25.0 else 35)
+
+                # Exigir coincidencia de número de puerta/calle O similitud de nombre >= 0.7 antes de aplicar el POI
+                poi_ok, addr_ok, name_sim, match_reason = _evaluate_poi_building_match(
+                    bldg_names, bldg_addrs, tags, in_parcel=in_parcel
+                )
+                if not poi_ok:
+                    continue
+                scored_elems.append((0 if in_parcel else 1, 0 if addr_ok else 1, tier, -name_sim, d_center, match_reason, name_sim, tags))
+
+            scored_elems.sort(key=lambda x: (x[0], x[1], x[2], x[3], x[4]))
+            plausible_by_key = {}
+            tiers_used = []
+            for _, _, tier, _, d_c, match_reason, name_sim, tags in scored_elems:
+                if tier not in tiers_used:
+                    tiers_used.append(tier)
+                tname = str(tags.get("name") or tags.get("brand") or tags.get("operator") or "").strip()
+                if not tname:
+                    continue
+                tphone = tags.get("phone") or tags.get("contact:phone") or ""
+                temail = tags.get("email") or tags.get("contact:email") or ""
+                tweb = tags.get("website") or tags.get("contact:website") or tags.get("url") or ""
+                toper = tags.get("operator") or tags.get("brand") or tags.get("owner") or ""
+                thours = tags.get("opening_hours") or ""
+                taddr = f"{tags.get('addr:housenumber', '')} {tags.get('addr:street', '')}".strip()
+                tkey = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", tname.lower())).strip()
+                if tkey not in plausible_by_key:
+                    plausible_by_key[tkey] = {
+                        "name": tname,
+                        "phone": property_intel.normalize_phone_e164(tphone) or tphone,
+                        "email": temail,
+                        "website": tweb,
+                        "operator": toper,
+                        "openingHours": thours,
+                        "address": taddr,
+                        "matchReason": match_reason,
+                        "nameSimilarity": name_sim,
+                        "distanceM": round(d_c, 1),
+                    }
+                else:
+                    ex = plausible_by_key[tkey]
+                    if not ex["phone"] and tphone:
+                        ex["phone"] = property_intel.normalize_phone_e164(tphone) or tphone
+                    if not ex["email"] and temail:
+                        ex["email"] = temail
+                    if not ex["website"] and tweb:
+                        ex["website"] = tweb
+                    if not ex["operator"] and toper:
+                        ex["operator"] = toper
+                    if not ex["openingHours"] and thours:
+                        ex["openingHours"] = thours
+                    if not ex["address"] and taddr:
+                        ex["address"] = taddr
+
+            plausible_pois = list(plausible_by_key.values())
+            if tiers_used:
+                result["enrichmentTiersUsed"] = tiers_used
+
+            if len(plausible_pois) == 1:
+                p0 = plausible_pois[0]
+                result["primaryTenant"] = p0["name"]
+                result["multiTenantNeedsReview"] = False
+                result["tenants"] = [p0["name"]]
+                result["tenantCandidates"] = [p0]
+                if not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área")):
+                    result["name"] = p0["name"]
+                    f_src["name"] = "Overpass POIs"
+                if not result["phone"] and p0["phone"]:
+                    result["phone"] = p0["phone"]
+                    f_src["phone"] = "Overpass POIs"
+                if not result["email"] and p0["email"]:
+                    result["email"] = p0["email"]
+                    f_src["email"] = "Overpass POIs"
+                if not result["website"] and p0["website"]:
+                    result["website"] = p0["website"]
+                    f_src["website"] = "Overpass POIs"
+                if not result["operator"] and p0["operator"]:
+                    result["operator"] = p0["operator"]
+                    f_src["operator"] = "Overpass POIs"
+                if not result["openingHours"] and p0["openingHours"]:
+                    result["openingHours"] = p0["openingHours"]
+                if not result["address"] and p0["address"]:
+                    result["address"] = p0["address"]
+                    f_src["address"] = "Overpass POIs"
+                result["sources"].append("Overpass POIs")
+            elif len(plausible_pois) >= 2:
+                # 2+ inquilinos plausibles: NO elegir un inquilino como dueño/datos del edificio
+                result["primaryTenant"] = None
+                result["multiTenantNeedsReview"] = True
+                result["tenants"] = [p["name"] for p in plausible_pois[:10]]
+                result["tenantCandidates"] = plausible_pois[:10]
+                result["sources"].append("Overpass POIs (Multi-Inquilino)")
+        except Exception:
             pass
 
         try:
@@ -8754,15 +8914,21 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
             for ssrc in st_info.get("sources", []):
                 result["sources"].append(ssrc)
             if st_info.get("detectedBusiness"):
-                if not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área")):
-                    result["name"] = st_info["detectedBusiness"]
-                    f_src["name"] = "Visión Rótulos Calle"
-                if st_info["detectedBusiness"] not in result["tenants"]:
-                    result["tenants"] = [st_info["detectedBusiness"]] + result["tenants"]
-            if st_info.get("phone") and not result["phone"]:
+                dbiz = st_info["detectedBusiness"]
+                if dbiz not in result["tenants"]:
+                    result["tenants"] = [dbiz] + result["tenants"]
+                if len(result["tenants"]) >= 2:
+                    result["primaryTenant"] = None
+                    result["multiTenantNeedsReview"] = True
+                else:
+                    result["primaryTenant"] = dbiz
+                    if not result["name"] or result["name"].startswith(("Edificio", "Inmueble", "Área")):
+                        result["name"] = dbiz
+                        f_src["name"] = "Visión Rótulos Calle"
+            if st_info.get("phone") and not result["phone"] and not result["multiTenantNeedsReview"]:
                 result["phone"] = property_intel.normalize_phone_e164(st_info["phone"]) or st_info["phone"]
                 f_src["phone"] = "Visión Rótulos Calle"
-            if st_info.get("website") and not result["website"]:
+            if st_info.get("website") and not result["website"] and not result["multiTenantNeedsReview"]:
                 result["website"] = st_info["website"]
                 f_src["website"] = "Visión Rótulos Calle"
             if st_info.get("ownerClue") and not result["ownerName"]:
@@ -8820,6 +8986,16 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
             result["contactVerification"] = tri["contactVerification"]
         for tsrc in tri.get("sources") or []:
             result["sources"].append(tsrc)
+    if result.get("multiTenantNeedsReview") and (len(result.get("tenants") or []) >= 2):
+        result["primaryTenant"] = None
+        cvf_cur = result.get("contactVerification") or {}
+        cvf_cur["tier"] = "needs_review"
+        cvf_cur["needsHumanReview"] = True
+        cvf_cur["multiTenantNeedsReview"] = True
+        cvf_cur["primaryTenant"] = None
+        cvf_cur["tenants"] = list(result.get("tenants") or [])
+        cvf_cur.setdefault("badgeLabel", f"⚠️ Revisar Inquilinos ({len(result['tenants'])} POIs)")
+        result["contactVerification"] = cvf_cur
     result.pop("fieldSources", None)
 
     q_name = result["operator"] or result["name"]

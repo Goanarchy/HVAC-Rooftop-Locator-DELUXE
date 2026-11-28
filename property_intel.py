@@ -25,7 +25,7 @@ _GROUNDING_CACHE = OrderedDict()
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v3_verify_b"
+_SCHEMA_VER_LOOKUP = "v4_poi_tenant_gate"
 _SCHEMA_VER_GROUND = "v2_ground_ttl"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
@@ -1340,7 +1340,16 @@ def verify_contact_evidence(out, field_prov):
         score = max(10, score - 15)
     score = min(100, score)
 
-    if corroborated and not email_is_personal and not needs_human_review:
+    tenants_list = [str(t).strip() for t in (out.get("tenants") or []) if str(t).strip()]
+    multi_tenant_review = bool(out.get("multiTenantNeedsReview") or (len(tenants_list) >= 2 and not out.get("primaryTenant")))
+    if multi_tenant_review:
+        needs_human_review = True
+        warnings.append(f"2+ inquilinos plausibles ({', '.join(tenants_list[:4])}): sin selección automática de primaryTenant")
+
+    if multi_tenant_review:
+        tier = "needs_review"
+        badge = f"⚠️ Revisar Inquilinos ({len(tenants_list)} POIs)"
+    elif corroborated and not email_is_personal and not needs_human_review:
         tier = "verified"
         badge = "✅ Verificado (2+ fuentes / Dominio+MX)" if (email_domain_match and mx_verified) else "✅ Verificado (2+ fuentes)"
     elif corroborated or (has_any_contact and score >= 35):
@@ -1357,6 +1366,9 @@ def verify_contact_evidence(out, field_prov):
         "tier": tier,
         "scorePct": score,
         "badgeLabel": badge,
+        "multiTenantNeedsReview": multi_tenant_review,
+        "primaryTenant": out.get("primaryTenant"),
+        "tenants": tenants_list,
         "independentSourcesCount": len(all_indep),
         "independentFamilies": all_indep,
         "phoneSources": phone_fams,
@@ -1436,7 +1448,9 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     3) LLM Fallback: Gemini Google Search Grounding solo para huecos reales (sin sobrescribir fuentes oficiales)
     """
     pin_id = (parcel_info or {}).get("pamsPin") or ""
-    ckey = f"{pin_id or f'{round(float(lat), 4)}_{round(float(lon), 4)}'}_{'g1' if gemini_key else 'g0'}"
+    mt_flag = "mt1" if base_result.get("multiTenantNeedsReview") else "mt0"
+    bname_norm = re.sub(r"\W+", "", str(base_result.get("name") or "").lower())[:24]
+    ckey = f"{pin_id or f'{round(float(lat), 4)}_{round(float(lon), 4)}'}_{mt_flag}_{bname_norm}_{'g1' if gemini_key else 'g0'}"
     now = time.time()
     with _INTEL_LOCK:
         if ckey in _LOOKUP_DEEP_CACHE:
@@ -1519,6 +1533,9 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         "zip": base_result.get("zip") or pho.get("postcode") or "08873",
         "ownerName": "",
         "operator": "",
+        "primaryTenant": base_result.get("primaryTenant"),
+        "multiTenantNeedsReview": bool(base_result.get("multiTenantNeedsReview")),
+        "tenants": list(base_result.get("tenants") or []),
         "phone": "",
         "altPhone": "",
         "email": "",

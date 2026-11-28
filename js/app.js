@@ -838,7 +838,10 @@ const HVACApp = {
       if (info.website && isPlaceholderWeb) b.contact.website = info.website;
       if (info.operator) b.contact.leasingCompany = info.operator;
       if (info.ownerName) b.contact.propertyManager = info.ownerName;
-      if (info.tenants && info.tenants.length > 0) b.contact.tenants = info.tenants;
+      b.contact.primaryTenant = (info.primaryTenant !== undefined ? info.primaryTenant : null);
+      b.contact.multiTenantNeedsReview = !!info.multiTenantNeedsReview;
+      if (Array.isArray(info.tenants)) b.contact.tenants = info.tenants;
+      if (Array.isArray(info.tenantCandidates)) b.contact.tenantCandidates = info.tenantCandidates;
       if (info.streetSignage && info.streetSignage.length > 0) b.contact.streetSignage = info.streetSignage;
       if (info.streetPhotosCount !== undefined) b.contact.streetPhotosCount = info.streetPhotosCount;
       if (info.streetPreviewUrls && info.streetPreviewUrls.length > 0) b.contact.streetPreviewUrls = info.streetPreviewUrls;
@@ -1393,7 +1396,12 @@ const HVACApp = {
           </div>
 
           ${(b.contact && b.contact.tenants && b.contact.tenants.length > 0)
-            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400"><strong class="text-slate-300">Empresa / Inquilinos:</strong> ${b.contact.tenants.join(' • ')}</div>`
+            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400">
+                ${(b.contact.multiTenantNeedsReview || (b.contact.tenants.length >= 2 && !b.contact.primaryTenant))
+                  ? `<div class="text-amber-300 font-semibold mb-0.5">⚠️ Múltiples inquilinos plausibles (tier: needs_review • sin selección automática):</div>`
+                  : `<strong class="text-slate-300">Inquilino principal:</strong> ${b.contact.primaryTenant || b.contact.tenants[0]} • `}
+                <span>${b.contact.tenants.join(' • ')}</span>
+              </div>`
             : ''}
           ${(() => {
             const p = (b.contact && b.contact.parcel) || b.parcelInfo || null;
