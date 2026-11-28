@@ -1,25 +1,57 @@
-# RELEASE_NOTES — HVAC Rooftop Locator DELUXE v1.0.0
+# RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Fecha de lanzamiento:** 2026-11-27  
-**Versión:** `1.0.0` (Edición DELUXE)
+**Última actualización:** 2026-11-28 (`c0a7147`)  
+**Versión:** `1.0.0` (Edición DELUXE — **BETA orientativa**)  
+**Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
-## Novedades de la Versión 1.0.0
+---
 
-### Combo 1 — Filtros Físicos de Precisión y Entrenamiento Real Completo
-- Vector solar global de azotea (`[A1]`) con verificación direccional de sombras.
-- Alineación estructural a ejes dominantes del edificio mod 90° (`[A2]`).
-- Detección de glare especular acrílico en BGR crudo + perfil Lab de membrana (`[A3]`).
-- Entrenamiento sobre el 100% del banco (`213` positivos, `421` negativos) sin truncamientos, validación cruzada 5-Fold espacial por edificio, Platt Scaling, pesos `2.0x`/`2.2x` en casos difíciles y cosecha automática desde `SAVED_AUDITS` (`[C1]`).
+## Historial Cronológico de Cambios
 
-### Combo 2 — Deep Learning Embebido + SAHI/WBF + Roboflow Training
-- Descriptor híbrido `sig_v2` (`192-d`): **MobileNetV2 ONNX (`cv2.dnn`) + Sobel HOG + HSV + LBP/textura** + clasificador no lineal **Nyström-RBF** (`82.5%` exactitud balanceada OOF y `90.7%` rechazo de falsos positivos).
-- Barrido **SAHI** enmascarado en azoteas grandes + **Rotated WBF** (`[A4]`) y prior de colinealidad en filas (`[A5]`).
-- Integración de subida de dataset YOLO/VOC + negativos *Null* y generación de versiones en **Roboflow** (`POST /api/roboflow/upload-and-train`, botón en UI `#7`).
+### [Bloque D3] Producto, Ranking de Oportunidad e Higiene (`c0a7147` — 2026-11-28)
+- **Encuadre honesto BETA**: Eliminado `"la precisión roza el 100%"` en [`index.html`](./index.html); incorporado etiquetado `BETA · rango estimado · verificación en campo pendiente` en modal Multi-IA, drawer ([`js/app.js`](./js/app.js)), encabezado PDF ([`server.py`](./server.py)) y CSV CRM ([`js/lead_exporter.js`](./js/lead_exporter.js)).
+- **Prospección por radio (`GET /api/opportunity-radius`)**: Nuevo endpoint de solo lectura (`lat`, `lon`, `miles`, `class`) que rankea candidatos desde `OSM_BUILDINGS` + `SAVED_AUDITS` devolviendo `rtuRange`, `confidenceScore`, `freshnessScore`, `conflictPenalty`, `opportunityScore` y `estimatedCostUsd: 0`.
+- **Contact Holdout y validez QA**: Inicialización por código de `HOLDOUT_CENSUS["contactHoldout"]` (`minRequiredForMetrics: 10`; `recallPct`/`precisionPct` en `null` mientras `count < 10`) y marcado automático `isValid: false` / `"prueba interna QA, no válida"` en benchmarks QA sin editar JSONs a mano.
+- **Higiene y seguridad operativa**:
+  - `provider_tag` agregado en respuestas de `_dispatch_ai_providers_concurrent`.
+  - `vaultDir`/`vaultPath` en `/api/health`, `/api/memory/export` y `/api/active-learn/stats` expuestos solo como basename de carpeta (`HVAC_Somerset_AI_Memory`).
+  - `GET /api/active-learn/download-yolo.zip` convertido a estricto solo lectura (ya no dispara `build_local_yolo_dataset_and_retrain()` en peticiones `GET`).
 
-### Combo 3 — Visión 3D Solar DSM + Persistencia Multi-Fecha
-- Decodificador Nativo GeoTIFF float32 `0.1 m/px` de **Google Solar API** (`[B1]`) con cálculo geodésico WGS84 -> UTM y medición $\Delta Z$ local.
-- Verificación multi-fecha registrada con `matchTemplate` (`[B2]`) cruzando **Esri + NJGIN 2020 Leaf-Off + Esri Wayback histórico**.
+### [Bloque D2] Recuperación Gratuita de Contactos y CSV CRM (`75a0120` — 2026-11-28)
+- **Wikidata CC0 (`P856` / `P127` / `P159` / `P131`)**: Nueva fuente gratuita `_wikidata_enrich` (rango `68`, licencia `CC0 1.0 Public Domain`, caché 30 días).
+- **Cascada automática de Website**: `OSM -> Wikidata P856 -> Gemini Grounding (review_llm) -> RDAP/MX -> Scraper Web`.
+- **Scraper profundo cortés (`_scrape_website_deep`)**: Verifica `/robots.txt` y `sitemap.xml`, explora `/contact`, `/locations`, `/stores`, `/about` (máximo 3 páginas/dominio), soporta `ETag`/`Last-Modified`, caché 30 días y extrae JSON-LD (`LocalBusiness`/`Place`/`Organization`/`@graph`) antes que regex HTML.
+- **Reglas estrictas de email y Decision Makers**:
+  - Correos de rol/buzón genérico (`info@`, `office@`, `sales@`, `contact@`, etc.) y gratuitos quedan en `status: "suggested"` (nunca `"verified"`); `"verified"` exige email nominal corporativo + coincidencia dominio/web + MX activo.
+  - Todo `decisionMaker` lleva `needsHumanReview: true` y nota `"Pendiente de confirmar en placa/sitio"` salvo email nominal verificado en dominio oficial.
+- **Negative caching 7 días y telemetría de caché**: Métricas `lookupCacheHits` y `lookupNegativeHits` conectadas tanto a `property_intel.py` como a `_LOOKUP_CACHE` en `server.py`.
+- **CORS y CSV CRM**: `X-Mapillary-Key` agregado en los 3 handlers CORS/`OPTIONS` de `server.py`; CSV exportado en [`js/lead_exporter.js`](./js/lead_exporter.js) incluye BOM UTF-8 (`\uFEFF`), protección anti-fórmulas (`= + - @ \t \r`), `Fuentes_Licencias` real desde `licenseMatrix` y 5 nuevas columnas (`Verificacion_Tier`, `Fuente_Telefono`, `Fecha_Fuente`, `Conflicto`, `Estado_Evidencia`).
 
-### Infraestructura LIVE y Persistencia Continua Obligatoria
-- Soporte directo de variables `PORT`, `HOST`, `HVAC_PERSISTENT_DIR` y respaldo continuo en rama `training-state` (`HVAC_GITHUB_SYNC_TOKEN`) con checkpoint cada 60s, `atexit`, `/api/health` y `/api/active-learn/checkpoint`.
-- Empaquetado listo para despliegue (`Dockerfile`, `render.yaml`, `Procfile`, `requirements.txt`, `start.bat`, `start-online.bat` + CI `.github/workflows/verify.yml`).
+### [Bloque D1b] Verdad de Evidencia, Multi-Inquilino y Persistencia (`e4bf9c0` — 2026-11-28)
+- **Propagación multi-inquilino a todo el contacto**: En inmuebles multi-inquilino (`multiTenantNeedsReview: true`), teléfono/email/website/owner/operador heredados de OSM o POI quedan con `status: "needs_review"`, añadiendo `conflictSources` cuando el dominio web no coincide con el nombre esperado del inmueble y badge `"Revisar inquilino"` en UI.
+- **Contrato completo de `fieldProvenance`**: Todos los campos exponen `value`, `source`, `url`, `fetchedAtIso`, `license`, `authorityRank`, `status` y `attempts` (con `lastReason` cuando queda `not_found_after_sources`).
+- **Persistencia y espera sin frenar mapa**: `saveCurrentBuildingAudit` y `exportFullPdfReport` esperan hasta `9 s` a `awaitPendingLookup` antes de persistir/generar PDF; `SAVED_AUDITS` guarda los 5 objetos de evidencia y aplica `_lazy_backfill_audit_record` en lectura sobre las auditorías existentes.
+- **PDF, Holdout UI y Cobertura**: Corregido fallback de PDF de `'Verificado'` a `'Sin verificar'`; UI Holdout exige `count > 0` y benchmark no QA; creado `GET /api/intel/coverage`.
+
+### [Bloque D1] Gate Estricto POI-Edificio (`c3be717` — 2026-11-28)
+- Implementado `_evaluate_poi_building_match` en `server.py`: exige coincidencia de número de puerta/calle o similitud de nombre `>= 0.7` antes de asignar POIs cercanos.
+- Cuando hay `2+` inquilinos plausibles: `primaryTenant: null`, `tenants: [...]`, `tier: "needs_review"`. Schema de lookup subido a `v4_poi_tenant_gate`.
+
+### [Estabilidad y Móvil] Diagnóstico HTTP 500, Consenso Pinch-Zoom y Clasificación OEM (`9356b91`, `480de56`, `946cfd6`)
+- Clasificador OEM top-down **OEM-v3** entrenado sobre referencias visuales e ingeniería de 6 fabricantes comerciales (Daikin, Carrier, Lennox, AAON, YORK, Trane).
+- Solucionado HTTP 500 en `/api/detect-rtus` (carrera de caché AL, crash por mediana NaN, `singleShotMode` con `ndarray` y zoom fraccional en gestos pinch móviles).
+
+### [Bloque C] Overpass Bbox con Procedencia y Matriz de Licencias (`2a9c645`)
+- Refresh por bbox vía Overpass almacenando `osmTimestamp`, `changeset` y `generatedAt`, recalibración de categorías desde tags OSM y generación formal de `licenseMatrix` en JSON, UI, PDF y CSV.
+
+### [Bloque B] Verificación de Contactos, Snapshots de Evidencia y Holdout (`496ab88`)
+- Semáforo de verificación (`verified` / `partial` / `review_llm` / `needs_review` / `unverified`) con exigencia de 2 fuentes independientes / dominio + MX y revisión humana para Gemini.
+- `evidenceSnapshot` por edificio (mosaico, fecha, polígono hash, LiDAR, proveedores votantes) y aislamiento total del Censo Holdout (`HOLDOUT_CENSUS`) respecto al banco de entrenamiento.
+
+### [Bloque A] Catastro MOD-IV, Jerarquía de Autoridad y Caché/Cuotas (`b28f3e7`)
+- Adaptador NJOGIS con `outFields=*` y whitelist real (`PAMS_PIN`, `IMPRVT_VAL`, `LAND_VAL`, `YR_CONSTR`, `PCL_MUN`), validación de esquema en vivo (`active`/`degraded`), jerarquía explícita `_AUTHORITY_RANK`, normalización E.164, canonicalización US Census, `conflictSources`, TTL/negative cache, circuit breakers y enriquecimiento en radios `0/25/100/250 m` dentro de parcela.
+
+### [Base v1.0.0] Combos 1 + 2 + 3 e Infraestructura LIVE (`2026-11-27`)
+- Combo 1: Vector solar `[A1]`, alineación estructural `[A2]`, glare Lab `[A3]`, CV espacial 5-Fold + Platt Scaling `[C1]`.
+- Combo 2: Descriptor `sig_v2` `192-d` (`MobileNetV2-ONNX + HOG + HSV + textura`) + Nyström-RBF, SAHI + Rotated WBF `[A4]`, colinealidad `[A5]` y dataset Roboflow/YOLO.
+- Combo 3: GeoTIFF Google Solar DSM `[B1]`, persistencia multi-fecha `matchTemplate` `[B2]` (Esri + NJGIN 2020 + Wayback) y persistencia continua hacia `PERSISTENT_VAULT_DIR` + rama `training-state`.
