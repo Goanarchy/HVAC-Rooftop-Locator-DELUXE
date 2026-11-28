@@ -9,6 +9,7 @@ const HVACMapManager = {
   canvasRenderer: null,
   activeBuilding: null,
   buildingsOverlayLayerGroup: null,
+  processedLayerGroup: null,
   zonesOverlayLayerGroup: null,
   somersetBoundaryLayerGroup: null,
   isSomersetBoundsVisible: true,
@@ -91,6 +92,7 @@ const HVACMapManager = {
     this.somersetBoundaryLayerGroup = L.layerGroup().addTo(this.map);
     this.zonesOverlayLayerGroup = L.layerGroup().addTo(this.map);
     this.buildingsOverlayLayerGroup = L.layerGroup().addTo(this.map);
+    this.processedLayerGroup = L.layerGroup().addTo(this.map);
     this.activeLayerGroup = L.layerGroup().addTo(this.map);
     this.boundingBoxLayerGroup = L.layerGroup().addTo(this.map);
     this.caliperLayerGroup = L.layerGroup().addTo(this.map);
@@ -227,14 +229,39 @@ const HVACMapManager = {
     });
   },
 
+  /**
+   * Capa macro: pinta en verde transparente solo los edificios con los 3 checks aprobados.
+   * No es interactiva para no robar el clic de selección de las azoteas ni alterar los círculos de RTU.
+   */
+  renderProcessedOverlay(buildings) {
+    if (!this.processedLayerGroup) return;
+    this.processedLayerGroup.clearLayers();
+    (buildings || []).forEach(b => {
+      if (!b.processed || !b.roofPolygon || b.roofPolygon.length < 3) return;
+      const multiRing = (b.innerPolygons && b.innerPolygons.length > 0)
+        ? [b.roofPolygon, ...b.innerPolygons]
+        : b.roofPolygon;
+      L.polygon(multiRing, {
+        renderer: this.canvasRenderer,
+        color: '#22c55e',
+        weight: 1,
+        fillColor: '#22c55e',
+        fillOpacity: 0.09,
+        interactive: false
+      }).addTo(this.processedLayerGroup);
+    });
+  },
+
   toggleBuildingsOverlay(forceState = null) {
     this.isBuildingsOverlayVisible = forceState !== null ? forceState : !this.isBuildingsOverlayVisible;
     const btn = document.getElementById("toolBtnRoofLayer");
     if (this.isBuildingsOverlayVisible) {
       if (!this.map.hasLayer(this.buildingsOverlayLayerGroup)) this.buildingsOverlayLayerGroup.addTo(this.map);
+      if (this.processedLayerGroup && !this.map.hasLayer(this.processedLayerGroup)) this.processedLayerGroup.addTo(this.map);
       if (btn) btn.classList.add("active");
     } else {
       if (this.map.hasLayer(this.buildingsOverlayLayerGroup)) this.map.removeLayer(this.buildingsOverlayLayerGroup);
+      if (this.processedLayerGroup && this.map.hasLayer(this.processedLayerGroup)) this.map.removeLayer(this.processedLayerGroup);
       if (btn) btn.classList.remove("active");
     }
   },
