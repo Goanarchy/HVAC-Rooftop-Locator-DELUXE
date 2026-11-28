@@ -11765,7 +11765,72 @@ def _lazy_backfill_audit_record(rec):
     out["conflictSources"] = c_conf
     out["licenseMatrix"] = l_mat
     out["evidenceSnapshot"] = ev_snap
+    # Flujo comercial: 3 aprobaciones manuales. Migración lazy, nunca escribe JSON a mano.
+    out["workflowChecks"] = _normalize_workflow_checks(out.get("workflowChecks"))
+    out["workflowStatus"] = _workflow_status(out["workflowChecks"], bool(out.get("buildingId")))
+    out["photoEvidence"] = _normalize_photo_evidence(out.get("photoEvidence"))
+    dossier = {
+        "dataOrigin": "app",
+        "appNotes": "",
+        "ownResearch": "",
+        "clientSummary": "",
+        "updatedAt": None,
+    }
+    raw_dossier = out.get("commercialDossier")
+    if isinstance(raw_dossier, dict):
+        for dk in dossier:
+            if dk in raw_dossier:
+                dossier[dk] = raw_dossier[dk] if dk == "updatedAt" else str(raw_dossier[dk] or "")[:4000]
+    out["commercialDossier"] = dossier
     return out
+
+
+_WORKFLOW_CHECK_KEYS = ("count", "contact", "photos")
+_CONTACT_PATCH_KEYS = ("phone", "email", "website", "ownerName", "operator", "decisionMakers", "address", "notes")
+
+
+def _normalize_workflow_checks(raw):
+    """Normaliza los 3 checks manuales sin inventar aprobaciones."""
+    src = raw if isinstance(raw, dict) else {}
+    out = {}
+    for key in _WORKFLOW_CHECK_KEYS:
+        item = src.get(key) if isinstance(src.get(key), dict) else {}
+        approved_at = item.get("approvedAt")
+        out[key] = {
+            "approved": bool(item.get("approved")),
+            "approvedAt": int(approved_at) if isinstance(approved_at, (int, float)) and not isinstance(approved_at, bool) else None,
+            "source": str(item.get("source") or "manual")[:60],
+            "note": str(item.get("note") or "")[:240],
+        }
+    return out
+
+
+def _workflow_status(checks, has_record=True):
+    if not has_record:
+        return "unreviewed"
+    approved = sum(1 for key in _WORKFLOW_CHECK_KEYS if checks.get(key, {}).get("approved"))
+    return "processed" if approved == 3 else "in_progress"
+
+
+def _normalize_photo_evidence(raw):
+    """Solo URLs http(s) distintas; nunca guarda binarios ni inventa fotos."""
+    src = raw if isinstance(raw, dict) else {}
+    photos = []
+    seen = set()
+    for item in (src.get("photos") or []):
+        if not isinstance(item, str):
+            continue
+        url = item.strip()[:500]
+        if not url.lower().startswith(("http://", "https://")) or url in seen:
+            continue
+        seen.add(url)
+        photos.append(url)
+        if len(photos) >= 24:
+            break
+    street = str(src.get("streetViewUrl") or "").strip()[:500]
+    if not street.lower().startswith(("http://", "https://")):
+        street = ""
+    return {"photos": photos, "streetViewUrl": street}
 
 
 def _get_saved_audits_bytes():
@@ -12086,6 +12151,120 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "savedAuditsCount": aud_c,
                     "positiveCount": pos_c,
                     "negativeCount": neg_c,
+                    "estimatedCostUsd": 0,
+                })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/building-workflow":
+            """Aprueba los 3 checks manuales. No entrena IA, no escribe holdout y no calcula dinero."""
+            try:
+                building_id = str(body.get("buildingId") or "").strip()
+                if not building_id:
+                    self._send_json(400, {"status": "error", "message": "buildingId es obligatorio"})
+                    return
+                coords_b = body.get("coordinates") if isinstance(body.get("coordinates"), dict) else {}
+                lat_b = coords_b.get("lat")
+                lon_b = coords_b.get("lon")
+                incoming_checks = body.get("workflowChecks") if isinstance(body.get("workflowChecks"), dict) else {}
+                photo_evidence = _normalize_photo_evidence(body.get("photoEvidence") or {}) if "photoEvidence" in body else None
+
+                if photo_evidence and incoming_checks.get("photos", {}).get("approved") is True:
+                    if len(photo_evidence["photos"]) < 5:
+                        raise ValueError("La Check de fotos exige al menos 5 URLs distintas antes de aprobarla")
+                    if not photo_evidence["streetViewUrl"]:
+                        raise ValueError("La Check de fotos exige el enlace de Google Street View antes de aprobarla")
+                for key in _WORKFLOW_CHECK_KEYS:
+                    inc = incoming_checks.get(key)
+                    if isinstance(inc, dict) and "approved" in inc and not isinstance(inc["approved"], bool):
+                        raise ValueError(f"El check {key} debe ser verdadero o falso")
+
+                had_prev = building_id in SAVED_AUDITS
+                prev_snapshot = None
+                with _MEMORY_LOCK:
+                    prev = SAVED_AUDITS.get(building_id)
+                    if isinstance(prev, dict):
+                        prev_snapshot = dict(prev)
+                    if isinstance(prev, dict):
+                        rec = dict(prev)
+                    else:
+                        rec = {
+                            "buildingId": building_id,
+                            "osm_id": body.get("osm_id"),
+                            "name": body.get("name", ""),
+                            "address": body.get("address", ""),
+                            "coordinates": coords_b,
+                            "confirmedUnits": [],
+                            "pendingUnits": [],
+                            "contact": {},
+                            "contactVerification": {"tier": "unverified", "scorePct": 0, "badgeLabel": "⚪ Sin verificar", "needsHumanReview": False, "warnings": []},
+                            "conflictSources": [],
+                            "licenseMatrix": [],
+                            "isHoldout": _is_holdout_building(building_id, lat_b, lon_b),
+                            "auditStatus": "in_progress",
+                            "_workflowOnly": True,
+                        }
+                    checks = _normalize_workflow_checks(rec.get("workflowChecks"))
+                    now_ts = int(time.time())
+                    for key in _WORKFLOW_CHECK_KEYS:
+                        inc = incoming_checks.get(key)
+                        if not isinstance(inc, dict):
+                            continue
+                        was = checks[key]["approved"]
+                        now = bool(inc.get("approved", was))
+                        checks[key]["approved"] = now
+                        if now and not was:
+                            checks[key]["approvedAt"] = now_ts
+                        elif not now:
+                            checks[key]["approvedAt"] = None
+                        if "source" in inc:
+                            checks[key]["source"] = str(inc.get("source") or "manual")[:60]
+                        if "note" in inc:
+                            checks[key]["note"] = str(inc.get("note") or "")[:240]
+                    rec["workflowChecks"] = checks
+                    rec["workflowStatus"] = _workflow_status(checks, True)
+                    if photo_evidence is not None:
+                        rec["photoEvidence"] = photo_evidence
+                    if "contact" in body and isinstance(body.get("contact"), dict):
+                        c = dict(rec.get("contact") or {})
+                        for ck in _CONTACT_PATCH_KEYS:
+                            if ck in body["contact"]:
+                                c[ck] = str(body["contact"].get(ck) or "")[:500]
+                        rec["contact"] = c
+                    if "commercialDossier" in body and isinstance(body.get("commercialDossier"), dict):
+                        d = dict(rec.get("commercialDossier") or {})
+                        for dk in ("dataOrigin", "appNotes", "ownResearch", "clientSummary"):
+                            if dk in body["commercialDossier"]:
+                                d[dk] = str(body["commercialDossier"].get(dk) or "")[:4000]
+                        d["updatedAt"] = now_ts
+                        rec["commercialDossier"] = d
+                    if body.get("address"):
+                        rec["address"] = str(body.get("address"))[:500]
+                    rec["updatedAt"] = now_ts
+                    SAVED_AUDITS[building_id] = rec
+                    audits_count = len(SAVED_AUDITS)
+                    status_out = rec["workflowStatus"]
+                    approved_count = sum(1 for key in _WORKFLOW_CHECK_KEYS if checks[key]["approved"])
+                    photos_out = len((rec.get("photoEvidence") or {}).get("photos") or [])
+                try:
+                    save_saved_audits()
+                except Exception:
+                    with _MEMORY_LOCK:
+                        if had_prev and prev_snapshot is not None:
+                            SAVED_AUDITS[building_id] = prev_snapshot
+                        elif not had_prev:
+                            SAVED_AUDITS.pop(building_id, None)
+                    raise
+                self._send_json(200, {
+                    "status": "success",
+                    "buildingId": building_id,
+                    "workflowStatus": status_out,
+                    "approvedChecks": approved_count,
+                    "checks": checks,
+                    "photoCount": photos_out,
+                    "savedAuditsCount": audits_count,
+                    "trainedSamplesAdded": 0,
                     "estimatedCostUsd": 0,
                 })
             except Exception as e:
