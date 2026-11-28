@@ -1606,7 +1606,8 @@ const HVACApp = {
                   const wp = b.contact.fieldProvenance && b.contact.fieldProvenance.website;
                   const cvfW = b.contact.contactVerification || {};
                   const suspW = Boolean(b.contact.multiTenantNeedsReview || cvfW.websiteSuspiciousDomain || (wp && wp.status === 'needs_review'));
-                  return `<span class="flex items-center gap-1 flex-wrap justify-end"><a href="${b.contact.website}" target="_blank" rel="noopener noreferrer" class="${suspW ? 'text-amber-300' : 'text-blue-400'} hover:underline truncate max-w-[180px]">${String(b.contact.website).replace(/^https?:\/\//, '')}</a>${suspW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Revisar inquilino</span>' : ''}</span>`;
+                  const brandW = Boolean(!suspW && (b.contact.websiteScope === 'brand' || cvfW.websiteScope === 'brand' || (wp && wp.websiteScope === 'brand')));
+                  return `<span class="flex items-center gap-1 flex-wrap justify-end"><a href="${b.contact.website}" target="_blank" rel="noopener noreferrer" class="${(suspW || brandW) ? 'text-amber-300' : 'text-blue-400'} hover:underline truncate max-w-[180px]">${String(b.contact.website).replace(/^https?:\/\//, '')}</a>${suspW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Revisar inquilino</span>' : (brandW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Sitio de marca</span>' : '')}</span>`;
                 })()
               : `<span class="text-slate-400 italic">${(b.contact && b.contact.fieldProvenance && b.contact.fieldProvenance.website && b.contact.fieldProvenance.website.lastReason) || 'No listado públicamente'}</span>`}
           </div>

@@ -25,7 +25,7 @@ _GROUNDING_CACHE = OrderedDict()
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v6_d2_wikidata"
+_SCHEMA_VER_LOOKUP = "v7_f2_wd_brand"
 _SCHEMA_VER_GROUND = "v3_d2_ground_neg7"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
@@ -677,7 +677,7 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
 
 _WEB_SCRAPE_CACHE = OrderedDict()
 _SCHEMA_VER_WEBSCRAPE = "v2_d2_scrape"
-_SCHEMA_VER_WIKIDATA = "v1_wd"
+_SCHEMA_VER_WIKIDATA = "v2_wd_brand"
 
 
 def _http_get_text_meta(url, timeout=4.5, limit_bytes=160_000, ua="Mozilla/5.0 (compatible; HVAC-Locator/6.0)", etag="", last_modified=""):
@@ -1027,13 +1027,29 @@ def _sec_edgar_lookup(company_or_owner):
         return {}
 
 
+def _wikidata_brand_core(name):
+    """Extrae núcleo de marca limpiando ciudad, municipio y palabras de inmueble (p.ej. 'Best Buy Piscataway Warehouse' -> 'Best Buy')."""
+    s = re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(name or ""))
+    s = re.sub(r"\([^)]*\)", " ", s)
+    s = re.sub(r"#\s*\d+", " ", s)
+    drop_rx = (
+        r"\b(?:piscataway|somerset|franklin|edison|new\s+brunswick|bound\s+brook|township|twp|boro|borough|nj|"
+        r"warehouse|distribution|dist|center|centre|plaza|mall|building|bldg|store|branch|facility|campus|"
+        r"depot|hub|logistics|park|office|offices|location|locations|unit|suite|complex|industrial|commercial)\b"
+    )
+    s = re.sub(drop_rx, " ", s, flags=re.I)
+    s = re.sub(r"\b\d{2,}\b", " ", s)
+    return " ".join(s.split()).strip(" -–|,")[:60]
+
+
 def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
-    """Consulta gratuita Wikidata (CC0) para obtener sitio oficial P856, dueño P127 y entidad P31/P159/P131."""
+    """Consulta gratuita Wikidata (CC0) con fallback a núcleo de marca para obtener sitio oficial P856 y validar entidad."""
     raw_q = re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(company_name or "")).strip()
     if len(raw_q) < 3 or _is_placeholder_val(raw_q):
         return {}
     clean_q = re.sub(r"\([^)]*\)", " ", raw_q).strip()[:70]
-    wkey = hashlib.md5(f"{clean_q.lower()}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
+    brand_core = _wikidata_brand_core(clean_q)
+    wkey = hashlib.md5(f"{clean_q.lower()}|{brand_core.lower()}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
     disk_wd = os.path.join(cache_dir, f"wikidata_{wkey}.json") if cache_dir else None
     hit, payload, is_neg = _read_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, _TTL_PARCEL_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
     if hit:
@@ -1045,64 +1061,106 @@ def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
     if not allow:
         return {}
 
+    queries_try = [(clean_q, "exact")]
+    if len(brand_core) >= 3 and brand_core.lower() != clean_q.lower():
+        queries_try.append((brand_core, "brand"))
+
     try:
-        s_url = (
-            "https://www.wikidata.org/w/api.php?action=wbsearchentities"
-            f"&search={urllib.parse.quote(clean_q)}&language=en&format=json&limit=5"
-        )
-        sd = _http_get_json(s_url, timeout=3.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
-        _intel_record_call("wikidata", ok=True)
-        hits = sd.get("search") or []
         best_qid = ""
         best_lbl = ""
         best_desc = ""
-        cmp_q = _normalize_company_cmp(clean_q)
-        for h in hits:
-            desc = str(h.get("description") or "").lower()
-            lbl = str(h.get("label") or "").strip()
-            if any(bad in desc for bad in ("disambiguation", "wikimedia", "taxon", "asteroid", "album", "song", "film", "episode", "surname", "given name")):
-                continue
-            cmp_l = _normalize_company_cmp(lbl)
-            if not cmp_l:
-                continue
-            # Coincidencia fuerte de tokens o contexto de organización/empresa/iglesia/escuela/banco
+        best_claims = {}
+        best_website = ""
+        best_scope = "exact"
+        best_q_used = clean_q
+
+        bad_desc_kw = (
+            "disambiguation", "wikimedia", "taxon", "asteroid", "album", "song", "film",
+            "episode", "surname", "given name", "video game", "television", "novel",
+        )
+        foreign_desc_kw = ("japanese", "korean", "chinese", "british", "german", "french", "italian", "spanish", "australian", "indian", "russian", "uk ")
+        org_desc_kw = (
+            "company", "corporation", "bank", "retail", "retailer", "chain", "supermarket",
+            "school", "church", "university", "college", "hospital", "hotel", "inc",
+            "business", "enterprise", "new jersey", "american", "multinational", "organization", "store",
+        )
+
+        for q_text, q_scope in queries_try:
+            s_url = (
+                "https://www.wikidata.org/w/api.php?action=wbsearchentities"
+                f"&search={urllib.parse.quote(q_text)}&language=en&format=json&limit=6"
+            )
+            sd = _http_get_json(s_url, timeout=4.0, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+            _intel_record_call("wikidata", ok=True)
+            hits = sd.get("search") or []
+            cmp_q = _normalize_company_cmp(q_text)
             q_toks = set(cmp_q.split())
-            l_toks = set(cmp_l.split())
-            overlap = len(q_toks & l_toks)
-            is_org_desc = any(k in desc for k in ("company", "corporation", "bank", "retail", "chain", "supermarket", "school", "church", "university", "college", "hospital", "hotel", "inc", "business", "enterprise", "new jersey", "american", "organization"))
-            if overlap >= 1 and (cmp_q in cmp_l or cmp_l in cmp_q or (overlap >= min(2, len(q_toks)) and is_org_desc)):
-                best_qid = str(h.get("id") or "")
-                best_lbl = lbl
-                best_desc = str(h.get("description") or "")
+            cand_hits = []
+            for h in hits:
+                desc = str(h.get("description") or "").lower()
+                lbl = str(h.get("label") or "").strip()
+                if any(bad in desc for bad in bad_desc_kw):
+                    continue
+                if any(fk in desc for fk in foreign_desc_kw) and "american" not in desc and "multinational" not in desc:
+                    continue
+                cmp_l = _normalize_company_cmp(lbl)
+                if not cmp_l:
+                    continue
+                l_toks = set(cmp_l.split())
+                overlap = len(q_toks & l_toks)
+                is_org_desc = any(k in desc for k in org_desc_kw)
+                if not is_org_desc and q_scope == "brand":
+                    continue
+                exact_lbl_bonus = 2 if cmp_l == cmp_q else (1 if (cmp_q in cmp_l or cmp_l in cmp_q) else 0)
+                if overlap >= 1 and (exact_lbl_bonus >= 1 or (overlap >= min(2, len(q_toks)) and is_org_desc)):
+                    us_bonus = 2 if ("american" in desc or "new jersey" in desc or "united states" in desc or "multinational" in desc) else 0
+                    cand_hits.append((exact_lbl_bonus * 10 + us_bonus * 5 + overlap, str(h.get("id") or ""), lbl, str(h.get("description") or "")))
+
+            if not cand_hits:
+                continue
+            cand_hits.sort(key=lambda x: x[0], reverse=True)
+            c_qids = [ch[1] for ch in cand_hits[:4] if ch[1]]
+            e_url = f"https://www.wikidata.org/w/api.php?action=wbgetentities&ids={'|'.join(c_qids)}&props=claims|labels&languages=en&format=json"
+            ed = _http_get_json(e_url, timeout=4.0, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+            ents_map = ed.get("entities") or {}
+            for _, c_qid, c_lbl, c_desc in cand_hits[:4]:
+                ent = ents_map.get(c_qid) or {}
+                clms = ent.get("claims") or {}
+                w_p856 = ""
+                for st in (clms.get("P856") or []):
+                    v = ((st.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+                    if isinstance(v, str) and v.strip():
+                        w_p856 = v.strip()
+                        break
+                if w_p856 and not w_p856.startswith(("http://", "https://")):
+                    w_p856 = "https://" + w_p856.lstrip("/")
+                if q_scope == "brand" and not w_p856:
+                    continue
+                if w_p856 or q_scope == "exact":
+                    best_qid = c_qid
+                    best_lbl = c_lbl
+                    best_desc = c_desc
+                    best_claims = clms
+                    best_website = w_p856
+                    best_scope = q_scope
+                    best_q_used = q_text
+                    break
+            if best_qid:
                 break
+
         if not best_qid:
             _write_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, {}, is_neg=True)
             return {}
 
-        e_url = f"https://www.wikidata.org/w/api.php?action=wbgetentities&ids={urllib.parse.quote(best_qid)}&props=claims|labels&languages=en&format=json"
-        ed = _http_get_json(e_url, timeout=3.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
-        ent = ((ed.get("entities") or {}).get(best_qid)) or {}
-        claims = ent.get("claims") or {}
-
-        def _claim_str(prop):
-            for st in (claims.get(prop) or []):
-                dv = ((st.get("mainsnak") or {}).get("datavalue") or {})
-                v = dv.get("value")
-                if isinstance(v, str) and v.strip():
-                    return v.strip()
-            return ""
-
         def _claim_qid(prop):
-            for st in (claims.get(prop) or []):
+            for st in (best_claims.get(prop) or []):
                 dv = ((st.get("mainsnak") or {}).get("datavalue") or {})
                 v = dv.get("value")
                 if isinstance(v, dict) and v.get("id"):
                     return str(v["id"])
             return ""
 
-        website = _claim_str("P856")
-        if website and not website.startswith(("http://", "https://")):
-            website = "https://" + website.lstrip("/")
+        website = best_website
         owner_qid = _claim_qid("P127")
         hq_qid = _claim_qid("P159")
         admin_qid = _claim_qid("P131")
@@ -1137,6 +1195,8 @@ def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
             "hq": hq_label,
             "admin": admin_label,
             "instanceOf": inst_qid,
+            "scope": best_scope,
+            "matchedQuery": best_q_used,
         }
         _write_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, out, is_neg=not bool(website or owner_label))
         return out
@@ -1748,18 +1808,24 @@ def verify_contact_evidence(out, field_prov):
                     "alternative": {"value": f"No coincide con '{out.get('name')}'", "source": "Gate Nombre/Dominio", "rank": 75},
                 })
 
+    website_scope = str(out.get("websiteScope") or "").strip().lower()
+    is_brand_website = (website_scope == "brand")
+    if is_brand_website:
+        needs_human_review = True
+        warnings.append("Sitio de marca; sucursal no confirmada en esta dirección")
+
     if multi_tenant_review:
         tier = "needs_review"
         badge = f"⚠️ Revisar Inquilinos ({len(tenants_list)} POIs)"
-    elif corroborated and not email_is_personal and not needs_human_review and not website_suspicious:
+    elif corroborated and not email_is_personal and not needs_human_review and not website_suspicious and not is_brand_website:
         tier = "verified"
         badge = "✅ Verificado (2+ fuentes / Dominio+MX)" if (email_domain_match and mx_verified) else "✅ Verificado (2+ fuentes)"
-    elif corroborated or (has_any_contact and score >= 35):
+    elif corroborated or (has_any_contact and score >= 35 and not is_brand_website):
         tier = "partial"
         badge = "👁️ Revisar datos Gemini (1 fuente LLM)" if needs_human_review else "🟡 1-2 Fuentes (Verificar)"
     elif has_any_contact:
-        tier = "partial" if not needs_human_review else "review_llm"
-        badge = "👁️ Revisión Humana (LLM)" if needs_human_review else "🟡 1 Fuente (Verificar)"
+        tier = "partial" if (is_brand_website or not needs_human_review) else "review_llm"
+        badge = "🏢 Sitio de Marca (Sucursal sin confirmar)" if is_brand_website else ("👁️ Revisión Humana (LLM)" if needs_human_review else "🟡 1 Fuente (Verificar)")
     else:
         tier = "unverified"
         badge = "⚪ Sin datos de contacto"
@@ -1774,7 +1840,11 @@ def verify_contact_evidence(out, field_prov):
         fams_k = _fams(fk)
         is_llm_k = (fams_k == ["GEMINI_LLM"])
         is_osm_k = (f_src_s in osm_poi_srcs)
-        if fk == "website" and (website_suspicious or (multi_tenant_review and is_osm_k)):
+        if fk == "website" and is_brand_website:
+            fp["status"] = "suggested"
+            fp["websiteScope"] = "brand"
+            fp["needsHumanReview"] = True
+        elif fk == "website" and (website_suspicious or (multi_tenant_review and is_osm_k)):
             fp["status"] = "needs_review"
         elif multi_tenant_review and fk in ("phone", "email", "website", "ownerName", "operator") and is_osm_k:
             fp["status"] = "needs_review"
@@ -1802,6 +1872,7 @@ def verify_contact_evidence(out, field_prov):
         "badgeLabel": badge,
         "multiTenantNeedsReview": multi_tenant_review,
         "websiteSuspiciousDomain": website_suspicious,
+        "websiteScope": website_scope or ("exact" if out.get("website") else ""),
         "primaryTenant": out.get("primaryTenant"),
         "tenants": tenants_list,
         "independentSourcesCount": len(all_indep),
@@ -2074,6 +2145,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         nj_lot = parcel_info.get("lot") or ""
 
     wd_r = {}
+    wd_brand_website_only = False
     if not out["multiTenantNeedsReview"]:
         wd_r = _wikidata_enrich(
             out["operator"] or out["name"] or base_result.get("name", ""),
@@ -2083,11 +2155,18 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         )
         if wd_r:
             out["sources"].append("Wikidata")
+            wd_url = f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}" if wd_r.get("qid") else _SOURCE_URLS["Wikidata"]
+            wd_is_brand = (wd_r.get("scope") == "brand")
+            wd_reason = "wikidata_brand_p856" if wd_is_brand else "wikidata_exact_p856"
             if wd_r.get("website") and not out["website"]:
-                _apply_authoritative_field(out, field_prov, conflicts, "website", wd_r["website"], "Wikidata", attempts=[{"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}", "reason": "p856_website", "at": _now_iso}])
-            if wd_r.get("owner"):
-                _apply_authoritative_field(out, field_prov, conflicts, "ownerName", wd_r["owner"], "Wikidata", attempts=[{"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}", "reason": "p127_owner", "at": _now_iso}])
-    stage_attempts.append({"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}" if wd_r.get("qid") else _SOURCE_URLS["Wikidata"], "reason": "ok" if (wd_r.get("website") or wd_r.get("qid")) else ("multi_inquilino_omitido" if out["multiTenantNeedsReview"] else "sin_match_wikidata"), "at": _now_iso})
+                _apply_authoritative_field(out, field_prov, conflicts, "website", wd_r["website"], "Wikidata", attempts=[{"source": "Wikidata", "url": wd_url, "reason": wd_reason, "at": _now_iso}])
+                if wd_is_brand:
+                    out["websiteScope"] = "brand"
+                    wd_brand_website_only = True
+            if wd_r.get("owner") and not wd_is_brand:
+                _apply_authoritative_field(out, field_prov, conflicts, "ownerName", wd_r["owner"], "Wikidata", attempts=[{"source": "Wikidata", "url": wd_url, "reason": "p127_owner", "at": _now_iso}])
+    wd_att_reason = ("wikidata_brand_p856" if wd_r.get("scope") == "brand" else "wikidata_exact_p856") if (wd_r.get("website") or wd_r.get("qid")) else ("multi_inquilino_omitido" if out["multiTenantNeedsReview"] else "sin_match_wikidata")
+    stage_attempts.append({"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}" if wd_r.get("qid") else _SOURCE_URLS["Wikidata"], "reason": wd_att_reason, "at": _now_iso})
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         f_w = pool.submit(_scrape_website_deep, out["website"], cache_dir) if out["website"] else None
@@ -2118,25 +2197,29 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         out["sources"].append("NJParcels Clerk/Tax")
 
     if web:
-        w_src = "Web Oficial JSON-LD" if (web.get("company") or any(d.get("source") == "Web JSON-LD" for d in (web.get("decisionMakers") or []))) else "Web Oficial"
-        if web.get("email"):
-            _apply_authoritative_field(out, field_prov, conflicts, "email", web["email"], w_src)
-        if web.get("phone"):
-            _apply_authoritative_field(out, field_prov, conflicts, "phone", web["phone"], w_src)
-        if web.get("owner"):
-            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", web["owner"], w_src)
-        if web.get("company"):
-            _apply_authoritative_field(out, field_prov, conflicts, "operator", web["company"], w_src)
-        if web.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
-            out["linkedinCompanyUrl"] = web["linkedinCompanyUrl"]
-        for dm in web.get("decisionMakers") or []:
-            if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
-                out["decisionMakers"].append(dm)
-        for img_k in ("ogImage", "logoUrl"):
-            iu = web.get(img_k)
-            if iu and not any(p.get("url") == iu for p in out["buildingPhotos"]):
-                out["buildingPhotos"].append({"url": iu, "source": "Web Oficial", "title": out["name"] or "Fachada / Logo"})
-        out["sources"].append(w_src)
+        # Si website provino solo de marca Wikidata, no promover teléfono/empresa corporativa genérica como sucursal verificada
+        if not wd_brand_website_only:
+            w_src = "Web Oficial JSON-LD" if (web.get("company") or any(d.get("source") == "Web JSON-LD" for d in (web.get("decisionMakers") or []))) else "Web Oficial"
+            if web.get("email"):
+                _apply_authoritative_field(out, field_prov, conflicts, "email", web["email"], w_src)
+            if web.get("phone"):
+                _apply_authoritative_field(out, field_prov, conflicts, "phone", web["phone"], w_src)
+            if web.get("owner"):
+                _apply_authoritative_field(out, field_prov, conflicts, "ownerName", web["owner"], w_src)
+            if web.get("company"):
+                _apply_authoritative_field(out, field_prov, conflicts, "operator", web["company"], w_src)
+            if web.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
+                out["linkedinCompanyUrl"] = web["linkedinCompanyUrl"]
+            for dm in web.get("decisionMakers") or []:
+                if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
+                    out["decisionMakers"].append(dm)
+            for img_k in ("ogImage", "logoUrl"):
+                iu = web.get(img_k)
+                if iu and not any(p.get("url") == iu for p in out["buildingPhotos"]):
+                    out["buildingPhotos"].append({"url": iu, "source": "Web Oficial", "title": out["name"] or "Fachada / Logo"})
+            out["sources"].append(w_src)
+        else:
+            stage_attempts.append({"source": "Web Oficial", "url": out.get("website") or _SOURCE_URLS["Web Oficial"], "reason": "sitio_marca_sin_sucursal_confirmada", "at": _now_iso})
 
     if dns_r:
         out["emailProvider"] = dns_r.get("emailProvider", "")

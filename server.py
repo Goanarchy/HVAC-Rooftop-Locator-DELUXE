@@ -9040,7 +9040,7 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
 
     if tri:
         # Aplicar campos resueltos por jerarquía explícita (y guardar conflictSources / fieldProvenance)
-        for fk in ("address", "zip", "name", "phone", "altPhone", "email", "website", "ownerName", "operator"):
+        for fk in ("address", "zip", "name", "phone", "altPhone", "email", "website", "websiteScope", "ownerName", "operator"):
             if tri.get(fk):
                 result[fk] = tri[fk]
         if tri.get("parcel"):
