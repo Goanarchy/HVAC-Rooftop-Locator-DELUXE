@@ -24568,5 +24568,1247 @@
     "pendingCount": 0,
     "auditStatus": "saved",
     "updatedAt": 1795824332
+  },
+  "osm-13092324": {
+    "buildingId": "osm-13092324",
+    "osm_id": 13092324,
+    "name": "Sampson G Smith Intermediate School",
+    "badge": "Colegio / Instituci\u00f3n",
+    "address": "Henry Wozniacki Lane",
+    "coordinates": {
+      "lat": 40.49618,
+      "lon": -74.519064
+    },
+    "roofPolygon": [
+      [
+        40.495545,
+        -74.519858
+      ],
+      [
+        40.495655,
+        -74.519409
+      ],
+      [
+        40.495565,
+        -74.518938
+      ],
+      [
+        40.495798,
+        -74.518863
+      ],
+      [
+        40.495794,
+        -74.518841
+      ],
+      [
+        40.495789,
+        -74.518813
+      ],
+      [
+        40.495775,
+        -74.518819
+      ],
+      [
+        40.495724,
+        -74.518776
+      ],
+      [
+        40.4957,
+        -74.518647
+      ],
+      [
+        40.49541,
+        -74.51873
+      ],
+      [
+        40.495392,
+        -74.518638
+      ],
+      [
+        40.495452,
+        -74.51862
+      ],
+      [
+        40.495442,
+        -74.518562
+      ],
+      [
+        40.495438,
+        -74.518536
+      ],
+      [
+        40.495464,
+        -74.518527
+      ],
+      [
+        40.495455,
+        -74.518471
+      ],
+      [
+        40.49569,
+        -74.518399
+      ],
+      [
+        40.495685,
+        -74.518371
+      ],
+      [
+        40.495773,
+        -74.518342
+      ],
+      [
+        40.49578,
+        -74.518372
+      ],
+      [
+        40.496099,
+        -74.51827
+      ],
+      [
+        40.496102,
+        -74.518287
+      ],
+      [
+        40.49613,
+        -74.518279
+      ],
+      [
+        40.496168,
+        -74.518496
+      ],
+      [
+        40.495848,
+        -74.518595
+      ],
+      [
+        40.495857,
+        -74.518635
+      ],
+      [
+        40.495966,
+        -74.518722
+      ],
+      [
+        40.49598,
+        -74.518793
+      ],
+      [
+        40.496699,
+        -74.518578
+      ],
+      [
+        40.496784,
+        -74.519015
+      ],
+      [
+        40.497269,
+        -74.518853
+      ],
+      [
+        40.497295,
+        -74.519004
+      ],
+      [
+        40.497313,
+        -74.519001
+      ],
+      [
+        40.497385,
+        -74.519376
+      ],
+      [
+        40.497367,
+        -74.519382
+      ],
+      [
+        40.497386,
+        -74.519492
+      ],
+      [
+        40.497208,
+        -74.519543
+      ],
+      [
+        40.497205,
+        -74.51953
+      ],
+      [
+        40.497115,
+        -74.519557
+      ],
+      [
+        40.497115,
+        -74.519565
+      ],
+      [
+        40.496776,
+        -74.519674
+      ],
+      [
+        40.496749,
+        -74.519524
+      ],
+      [
+        40.496564,
+        -74.519582
+      ],
+      [
+        40.49659,
+        -74.519735
+      ],
+      [
+        40.496534,
+        -74.519754
+      ],
+      [
+        40.496386,
+        -74.519685
+      ],
+      [
+        40.49637,
+        -74.519626
+      ],
+      [
+        40.495985,
+        -74.519773
+      ],
+      [
+        40.495997,
+        -74.519849
+      ],
+      [
+        40.495823,
+        -74.51993
+      ],
+      [
+        40.495818,
+        -74.519925
+      ],
+      [
+        40.49581,
+        -74.519963
+      ],
+      [
+        40.495545,
+        -74.519858
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.495545,
+          -74.519858
+        ],
+        [
+          40.495655,
+          -74.519409
+        ],
+        [
+          40.495565,
+          -74.518938
+        ],
+        [
+          40.495798,
+          -74.518863
+        ],
+        [
+          40.495794,
+          -74.518841
+        ],
+        [
+          40.495789,
+          -74.518813
+        ],
+        [
+          40.495775,
+          -74.518819
+        ],
+        [
+          40.495724,
+          -74.518776
+        ],
+        [
+          40.4957,
+          -74.518647
+        ],
+        [
+          40.49541,
+          -74.51873
+        ],
+        [
+          40.495392,
+          -74.518638
+        ],
+        [
+          40.495452,
+          -74.51862
+        ],
+        [
+          40.495442,
+          -74.518562
+        ],
+        [
+          40.495438,
+          -74.518536
+        ],
+        [
+          40.495464,
+          -74.518527
+        ],
+        [
+          40.495455,
+          -74.518471
+        ],
+        [
+          40.49569,
+          -74.518399
+        ],
+        [
+          40.495685,
+          -74.518371
+        ],
+        [
+          40.495773,
+          -74.518342
+        ],
+        [
+          40.49578,
+          -74.518372
+        ],
+        [
+          40.496099,
+          -74.51827
+        ],
+        [
+          40.496102,
+          -74.518287
+        ],
+        [
+          40.49613,
+          -74.518279
+        ],
+        [
+          40.496168,
+          -74.518496
+        ],
+        [
+          40.495848,
+          -74.518595
+        ],
+        [
+          40.495857,
+          -74.518635
+        ],
+        [
+          40.495966,
+          -74.518722
+        ],
+        [
+          40.49598,
+          -74.518793
+        ],
+        [
+          40.496699,
+          -74.518578
+        ],
+        [
+          40.496784,
+          -74.519015
+        ],
+        [
+          40.497269,
+          -74.518853
+        ],
+        [
+          40.497295,
+          -74.519004
+        ],
+        [
+          40.497313,
+          -74.519001
+        ],
+        [
+          40.497385,
+          -74.519376
+        ],
+        [
+          40.497367,
+          -74.519382
+        ],
+        [
+          40.497386,
+          -74.519492
+        ],
+        [
+          40.497208,
+          -74.519543
+        ],
+        [
+          40.497205,
+          -74.51953
+        ],
+        [
+          40.497115,
+          -74.519557
+        ],
+        [
+          40.497115,
+          -74.519565
+        ],
+        [
+          40.496776,
+          -74.519674
+        ],
+        [
+          40.496749,
+          -74.519524
+        ],
+        [
+          40.496564,
+          -74.519582
+        ],
+        [
+          40.49659,
+          -74.519735
+        ],
+        [
+          40.496534,
+          -74.519754
+        ],
+        [
+          40.496386,
+          -74.519685
+        ],
+        [
+          40.49637,
+          -74.519626
+        ],
+        [
+          40.495985,
+          -74.519773
+        ],
+        [
+          40.495997,
+          -74.519849
+        ],
+        [
+          40.495823,
+          -74.51993
+        ],
+        [
+          40.495818,
+          -74.519925
+        ],
+        [
+          40.49581,
+          -74.519963
+        ],
+        [
+          40.495545,
+          -74.519858
+        ]
+      ]
+    ],
+    "innerPolygons": [
+      [
+        [
+          40.496108,
+          -74.519066
+        ],
+        [
+          40.496103,
+          -74.519042
+        ],
+        [
+          40.495959,
+          -74.519083
+        ],
+        [
+          40.496036,
+          -74.519466
+        ],
+        [
+          40.496621,
+          -74.519294
+        ],
+        [
+          40.496547,
+          -74.518907
+        ],
+        [
+          40.496188,
+          -74.519005
+        ],
+        [
+          40.496198,
+          -74.519045
+        ],
+        [
+          40.496269,
+          -74.519026
+        ],
+        [
+          40.4963,
+          -74.519197
+        ],
+        [
+          40.496206,
+          -74.519224
+        ],
+        [
+          40.496197,
+          -74.519196
+        ],
+        [
+          40.496106,
+          -74.519216
+        ],
+        [
+          40.49608,
+          -74.519069
+        ],
+        [
+          40.496108,
+          -74.519066
+        ]
+      ],
+      [
+        [
+          40.496108,
+          -74.519066
+        ],
+        [
+          40.496103,
+          -74.519042
+        ],
+        [
+          40.495959,
+          -74.519083
+        ],
+        [
+          40.496036,
+          -74.519466
+        ],
+        [
+          40.496621,
+          -74.519294
+        ],
+        [
+          40.496547,
+          -74.518907
+        ],
+        [
+          40.496188,
+          -74.519005
+        ],
+        [
+          40.496198,
+          -74.519045
+        ],
+        [
+          40.496269,
+          -74.519026
+        ],
+        [
+          40.4963,
+          -74.519197
+        ],
+        [
+          40.496206,
+          -74.519224
+        ],
+        [
+          40.496197,
+          -74.519196
+        ],
+        [
+          40.496106,
+          -74.519216
+        ],
+        [
+          40.49608,
+          -74.519069
+        ],
+        [
+          40.496108,
+          -74.519066
+        ]
+      ]
+    ],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "altPhone": "N/D",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "propertyManager": "Administrador de Planta / Facilities",
+      "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "leasingCompany": "Colegio / Instituci\u00f3n",
+      "sources": [
+        "OSM Building",
+        "Nominatim"
+      ],
+      "streetPhotosCount": 0,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.49618,-74.519064",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Sampson%20G%20Smith%20Intermediate%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner"
+    },
+    "buildingMetrics": {
+      "yearBuilt": 2002,
+      "totalSqFt": 181988,
+      "roofSqFt": 179180,
+      "roofMembrane": "Cubierta Comercial Identificada",
+      "stories": 1,
+      "roofAreaSqFt": 158250
+    },
+    "hvacSummary": {
+      "totalUnits": 12,
+      "totalTonnage": 318.5,
+      "estimatedPipelineValue": 708000,
+      "annualMaintenanceContractEst": 24163,
+      "pendingCVScan": false
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 0.5,
+      "blurScore": 710.6,
+      "dynamicRange": 107,
+      "correctionApplied": false,
+      "roofMaterial": "GRAVEL_TEXTURED",
+      "roofAxesDeg": [
+        13
+      ],
+      "solarDsmActive": true,
+      "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+      "roofHardNegativesFiltered": 0
+    },
+    "confirmedUnits": [
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (9.6' \u00d7 6.7', 2F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 9.6,
+          "widthFt": 6.7,
+          "heightFt": 4.5,
+          "areaSqFt": 64.5
+        },
+        "circleRadiusFt": 6.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4956357,
+          "lon": -74.5190427
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 91,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 9.8,
+        "shadowVecMatch": false,
+        "mlProbPct": 68.6,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 90,
+        "_trainedCoords": {
+          "lat": 40.4956357,
+          "lon": -74.5190427
+        }
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-03 (10.8' \u00d7 8.1', 3F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.8,
+          "widthFt": 8.1,
+          "heightFt": 4.5,
+          "areaSqFt": 87.5
+        },
+        "circleRadiusFt": 7.4,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4957274,
+          "lon": -74.519083
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 90,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 11.3,
+        "shadowVecMatch": false,
+        "mlProbPct": 67.1,
+        "aiConsensus": "Rol D Compilador (1/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": false,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.4957274,
+          "lon": -74.519083
+        }
+      },
+      {
+        "id": "RTU-04",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-04 (16.2' \u00d7 11.4', 6F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 16.2,
+          "widthFt": 11.4,
+          "heightFt": 4.5,
+          "areaSqFt": 184.8
+        },
+        "circleRadiusFt": 10.9,
+        "fanCount": 6,
+        "fansDetectedVisually": 6,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4967142,
+          "lon": -74.5188697
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 87,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.8,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 3,
+        "shadowVecMatch": true,
+        "mlProbPct": 61,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.4967142,
+          "lon": -74.5188697
+        }
+      },
+      {
+        "id": "RTU-05",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-05 (19' \u00d7 9.8', 6F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 19,
+          "widthFt": 9.8,
+          "heightFt": 4.5,
+          "areaSqFt": 186.2
+        },
+        "circleRadiusFt": 11.8,
+        "fanCount": 6,
+        "fansDetectedVisually": 6,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.497081,
+          "lon": -74.5190933
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 92,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 6.1,
+        "shadowVecMatch": true,
+        "mlProbPct": 55.3,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.497081,
+          "lon": -74.5190933
+        }
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-06 (8.8' \u00d7 6.2', 1F)",
+        "brand": "Lennox",
+        "modelSeries": "Landmark KG",
+        "estimatedTonnage": 8.5,
+        "dimensions": {
+          "lengthFt": 8.8,
+          "widthFt": 6.2,
+          "heightFt": 4.5,
+          "areaSqFt": 54
+        },
+        "circleRadiusFt": 5.9,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Carcasa gris claro metalica con 2 orificios circulares longitudinales y compuertas laterales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4956496,
+          "lon": -74.5191071
+        },
+        "estReplacementCost": 19500,
+        "annualPmValue": 638,
+        "externalRefScore": 95,
+        "esriPersistence": true,
+        "solarDsmHeightFt": -0.1,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 1.8,
+        "shadowVecMatch": false,
+        "mlProbPct": 65.5,
+        "aiConsensus": "Rol D Compilador (1/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": false,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.4956496,
+          "lon": -74.5191071
+        }
+      },
+      {
+        "id": "RTU-07",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-07 (18.8' \u00d7 11.5', 4F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 18.8,
+          "widthFt": 11.5,
+          "heightFt": 4.5,
+          "areaSqFt": 216.5
+        },
+        "circleRadiusFt": 12.1,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4959013,
+          "lon": -74.5187576
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 96,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 21.9,
+        "shadowVecMatch": false,
+        "mlProbPct": 60.3,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.4959013,
+          "lon": -74.5187576
+        }
+      },
+      {
+        "id": "RTU-08",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-08 (15.4' \u00d7 7.7', 2F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 15.4,
+          "widthFt": 7.7,
+          "heightFt": 4.5,
+          "areaSqFt": 117.9
+        },
+        "circleRadiusFt": 9.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.497098,
+          "lon": -74.519202
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 92,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 1,
+        "shadowVecMatch": false,
+        "mlProbPct": 52.9,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.497098,
+          "lon": -74.519202
+        }
+      },
+      {
+        "id": "RTU-10",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-10 (16.8' \u00d7 9.7', 5F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 16.8,
+          "widthFt": 9.7,
+          "heightFt": 4.5,
+          "areaSqFt": 162.3
+        },
+        "circleRadiusFt": 10.7,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.49668,
+          "lon": -74.518701
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 80,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.9,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 13,
+        "shadowVecMatch": true,
+        "mlProbPct": 58.9,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.49668,
+          "lon": -74.518701
+        }
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (17.9' \u00d7 7.5', 5F)",
+        "brand": "Trane",
+        "modelSeries": "Voyager Commercial",
+        "estimatedTonnage": 25,
+        "dimensions": {
+          "lengthFt": 17.9,
+          "widthFt": 7.5,
+          "heightFt": 4.5,
+          "areaSqFt": 134.3
+        },
+        "circleRadiusFt": 10.7,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Modulo ancho con cuadricula 2x2 de 4 ventiladores de condensacion oscuros",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.497127,
+          "lon": -74.519359
+        },
+        "estReplacementCost": 48000,
+        "annualPmValue": 1875,
+        "externalRefScore": 78,
+        "esriPersistence": true,
+        "solarDsmHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 1.4,
+        "shadowVecMatch": false,
+        "mlProbPct": 50.7,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.497127,
+          "lon": -74.519359
+        }
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (11.1' \u00d7 6.9', 1F)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 6.9,
+          "heightFt": 4.5,
+          "areaSqFt": 76.9
+        },
+        "circleRadiusFt": 7.2,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4956933,
+          "lon": -74.5193369
+        },
+        "estReplacementCost": 33000,
+        "annualPmValue": 1125,
+        "externalRefScore": 95,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 25.2,
+        "shadowVecMatch": true,
+        "mlProbPct": 62.3,
+        "aiConsensus": "Rol D Compilador (2/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol A (Sombras)",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": true,
+        "confidence": 91,
+        "_trainedCoords": {
+          "lat": 40.4956933,
+          "lon": -74.5193369
+        }
+      },
+      {
+        "id": "RTU-14",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-14 (22.3' \u00d7 11.9', 4F)",
+        "brand": "AAON",
+        "modelSeries": "RN Series",
+        "estimatedTonnage": 40,
+        "dimensions": {
+          "lengthFt": 22.3,
+          "widthFt": 11.9,
+          "heightFt": 4.5,
+          "areaSqFt": 265
+        },
+        "circleRadiusFt": 13.9,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 13,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Verificada mediante barrido Zoom-21 + Atlas Externo"
+        ],
+        "coordinates": {
+          "lat": 40.4967377,
+          "lon": -74.5190044
+        },
+        "estReplacementCost": 92000,
+        "annualPmValue": 3000,
+        "externalRefScore": 91,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.8,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 40.1,
+        "shadowVecMatch": true,
+        "mlProbPct": 40,
+        "aiConsensus": "Rol D Compilador (1/2 Roles OK)",
+        "aiProviders": [
+          "Compilador:Openrouter",
+          "Rol C (Internet+Local)"
+        ],
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": false,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.4967377,
+          "lon": -74.5190044
+        }
+      },
+      {
+        "id": "RTU-16",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-16 (C\u00edrculo Confirmado Manual)",
+        "brand": "Carrier",
+        "modelSeries": "WeatherMaster 48HC",
+        "estimatedTonnage": 15,
+        "dimensions": {
+          "lengthFt": 10.5,
+          "widthFt": 5.8,
+          "heightFt": 4.3,
+          "areaSqFt": 60.9
+        },
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanLayout": "2 Ventiladores axiales longitudinales",
+        "refrigerant": "R-410A (AIM Act Sunset)",
+        "ageYears": 12,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Alta",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.495764,
+          "lon": -74.519122
+        },
+        "_trainedCoords": {
+          "lat": 40.495764,
+          "lon": -74.519122
+        },
+        "estReplacementCost": 33500,
+        "annualPmValue": 1400,
+        "confidence": 99
+      }
+    ],
+    "pendingUnits": [],
+    "trainingMarkers": [],
+    "aiHitCount": 12,
+    "manualAddedCount": 0,
+    "rejectedCount": 4,
+    "pendingCount": 0,
+    "auditStatus": "saved",
+    "updatedAt": 1795824912
   }
 }
