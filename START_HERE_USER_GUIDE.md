@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.3.0-visual-audit
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.3.1-visual-audit
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -31,4 +31,5 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 2. Abre un edificio, escanea la azotea y elige la fuente de tile, la fecha y la estación de la vista. Pulsa **📸 Instantánea** para guardar los candidatos con su vista exacta.
 3. Para bloquear el holdout, escribe **dos nombres de revisores distintos** y pulsa **🔒 Bloquear holdout**. El servidor marca como contaminado el edificio si ya fue visto por el captcha/banco o si es QA; no cuenta para métricas.
 4. Usa **🚫 Negativos duros** para guardar rechazos etiquetados; **📊 Medir** muestra TP/FP/FN, rangos con IC 95% y calibración por vista; **🧪 Canario** detecta regresiones por generación; **⬇ Exportar** copia el informe.
-5. En público, los botones de escritura piden el token `HVAC_ADMIN_TOKEN` en el campo **Token admin**. Métricas externas van en `visualHoldoutMetrics`, separadas de las internas; no producen dinero, PM ni tonelaje y no sustituyen la verificación en campo. Tras actualizar, recarga la app para cargar `visual_holdout.js?v=1.0`.
+5. En público, los botones de escritura piden el token `HVAC_ADMIN_TOKEN` en el campo **Token admin**. Métricas externas van en `visualHoldoutMetrics`, separadas de las internas; no producen dinero, PM ni tonelaje y no sustituyen la verificación en campo.
+6. Si pulsaste **🔒 Bloquear holdout** por error, deja el mouse sobre ese botón: el tooltip indica que debes usar **🔓 Desbloquear**. Pulsa **🔓 Desbloquear** con el mismo edificio abierto para retirar el registro. Tras actualizar, recarga la app para cargar `visual_holdout.js?v=1.1`.

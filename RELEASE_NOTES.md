@@ -1,12 +1,17 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.3.0-visual-audit`, auditoría visual aislada)<br>
-**Versión:** `1.3.0-visual-audit` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.3.1-visual-audit`, desbloqueo visible del holdout)<br>
+**Versión:** `1.3.1-visual-audit` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Parche v1.3.1] Desbloqueo visible del holdout y ayuda por hover (2026-11-28)
+- Nuevo botón **🔓 Desbloquear** dentro del panel de Auditoría Visual: retira el registro del edificio abierto mediante `POST /api/visual-qa/lock` con `remove:true`, sin editar `data/visual_holdout.json` a mano.
+- El botón **🔒 Bloquear holdout** ahora tiene tooltip: explica que si se pulsó por error se debe usar **🔓 Desbloquear**. El desbloqueo también muestra ayuda al dejar el mouse y hay una nota visible para móvil.
+- Versiones live: `visual_holdout 1.1`, app `1.3.1-visual-audit`. Sin cambios en el pipeline, las métricas ni el banco de entrenamiento.
 
 ### [Auditoría Visual v1.3.0] Holdout externo, métricas por clase y canary (2026-11-28)
 - **Módulo aislado**: `js/visual_holdout.js?v=1.0` + `data/visual_holdout.json` (con copia en la bóveda); no modifica el pipeline `Z20→Z21`, filtros físicos, LiDAR, captcha/golden atlas, `singleShotMode`, pills móviles ni radios `0/25/100/250 m`.
