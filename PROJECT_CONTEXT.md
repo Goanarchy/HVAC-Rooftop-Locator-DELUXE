@@ -5,18 +5,20 @@
 
 ---
 
-## 1. Estado Actual de la Aplicación (Snapshot base v1.1.0 — post Etapas 1–3 — 2026-11-28)
-- **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.1.0-base` (etiquetada explícitamente como **BETA orientativa** · 100% trazable, 0 invenciones). `APP_VERSION` en [`server.py`](./server.py), `VERSION`, cabecera de [`index.html`](./index.html), README y guía rápida permanecen sincronizados; `/api/health` debe devolver `"version": "1.1.0-base"`.
-- **Base de trabajo para continuar**: commits `7010ec9` (Etapa 1), `f17e79e` (Etapa 2) y `e43014c` (Etapa 3), cerrados con tag `v1.1.0-base`. El siguiente paso es la Etapa 4 (website y `decisionMakers` con evidencia explícita).
+## 1. Estado Actual de la Aplicación (Snapshot v1.2.0 — post preparación para campo — 2026-11-28)
+- **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.2.0-field-readiness` (etiquetada explícitamente como **BETA orientativa** · 100% trazable, 0 invenciones). `APP_VERSION` en [`server.py`](./server.py), `VERSION`, cabecera de [`index.html`](./index.html), README y guía rápida permanecen sincronizados; `/api/health` debe devolver `"version": "1.2.0-field-readiness"`.
+- **Base anterior**: commits `7010ec9` (Etapa 1), `f17e79e` (Etapa 2) y `e43014c` (Etapa 3), cerrados con tag `v1.1.0-base`. La Etapa 4 (website y `decisionMakers` con evidencia explícita) sigue pendiente; las mejoras de campo `v1.2.0` se añadieron como módulos aislados sin tocar esa base.
 - **Zona activa principal**: Somerset County, NJ (`1,650` edificios cargados vía `GET /api/buildings` desde `data/somerset_osm_buildings.json` / `data/somerset_buildings.js`, más análisis por coordenadas arbitrarias).
 - **Coste operacional de APIs**: **`$0.00` (`estimatedCostUsd: 0.0`)**. Stack 100% gratuito; prohibido integrar APIs de pago (Google Places, Clearbit, Apollo, Hunter, ZoomInfo, Smarty, Geocodio de pago, o scraping de LinkedIn/Facebook).
 - **Estado verificado en vivo tras Etapas 1–3**:
   - Banco de Aprendizaje Activo (`ACTIVE_BANK` / `/api/active-learn/stats`): `532` positivas, `600` negativas, `653` edificios cubiertos de `1,650`, generación `273`, `mlAccuracyPct: 90.6%`, `overallAccuracyPct: 82%`, `38` auditorías guardadas.
   - Prospección por radio `GET /api/opportunity-radius`: `rankingBasis: "proxy_BETA"`, `estimatedCostUsd: 0`, `capacityPenalty` en `N2`/`N3`/`N4`.
+  - **Radar de Zonas (`GET /api/opportunity-zones`)**: agrupa edificios OSM en celdas de `0.1 / 0.25 / 0.5 mi`, con rango de RTUs potenciales por huella (`techo/4,000` a `techo/2,500`, tope 40), frescura, señal de contacto y ratios de conteo confirmado. `rankingBasis: "proxy_BETA"`, `estimatedCostUsd: 0`, `capacityMethod: "N3"`, sin tonelaje firme. UI aislada en `js/opportunity_zones.js?v=1.0`; no modifica `map.js` ni los radios de parcela.
+  - **Conteo confirmado por edificio**: `POST /api/confirm-building-count` escribe solo `countConfirmed`, `countConfirmedAt`, `confirmedCount`, `countEvidence` y `countNote` en el registro ya existente de `SAVED_AUDITS`. No entrena IA, no escribe holdout, no calcula dinero. Soporta `confirmedCount: null` para retirar la confirmación. `/api/save-building-audit` preserva estos campos si luego se guarda una auditoría completa. Filtro lateral `✅ Conteos confirmados`.
   - Holdout CV (`HOLDOUT_CENSUS`): `count: 0` edificios patrón activos (benchmark QA marcado `isValid: false` / `"prueba interna QA, no válida"`). El holdout de contacto sí está completo y es válido.
   - **Holdout Contacto (`contactHoldout`)**: **`10/10`** edificios reales verificados de Somerset y **8 campos** (`pamsPin`, `address`, `phone`, `email`, `website`, `ownerName`, `operator`, `decisionMakers`). `evaluatedFieldsTotal: 80`, `hitsTotal: 71`, `isValid: true`, **`precisionRangeText`: `"precisión estimada 80.0–94.0% (n=10, IC 95%)"`**. Ausentes confirmados (`null`) cuentan en el denominador. Por campo: `address`/`pamsPin`/`decisionMakers` `10/10`; `phone` `8/10`; `email` `9/10`; `website` `7/10` con 3 FP; `ownerName` `9/10`; `operator` `8/10`.
   - Auditorías guardadas: `38/38` con los 5 campos de evidencia. Deuda histórica conocida: `32/38` conservan `totalTonnage`/`estimatedPipelineValue` numéricos en JSON crudo sin `capacityMethod`; la app los recalcula al cargar y bloquea dinero para `N2/N3/N4`, por lo que no se muestra dinero falso en UI/PDF/CSV. No editar esos archivos a mano.
-  - Frontend servido: `js/tonnage_engine.js?v=3.9`, `js/lead_exporter.js?v=3.8`, `js/map.js?v=3.11`, `js/app.js?v=3.10`. `OPTIONS` CORS responde `204` con `X-Mapillary-Key` permitido.
+  - Frontend servido: `js/tonnage_engine.js?v=3.9`, `js/lead_exporter.js?v=3.8`, `js/map.js?v=3.11`, `js/opportunity_zones.js?v=1.0`, `js/app.js?v=3.11`. `OPTIONS` CORS responde `204` con `X-Mapillary-Key` permitido.
   - Higiene de `/api/health` y `/api/captcha/stats`: `vaultDir`/`vaultPath` sanitizados a `"HVAC_Somerset_AI_Memory"`, sin `atlasPreviewB64` (~48 KB eliminado; reemplazado por `hasAtlas: true` + `GET /api/captcha/atlas.jpg`). `saveAuditFix: "finite_or-null-dims-v1"`.
 
 ---
@@ -33,7 +35,7 @@
 - **`index.html`**: Interfaz principal Tailwind + Leaflet desktop/móvil (incluye barra inferior móvil de 5 botones, modal Multi-IA BETA y guía rápida).
 - **`js/app.js`**: Estado global `HVACApp`, flujo de escaneo (`runFullBuildingScan`), selección de edificio, espera no bloqueante de enriquecimiento (`awaitPendingLookup(b, 9000)` antes de guardar/PDF), render de tarjetas/drawer (badges multi-inquilino, `"Revisar inquilino"`, discrepancias, Holdout UI, notas `"Pendiente de confirmar en placa/sitio"`, encuadre `BETA · rango estimado`).
 - **`js/lead_exporter.js`**: `HVACLeadExporter` — espera `awaitPendingLookup` antes de `exportFullPdfReport` y exporta CSV CRM con UTF-8 BOM (`\uFEFF`), protección anti-inyección de fórmulas (`'`), licencias desde `licenseMatrix` y columnas de verificación/conflicto/estado.
-- **`js/map.js`**, **`js/captcha_trainer.js`**, **`js/rtu_visual_guide.js`**, **`js/tonnage_engine.js`**: Mapa satelital/polígonos, entrenador captcha Golden Atlas, guía visual OEM y cálculo de tonelaje/catálogo.
+- **`js/map.js`**, **`js/opportunity_zones.js`**, **`js/captcha_trainer.js`**, **`js/rtu_visual_guide.js`**, **`js/tonnage_engine.js`**: Mapa satelital/polígonos, radar de zonas de campo (solo lectura), entrenador captcha Golden Atlas, guía visual OEM y cálculo de tonelaje/catálogo.
 
 ---
 
@@ -114,6 +116,7 @@
 | `GET` | `/api/lookup-business` | Enriquecimiento completo edificio | Registra hits en `_LOOKUP_CACHE`, expone `websiteScope` |
 | `GET` | `/api/intel/coverage` | Cobertura por campo, intentos, cuotas y coste | Solo lectura |
 | `GET` | `/api/opportunity-radius` | Ranking de prospección por radio (`lat,lon,miles,class`) | Solo lectura; `rtuRange`, `capacityPenalty`, coste \$0 |
+| `GET` | `/api/opportunity-zones` | Radar de zonas por celdas (`lat,lon,miles,cellMiles,category,onlyUnconfirmed`) | Solo lectura + caché; `rankingBasis: proxy_BETA`, `estimatedCostUsd: 0`, `capacityMethod: N3` |
 | `GET` | `/api/holdout/status` | Estado Holdout CV + `contactHoldout` | Solo lectura; QA `isValid: false`; `contactHoldout` exige `>= 10` |
 | `GET` | `/api/holdout/contact-benchmark` | Evalúa lookup en paralelo frente al Contact Holdout (`n>=10`) | Solo lectura + caché 180 s; calcula Wilson IC 95% contando `null` confirmados en denominador |
 | `GET` | `/api/active-learn/stats` | Métricas AL, telemetría APIs y `intelPerfMetrics` | Solo lectura; `vaultPath` sanitizado a basename |
@@ -121,7 +124,8 @@
 | `GET` | `/api/captcha/atlas.jpg` | Imagen JPEG del Atlas Visual Dorado | Solo lectura (`Cache-Control: no-store`) |
 | `GET` | `/api/active-learn/download-yolo.zip` | Descarga ZIP YOLO existente | **Estricto solo lectura** (404 si no existe; usar `POST /api/active-learn/export-yolo`) |
 | `POST` | `/api/detect-rtus` | Detección CV/LiDAR/OEM/Multi-IA Z20->Z21 | Devuelve `N2` con `capacityRangeObj`, `estimatedTonnage: None`, `replacementCost: None` |
-| `POST` | `/api/save-building-audit` | Guarda auditoría con los 5 campos de evidencia | Persistencia atómica en `SAVED_AUDITS` + vault |
+| `POST` | `/api/confirm-building-count` | Confirma/corrige/retira conteo de RTUs en campo | Parchea solo 5 campos en `SAVED_AUDITS`; **no entrena IA, no toca holdout, no calcula dinero**; `confirmedCount: null` retira |
+| `POST` | `/api/save-building-audit` | Guarda auditoría con los 5 campos de evidencia | Persistencia atómica en `SAVED_AUDITS` + vault; preserva campos de conteo confirmado |
 | `POST` | `/api/generate-building-pdf` | Genera PDF técnico (`reportlab`) | `Sin verificar` por defecto, BETA, dinero solo `N0/N1` |
 | `POST` | `/api/holdout/contact-mark` | Registra/actualiza ground truth manual de Contact Holdout | Restringido con `HTTP 403` fuera de loopback directo sin headers proxy o token admin; exige los 8 campos y aísla coord/ID de `ACTIVE_BANK` |
 | `POST` | `/api/holdout/toggle`, `/api/holdout/benchmark` | Gestión/evaluación Holdout CV | Marca benchmarks QA con `isValid: false` |
@@ -140,3 +144,4 @@
 2. **Componentes intocables salvo orden explícita**: Pipeline `Z20 -> Z21`, filtros físicos, LiDAR USGS, Golden Atlas, `singleShotMode`, pills móviles y radios `0/25/100/250 m` dentro de parcela.
 3. **Verificación pública**: Contra el túnel público (`trycloudflare.com`), ejecutar **únicamente `GET` y `OPTIONS`**; pruebas con `POST` o mutaciones se validan contra `http://127.0.0.1:8089`.
 4. **Persistencia Continua**: `save_active_bank()`, `save_saved_audits()` y `save_holdout_census()` escriben de forma atómica (`flush` + `os.fsync` + `os.replace`) en `data/` y en `PERSISTENT_VAULT_DIR`, con bucle de respaldo cada 60 s y sincronización opcional a la rama remota `training-state`.
+5. **Preparación para campo (v1.2)**: El conteo confirmado se guarda **dentro del registro existente** de `SAVED_AUDITS`; no se crea `data/count_confirmations.json` ni otro archivo. El radar de zonas es solo `GET` y deriva TODO del catálogo OSM + auditorías; nunca escribe `data/`. Ninguno de los dos módulos genera pipeline, PM ni dólares: `N2/N3/N4` siguen bloqueados para dinero.

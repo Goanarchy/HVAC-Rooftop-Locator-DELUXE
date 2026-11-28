@@ -1,6 +1,6 @@
-# HVAC Rooftop Locator DELUXE v1.1-base
+# HVAC Rooftop Locator DELUXE v1.2-field-readiness
 
-[![Version](https://img.shields.io/badge/Version-1.1.0--base%20DELUXE-10B981?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/Version-1.2.0--field--readiness%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Backend-Python%203.12%2B%20%2B%20OpenCV-3776AB?style=for-the-badge)](./server.py)
 [![ONNX Embedded](https://img.shields.io/badge/Deep%20Learning-MobileNetV2%20ONNX%20%2B%20RBF-7C3AED?style=for-the-badge)](./data/models/mobilenetv2-7.onnx)
@@ -10,7 +10,7 @@
 
 ---
 
-## Arquitectura SOTA v1.1-base DELUXE
+## Arquitectura SOTA v1.2-field-readiness DELUXE
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -61,7 +61,7 @@ HVAC-Rooftop-Locator-DELUXE/
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.1-base DELUXE)
+├── index.html                     # Aplicación web principal (v1.2-field-readiness DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -94,5 +94,9 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 1. Conecta el repositorio `Goanarchy/HVAC-Rooftop-Locator-DELUXE` en Render (usa `render.yaml` automáticamente) o cualquier host Docker (`Dockerfile`).
 2. Configura `HVAC_GITHUB_SYNC_TOKEN` (PAT de GitHub) en las variables de entorno para que cada entrenamiento nuevo en producción quede guardado permanentemente en la rama `training-state` aun en planes gratuitos sin disco fijo.
 
+### 4. Preparación para Campo (v1.2)
+- **🔥 Radar de Zonas**: `GET /api/opportunity-zones` agrupa los `1,650` edificios en celdas de barrio (`0.1 / 0.25 / 0.5 mi`) y ordena las zonas por densidad de RTUs potenciales. Se abre desde **🔥 Radar de Zonas** en la barra lateral o desde el menú del mapa. Todo está marcado `proxy_BETA`, `Sin medir / pendiente de placa`, `estimatedCostUsd: 0` y sin PM.
+- **✅ Confirmar conteo por edificio**: botón en la ficha del inmueble que registra `countConfirmed`, `confirmedCount` y `countConfirmedAt` dentro del registro existente en `data/saved_audits.json` (sin archivos nuevos y con el sync automático a `training-state`). **No entrena IA, no toca holdout, no calcula dinero**. El filtro **✅ Conteos confirmados** muestra los edificios listos.
+
 ---
-*HVAC Rooftop Locator DELUXE v1.1.0-base — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.2.0-field-readiness — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*

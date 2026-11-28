@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.1-base
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.2-field-readiness
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -18,3 +18,10 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 - **Confirmar unidad real (`✓`)** o **Rechazar falso positivo (`✕`)** en el panel derecho de un edificio.
 - **Captcha de Entrenamiento Activo**: abre rondas rápidas sobre distintos techos de Somerset o sobre las dudas del edificio actual.
 - **Guardar Auditoría**: conserva el edificio en `💾 Guardados` y cosecha todas sus unidades para re-entrenar el clasificador **MobileNetV2 + Nyström-RBF**.
+
+## 4. Salir a Verificar en Campo (v1.2)
+1. Abre **🔥 Radar de Zonas** en la barra lateral (o en el menú del mapa). Ajusta radio, celda, categoría y la casilla **Solo sin conteo**. Pulsa **Buscar zonas**.
+2. Cada zona muestra un rango de RTUs potenciales por huella, cuántos edificios la forman y cuántos ya tienen conteo confirmado. Es `proxy_BETA`: **Sin medir / pendiente de placa**, sin pipeline ni dólares.
+3. Pulsa **Ver en mapa** para centrar la celda y abrir el mejor edificio de muestra, o **📍 Por GPS** para ordenar desde tu ubicación.
+4. En la ficha del edificio, escanea/cuenta las unidades y pulsa **✅ Confirmar conteo**. Escribe el número real de RTUs (0 permitido con una nota). Ese edificio pasa al filtro **✅ Conteos confirmados** y la zona lo refleja como verificado.
+5. Para corregir o quitar la confirmación, vuelve a tocar el botón. Confirmar un conteo **no entrena IA ni cambia el pipeline**; para entrenar sigue usando **Guardar & IA**.

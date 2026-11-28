@@ -1,12 +1,17 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.1.0-base`, base de trabajo Etapas 1–3)<br>
-**Versión:** `1.1.0-base` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.2.0-field-readiness`, preparación para campo)<br>
+**Versión:** `1.2.0-field-readiness` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Preparación para Campo v1.2] Radar de Zonas + Conteo Confirmado (2026-11-28)
+- **`GET /api/opportunity-zones`** (solo lectura + caché): agrupa los `1,650` edificios OSM en celdas de `0.1 / 0.25 / 0.5 mi`, estima un rango de RTUs potenciales por huella (`techo/4,000` a `techo/2,500`, tope 40) y ordena zonas por densidad, frescura, señal de contacto y conteos confirmados. Siempre `rankingBasis: "proxy_BETA"`, `estimatedCostUsd: 0`, `capacityMethod: "N3"` y `Sin medir / pendiente de placa`. UI aislada en `js/opportunity_zones.js?v=1.0`, accesible desde la barra lateral y el menú del mapa; no modifica `map.js` ni los radios de parcela.
+- **`POST /api/confirm-building-count`**: registra `countConfirmed`, `countConfirmedAt`, `confirmedCount`, `countEvidence` y `countNote` dentro del registro ya existente de `SAVED_AUDITS` (sin archivos nuevos; hereda el sync a `training-state`). Acepta `confirmedCount: null` para retirar la confirmación. **No entrena IA, no escribe holdout, no calcula dinero**. `/api/save-building-audit` preserva estos campos si después se guarda una auditoría completa.
+- Nuevo botón **✅ Confirmar conteo** en la ficha del edificio, insignia en tarjetas/drawer, contador **Conteos listos** en la cabecera y filtro lateral **✅ Conteos confirmados**. Versiones live: `tonnage_engine 3.9`, `lead_exporter 3.8`, `map 3.11`, `opportunity_zones 1.0`, `app 3.11`.
 
 ### [Base de Trabajo — Etapas 1 a 3] Holdout 8 campos, capacidad sin marcas y rango N2 honesto (`7010ec9`..`e43014c` — 2026-11-28)
 - **Etapa 1 (`7010ec9`) — Contact Holdout mide los 8 campos**:
