@@ -1,12 +1,21 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.3.1-visual-audit`, desbloqueo visible del holdout)<br>
-**Versión:** `1.3.1-visual-audit` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.4.0-workflow`, flujo comercial con 3 checks)<br>
+**Versión:** `1.4.0-workflow` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Flujo comercial v1.4.0] Tres checks manuales, cola ordenada, verde macro y expediente (2026-11-28)
+- **Regla de procesado**: un edificio solo pasa a **Procesado** cuando el usuario aprueba manualmente 1) conteo de equipos, 2) información de contacto y 3) dirección + 5 fotos URL distintas + enlace de Street View. Hasta entonces queda en **En trabajo**. Ningún dato se bloquea: los campos siguen siendo editables y usables.
+- **`POST /api/building-workflow`**: persiste `workflowChecks`, `workflowStatus`, `photoEvidence`, `contact` y `commercialDossier` dentro de `SAVED_AUDITS`, con rollback en memoria si falla la escritura atómica. Las `41` auditorías legadas se migran en lectura a `in_progress` sin tocar JSON. La aprobación de fotos exige 5 URLs http(s) distintas y Street View (sugerido por coordenadas cuando no hay enlace guardado); no se guardan binarios. La respuesta declara `trainedSamplesAdded: 0` y `estimatedCostUsd: 0`: **no entrena IA, no escribe holdout y no calcula dinero**.
+- **Mapa**: `renderProcessedOverlay()` en `js/map.js?v=3.12` dibuja los edificios 3/3 en verde transparente (`#22c55e`, `fillOpacity 0.09`) en una capa propia, `interactive: false`, sin tocar `categoryColors`, los círculos verdes de conteo ni los radios `0/25/100/250 m`.
+- **Lista izquierda**: selector de orden (`potential` por defecto) aplicado **antes** del corte de 150 tarjetas; potencial = número real de círculos si existe, si no rango por huella `techo/4000..2500` (tope 40, marcado `proxy N3 / no medido`). Botón **📋 Cola de trabajo** muestra los no procesados por mayor potencial. `countReady` deriva el conteo listo de `countConfirmed` **o** de `confirmedUnits.length`, sin reescribir los 41 registros reales.
+- **Organizador**: panel **📁 Mis estudios** separa Procesados / En trabajo / Cola (top 12), con fecha, progreso de checks y avisos `⚠️QA` / `⚠️dup` para nombres repetidos o registros de prueba.
+- **Expediente comercial**: ficha con contacto editable y nota de origen, fotos por URL, `dataOrigin`, investigación propia y resumen para el cliente; **📋 Copiar expediente** genera texto trazable sin precios, PM, tonelaje ni precisión total.
+- **Verificación**: `node --check` en JS, `py_compile`, POST solo en `127.0.0.1` con banco inmutable (`530` positivas / `600` negativas / `1,442` sesiones antes y después), validación 400 al aprobar fotos con menos de 5 URLs, ciclo `3/3 → 2/3`, y limpieza con restauración byte-a-byte de `saved_audits.json` en `data/` y vault. El registro de prueba quedó eliminado (`count: 41`). Recargar la app para cargar `map.js?v=3.12` y `app.js?v=3.15`.
 
 ### [Parche v1.3.1] Desbloqueo visible del holdout y ayuda por hover (2026-11-28)
 - Nuevo botón **🔓 Desbloquear** dentro del panel de Auditoría Visual: retira el registro del edificio abierto mediante `POST /api/visual-qa/lock` con `remove:true`, sin editar `data/visual_holdout.json` a mano.

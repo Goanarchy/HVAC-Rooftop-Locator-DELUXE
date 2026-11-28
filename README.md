@@ -1,4 +1,4 @@
-# HVAC Rooftop Locator DELUXE v1.3.1-visual-audit
+# HVAC Rooftop Locator DELUXE v1.4.0-workflow
 
 [![Version](https://img.shields.io/badge/Version-1.3.1--visual--audit%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
@@ -10,7 +10,7 @@
 
 ---
 
-## Arquitectura SOTA v1.3.1-visual-audit DELUXE
+## Arquitectura SOTA v1.4.0-workflow DELUXE
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -61,7 +61,7 @@ HVAC-Rooftop-Locator-DELUXE/
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.3.1-visual-audit DELUXE)
+├── index.html                     # Aplicación web principal (v1.4.0-workflow DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -106,4 +106,4 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 - Persistencia app-managed en `data/visual_holdout.json` (+ bóveda); no se edita a mano. Los holdout visuales quedan excluidos de entrenamiento; «Promover» niega cualquier negativo perteneciente a un edificio bloqueado. Si se bloqueó por error, el panel muestra **🔓 Desbloquear** y el tooltip de **🔒 Bloquear holdout** lo indica; el desbloqueo usa `remove:true` sin tocar el JSON manualmente.
 
 ---
-*HVAC Rooftop Locator DELUXE v1.3.1-visual-audit — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.4.0-workflow — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
