@@ -1,12 +1,16 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`86f1604` + docs)  
+**Última actualización:** 2026-11-28 (`fix-map-roofsqft`)  
 **Versión:** `1.0.0` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)  
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Hotfix Frontend Mapa] Corrección `roofSqFt`, Pills `N2` y Calibrador (`js/map.js?v=3.9` — 2026-11-28)
+- **Fix `"Error conectando con detector de azotea"`**: Corregido `ReferenceError: roofSqFt is not defined` dentro de `_renderCVDetections` en [`js/map.js`](./js/map.js) usando `safeRoofSqFt` (`roofAreaSqFt` o métrica del edificio) al invocar `summarizeBuildingCapacity`.
+- **Pills `N2` y Calibrador**: Actualizado `_createCtrlIcon` para renderizar rangos estimados reales (`~25T`, `5–10T`, `?T`) en lugar de `0T` cuando `estimatedTonnage` es `null`; actualizado popup y estado del calibrador para mostrar rango `N2` sin depender de `estimatedTonnage` ni `estimatedCostRange` puntual; eliminados placeholders de contacto en escaneos de coordenadas arbitrarias.
 
 ### [Bloque Final — Fases 0 a 5] Capacidad Trazable, Wikidata Marca, Contact Holdout 10/10 e Higiene (`4ecfbab`..`86f1604` — 2026-11-28)
 - **Fase 1 (`4ecfbab`) — Capacidad trazable `N0–N4` y 0 constantes inventadas**:

@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Estado Actual de la Aplicación (Snapshot `86f1604` — 2026-11-28, Bloque Final Completo)
+## 1. Estado Actual de la Aplicación (Snapshot post-Bloque Final + Hotfix Mapa — 2026-11-28)
 - **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.0.0` (etiquetada explícitamente como **BETA orientativa** · 100% trazable, 0 invenciones).
 - **Zona activa principal**: Somerset County, NJ (`1,650` edificios cargados vía `GET /api/buildings` desde `data/somerset_osm_buildings.json` / `data/somerset_buildings.js`, más análisis por coordenadas arbitrarias).
 - **Coste operacional de APIs**: **`$0.00` (`estimatedCostUsd: 0.0`)**. Stack 100% gratuito; prohibido integrar APIs de pago (Google Places, Clearbit, Apollo, Hunter, ZoomInfo, Smarty, Geocodio de pago, o scraping de LinkedIn/Facebook).

@@ -813,8 +813,9 @@ const HVACMapManager = {
       };
     });
 
+    const safeRoofSqFt = roofAreaSqFt || (this.activeBuilding && this.activeBuilding.buildingMetrics && this.activeBuilding.buildingMetrics.roofSqFt) || null;
     const capSum = (window.HVACApp && typeof window.HVACApp.summarizeBuildingCapacity === 'function')
-      ? window.HVACApp.summarizeBuildingCapacity({ preAuditRTUs: mappedUnits, buildingMetrics: { roofSqFt } })
+      ? window.HVACApp.summarizeBuildingCapacity({ preAuditRTUs: mappedUnits, buildingMetrics: { roofSqFt: safeRoofSqFt } })
       : null;
     const totalTonnage = (capSum && capSum.allN0N1 && capSum.tonnageRange) ? capSum.tonnageRange.min : null;
     const totalPipeline = capSum ? capSum.pipelineVal : null;
@@ -878,13 +879,13 @@ const HVACMapManager = {
         auditStatus: 'scanned',
         rejectedSpots: [],
         contact: {
-          phone: (buildingInfo && buildingInfo.phone) ? buildingInfo.phone : "Consultar registro local",
-          altPhone: "N/D",
-          email: (buildingInfo && buildingInfo.email) ? buildingInfo.email : "facilities@audit-prospect.com",
-          website: (buildingInfo && buildingInfo.website) ? buildingInfo.website : "https://www.franklintwpnj.org",
-          propertyManager: "Administrador de Planta / Facilities",
-          decisionMakerTitle: "Director de Operaciones / Mantenimiento",
-          leasingCompany: "Propiedad Identificada en Mapa"
+          phone: (buildingInfo && buildingInfo.phone) ? buildingInfo.phone : "",
+          altPhone: "",
+          email: (buildingInfo && buildingInfo.email) ? buildingInfo.email : "",
+          website: (buildingInfo && buildingInfo.website) ? buildingInfo.website : "",
+          propertyManager: "",
+          decisionMakerTitle: "",
+          leasingCompany: ""
         },
         buildingMetrics: {
           totalSqFt: Math.round((roofAreaSqFt || 40000) * 1.3),
@@ -1008,14 +1009,19 @@ const HVACMapManager = {
   _createCtrlIcon(u) {
     const isConfirmed = !!u.confirmed;
     const isCoarse = (typeof window !== 'undefined') && (window.innerWidth <= 767 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
-    const tons = u.estimatedTonnage || 0;
+    const capInfo = (window.HVACApp && typeof window.HVACApp.getUnitCapacityInfo === 'function') ? window.HVACApp.getUnitCapacityInfo(u) : null;
+    const badgeTxt = (capInfo && capInfo.allowMoney && capInfo.minTons != null)
+      ? `${capInfo.minTons}T`
+      : (capInfo && capInfo.minTons != null)
+        ? (capInfo.minTons === capInfo.maxTons ? `~${capInfo.minTons}T` : `${capInfo.minTons}–${capInfo.maxTons}T`)
+        : (u.estimatedTonnage ? `${u.estimatedTonnage}T` : '?T');
     const ctrlHtml = isConfirmed
       ? `<div class="rtu-circle-ctrl confirmed" title="${u.id} Confirmada — Arrastra para mover">
-           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">✓ ${tons}T</span>
+           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">✓ ${badgeTxt}</span>
            <button type="button" class="rtu-ctrl-btn reject" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}');">🗑</button>
          </div>`
       : `<div class="rtu-circle-ctrl pending" title="${u.id} — Arrastra para ajustar área o pulsa ✓/✕">
-           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">${tons}T</span>
+           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">${badgeTxt}</span>
            <button type="button" class="rtu-ctrl-btn check" title="Confirmar unidad real (pasa a Confirmados)" onclick="event.stopPropagation(); HVACApp.confirmRTUUnit('${u.id}');">✓</button>
            <button type="button" class="rtu-ctrl-btn reject" title="Falso positivo — Eliminar y entrenar IA" onclick="event.stopPropagation(); HVACApp.rejectFalsePositiveRTU('${u.id}');">✕</button>
          </div>`;
@@ -1475,11 +1481,14 @@ const HVACMapManager = {
         const midLat = (p1.lat + p2.lat) / 2;
         const midLon = (p1.lng + p2.lng) / 2;
 
+        const capRangeTxt = estimate.rangeText || 'Sin medir · pendiente de placa';
+        const fansTxt = estimate.probableFans != null ? `${estimate.probableFans} Ventilador(es) • ` : '';
+        const btuTxt = estimate.btuRating ? ` (~${Math.round(estimate.btuRating / 1000)}k BTU est.)` : '';
         const badgeHtml = `
           <div style="background: #0f172a; border: 1px solid #10b981; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
             📏 <strong>${measuredFt.toFixed(1)} ft</strong> (${distance.distanceMeters.toFixed(1)} m)<br>
-            <span style="color: #34d399; font-weight: bold;">⚡ Capacidad: ~${estimate.estimatedTonnage} TR (${estimate.btuRating / 1000}k BTU)</span><br>
-            <span style="color: #94a3b8; font-size: 9px;">${estimate.probableFans} Ventilador(es) • Reemplazo: $${estimate.estimatedCostRange[0].toLocaleString()} - $${estimate.estimatedCostRange[1].toLocaleString()}</span>
+            <span style="color: #34d399; font-weight: bold;">⚡ Rango N2: ${capRangeTxt}${btuTxt}</span><br>
+            <span style="color: #94a3b8; font-size: 9px;">${fansTxt}Dinero solo tras placa OEM (N0/N1)</span>
           </div>
         `;
 
@@ -1488,7 +1497,7 @@ const HVACMapManager = {
           .setContent(badgeHtml)
           .addTo(this.caliperLayerGroup);
 
-        this._updateCaliperUI(`Longitud: ${measuredFt.toFixed(1)} ft • Estimación: ${estimate.estimatedTonnage} TR.`);
+        this._updateCaliperUI(`Longitud: ${measuredFt.toFixed(1)} ft • N2: ${capRangeTxt}.`);
         this.caliperPoints = [];
       }
       return;
