@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.2.1-field-readiness — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.3.0-visual-audit — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -102,6 +102,9 @@
         <button id="zonesBtnOpen" type="button" class="w-full mt-2 py-1.5 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[11px] font-bold border border-cyan-800/50 transition-colors">
           🔥 Radar de Zonas · ver dónde hay más equipos
         </button>
+        <button id="visualQaBtnOpen" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[11px] font-bold border border-emerald-800/50 transition-colors">
+          🔬 Auditoría Visual · métricas externas
+        </button>
       </div>
 
       <!-- Filtros por Categoría y Estado de Revisión -->
@@ -161,6 +164,77 @@
         <div id="zonesMeta" class="text-[9px] text-slate-500 font-mono"></div>
         <div id="zonesList" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
         <div class="text-[9px] text-slate-500 leading-tight">Rango por huella · Sin medir / pendiente de placa · $0 · sin PM · verificación en campo pendiente.</div>
+      </div>
+
+      <!-- Auditoría Visual: módulo aislado, métricas externas separadas del modelo interno -->
+      <div id="visualQaPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-emerald-300">🔬 Auditoría Visual · holdout externo</span>
+          <button id="visualQaBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
+        </div>
+        <label class="block text-[9px] text-slate-500 uppercase">Token admin (solo en público)
+          <input id="visualQaToken" type="password" placeholder="HVAC_ADMIN_TOKEN" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+        </label>
+        <div id="visualQaMeta" class="text-[9px] text-slate-400 leading-tight"></div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="block text-[9px] text-slate-500 uppercase">Fuente tile
+            <select id="visualQaTileSource" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+              <option value="Z20 Esri">Z20 Esri</option>
+              <option value="Z21 Google">Z21 Google</option>
+              <option value="NJGIN 2020 leaf-off">NJGIN 2020 leaf-off</option>
+              <option value="Wayback multi-fecha">Wayback multi-fecha</option>
+            </select>
+          </label>
+          <label class="block text-[9px] text-slate-500 uppercase">Fecha de vista
+            <input id="visualQaCaptureDate" type="date" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="block text-[9px] text-slate-500 uppercase">Estación
+            <select id="visualQaSeason" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+              <option value="leaf-off">Leaf-off</option>
+              <option value="leaf-on">Leaf-on</option>
+              <option value="invierno">Invierno</option>
+              <option value="verano">Verano</option>
+              <option value="sin-estacion">Sin estación</option>
+            </select>
+          </label>
+          <label class="block text-[9px] text-slate-500 uppercase">Negativo difícil
+            <select id="visualQaNegClass" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+              <option value="false_positive">Falso positivo</option>
+              <option value="exhaust_fan">Ventilador</option>
+              <option value="condenser">Condensador</option>
+              <option value="skylight">Tragaluz</option>
+              <option value="roof_seam">Junta / costura</option>
+              <option value="shadow">Sombra</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <label class="block text-[9px] text-slate-500 uppercase">Revisor 1
+            <input id="visualQaReviewer1" type="text" placeholder="Nombre" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+          </label>
+          <label class="block text-[9px] text-slate-500 uppercase">Revisor 2
+            <input id="visualQaReviewer2" type="text" placeholder="Otro nombre" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
+          </label>
+        </div>
+        <label class="flex items-center gap-1.5 text-[10px] text-slate-300">
+          <input id="visualQaCanary" type="checkbox" class="accent-emerald-500"> Incluir en canario de regresión
+        </label>
+        <div class="flex gap-1.5 flex-wrap">
+          <button id="visualQaBtnSnapshot" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">📸 Instantánea</button>
+          <button id="visualQaBtnLock" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">🔒 Bloquear holdout</button>
+          <button id="visualQaBtnHardNeg" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 text-[10px] font-bold border border-amber-800/50">🚫 Negativos duros</button>
+        </div>
+        <div class="flex gap-1.5 flex-wrap">
+          <button id="visualQaBtnBenchmark" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">📊 Medir</button>
+          <button id="visualQaBtnCanary" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">🧪 Canario</button>
+          <button id="visualQaBtnPromote" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">↗ Promover</button>
+          <button id="visualQaBtnExport" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">⬇ Exportar</button>
+        </div>
+        <div id="visualQaMetrics" class="space-y-1"></div>
+        <div id="visualQaList" class="space-y-1 max-h-40 overflow-y-auto"></div>
+        <div class="text-[8px] text-slate-600 leading-tight">Métrica externa sobre azoteas nunca entrenadas. No sustituye mlAccuracyPct/overallAccuracyPct. Sin dinero, sin PM, sin tonelaje.</div>
       </div>
 
       <!-- Lista Scrollable de Inmuebles -->
@@ -276,6 +350,7 @@
               <button id="toolBtnHeatmap" onclick="HVACApp.toggleWeatheringLayer()"
                 class="tool-btn justify-start"><span>🔥</span><span>Desgaste</span></button>
               <button id="toolBtnZones" class="tool-btn justify-start"><span>🔥</span><span>Zonas</span></button>
+              <button id="toolBtnVisualQa" class="tool-btn justify-start"><span>🔬</span><span>Auditoría Visual</span></button>
               <button id="toolBtnSomersetBounds" onclick="HVACMapManager.toggleSomersetBounds()"
                 class="tool-btn active justify-start"><span>🗺️</span><span>Límite Somerset</span></button>
               <button onclick="HVACMapManager.fitSomersetZone()"
@@ -801,6 +876,7 @@
   <script src="js/map.js?v=3.11"></script>
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
+  <script src="js/visual_holdout.js?v=1.0"></script>
   <script src="js/app.js?v=3.13"></script>
 
   <!-- Funciones auxiliares globales -->
