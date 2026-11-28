@@ -1,6 +1,6 @@
-# HVAC Rooftop Locator DELUXE v1.2.1-field-readiness
+# HVAC Rooftop Locator DELUXE v1.3.0-visual-audit
 
-[![Version](https://img.shields.io/badge/Version-1.2.1--field--readiness%20DELUXE-10B981?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/Version-1.3.0--visual--audit%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Backend-Python%203.12%2B%20%2B%20OpenCV-3776AB?style=for-the-badge)](./server.py)
 [![ONNX Embedded](https://img.shields.io/badge/Deep%20Learning-MobileNetV2%20ONNX%20%2B%20RBF-7C3AED?style=for-the-badge)](./data/models/mobilenetv2-7.onnx)
@@ -10,7 +10,7 @@
 
 ---
 
-## Arquitectura SOTA v1.2.1-field-readiness DELUXE
+## Arquitectura SOTA v1.3.0-visual-audit DELUXE
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -61,7 +61,7 @@ HVAC-Rooftop-Locator-DELUXE/
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.2.1-field-readiness DELUXE)
+├── index.html                     # Aplicación web principal (v1.3.0-visual-audit DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -98,5 +98,12 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 - **🔥 Radar de Zonas**: `GET /api/opportunity-zones` agrupa los `1,650` edificios en celdas de barrio (`0.1 / 0.25 / 0.5 mi`) y ordena las zonas por densidad de RTUs potenciales. Se abre desde **🔥 Radar de Zonas** en la barra lateral o desde el menú del mapa. Todo está marcado `proxy_BETA`, `Sin medir / pendiente de placa`, `estimatedCostUsd: 0` y sin PM.
 - **✅ Confirmar conteo automático por edificio**: al pulsar el botón en la ficha, la app cuenta los círculos verdes de RTU visibles en la azotea (confirmados + pendientes; excluye rechazados y marcadores auxiliares) y registra `countConfirmed`, `confirmedCount`, `countConfirmedAt`, `countEvidence: "auto_circle_count"` y `countNote` dentro del registro existente en `data/saved_audits.json` (sin archivos nuevos y con el sync automático a `training-state`). **No pide escribir el número, no entrena IA, no toca holdout, no calcula dinero**. El filtro **✅ Conteos confirmados** muestra los edificios listos; volver a pulsar quita la confirmación.
 
+### 5. Auditoría Visual (v1.3.0) — medición externa, no infalibilidad
+- **🔬 Auditoría Visual** en la barra lateral o en el menú del mapa guarda una **instantánea** de la azotea abierta con vista (`viewZoom`/`tileSource`), fecha, estación, confianza y etapas `detectorStage`/`classifierStage` (porque `preAuditRTUs` no conserva la vista por círculo).
+- **Doble revisión obligatoria** con dos personas distintas para bloquear una azotea como holdout. El servidor descarta edificios ya vistos por el captcha/banco, QA/prueba o sin dos revisiones coincidentes (`eligibility.clean`).
+- **Métricas honestas**: TP/FP/FN y matriz de confusión por clase (`rtu_package`, `false_positive`, `exhaust_fan`, `condenser`, `skylight`, `roof_seam`, `shadow`, `doubtful`), detección vs clasificación, IC 95% Wilson, calibración por vista y canary por generación. Con menos de 10 azoteas limpias, sin doble revisión o con una sola fuente/estación reporta **Sin medir / pendiente de holdout visual**; nunca afirma precisión total ni infalibilidad.
+- Se expone en `visualHoldoutMetrics` de `GET /api/active-learn/stats`, separado de `recognitionMetrics`; `external: true`, `rankingBasis: "external_holdout_V1"`, `estimatedCostUsd: 0`, sin tonelaje, sin PM, sin dólares. Endpoints de solo lectura: `GET /api/visual-qa/status`, `/benchmark`; exportación y mutaciones (`/export`, `/lock`, `/snapshot`, `/hard-negative`, `/promote`, `/canary`) requieren token `X-Holdout-Admin-Token` o ejecución local directa.
+- Persistencia app-managed en `data/visual_holdout.json` (+ bóveda); no se edita a mano. Los holdout visuales quedan excluidos de entrenamiento; «Promover» niega cualquier negativo perteneciente a un edificio bloqueado.
+
 ---
-*HVAC Rooftop Locator DELUXE v1.2.1-field-readiness — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.3.0-visual-audit — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*

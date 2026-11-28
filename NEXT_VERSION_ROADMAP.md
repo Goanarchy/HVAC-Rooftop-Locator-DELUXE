@@ -1,5 +1,10 @@
 # NEXT_VERSION_ROADMAP — HVAC Rooftop Locator DELUXE
 
+## v1.3.0 (Entregado: auditoría visual aislada · pendiente la población del holdout)
+- **Entregado**: censo visual app-managed, instantáneas con vista/fecha/estación, doble revisión, TP/FP/FN por clase con IC 95% Wilson, separación detección/clasificación, calibración por vista, canary por generación y `visualHoldoutMetrics` separado de `recognitionMetrics`. `external_holdout_V1`, `estimatedCostUsd: 0`, **Sin medir / pendiente de holdout visual** hasta ≥10 azoteas limpias y dos fuentes/estaciones.
+- Poblar ≥10 azoteas reales nunca entrenadas con dos revisores distintos, al menos dos fechas/fuentes de tile y una instantánea por azotea; ejecutar canary antes de aceptar cada generación nueva.
+- Publicar el informe externo con rangos Wilson y matriz de confusión; mantener la advertencia de que ninguna medición hace al sistema infalible ni genera dinero/PM.
+
 ## v1.1.0 (Planeado)
 - Panel visual dentro de la UI mostrando estado de sincronización remota en tiempo real (`Last Saved` / `Cloud Sync OK` consultando `/api/health`).
 - Exportación directa de paquetes YOLO/COCO ZIP descargables desde el navegador además de Roboflow Upload.

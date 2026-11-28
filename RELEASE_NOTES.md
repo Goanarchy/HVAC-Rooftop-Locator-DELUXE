@@ -1,12 +1,20 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.2.1-field-readiness`, parche de campo)<br>
-**Versión:** `1.2.1-field-readiness` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.3.0-visual-audit`, auditoría visual aislada)<br>
+**Versión:** `1.3.0-visual-audit` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Auditoría Visual v1.3.0] Holdout externo, métricas por clase y canary (2026-11-28)
+- **Módulo aislado**: `js/visual_holdout.js?v=1.0` + `data/visual_holdout.json` (con copia en la bóveda); no modifica el pipeline `Z20→Z21`, filtros físicos, LiDAR, captcha/golden atlas, `singleShotMode`, pills móviles ni radios `0/25/100/250 m`.
+- **Instantáneas con vista real**: `POST /api/visual-qa/snapshot` guarda `viewZoom`, `tileSource`, `captureDate`, `season`, `threshold`, `confidence`, `detectorStage` y `classifierStage` desde el edificio abierto, porque `preAuditRTUs` no conserva vista por círculo. `POST /api/visual-qa/lock` exige doble revisión con dos personas distintas y excluye QA, buildings ya vistos por el banco y edificios sin etiquetas; soporta `remove:true` para desbloquear.
+- **Métricas externas honestas**: `GET /api/visual-qa/benchmark` calcula TP/FP/FN y matriz de confusión por clase, separa detección de clasificación, aplica IC 95% Wilson, calibración por vista y `isValid` solo con ≥10 azoteas limpias, doble revisión y ≥2 fuentes/estaciones; si no, reporta **Sin medir / pendiente de holdout visual**. Nunca afirma precisión total ni infalibilidad.
+- **Aislamiento**: `_is_holdout_coord()` y `_is_holdout_building()` incluyen el censo visual; `POST /api/visual-qa/hard-negative` marca elegibilidad y `POST /api/visual-qa/promote` revalida antes de exportar negativos al banco (`promote_golden: False`). `POST /api/visual-qa/canary` bloquea la promoción de generaciones con regresión.
+- **Separación de métricas**: `GET /api/active-learn/stats` añade `visualHoldoutMetrics` con `external: true`, `rankingBasis: "external_holdout_V1"`, `estimatedCostUsd: 0` y `capacityMethod: null`, sin mezclar `mlAccuracyPct`/`overallAccuracyPct` internos. `GET /api/visual-qa/status`, `/benchmark` son solo lectura; `/export` y los `POST` requieren `X-Holdout-Admin-Token` o loopback directo; CORS expone el header en los 3 handlers.
+- **Verificación**: 7/7 JS con `node --check`, `py_compile` OK, `/api/health` en `1.3.0-visual-audit`, endpoints locales y público solo `GET`/`OPTIONS` con CORS 204. Sin dinero, sin PM, sin tonelaje. Recargar la app para cargar el nuevo script con cache-buster `v=1.0`.
 
 ### [Parche v1.2.1] Undo real, capa del Radar y trazabilidad (2026-11-28)
 - Segundo clic en **✅ Confirmar conteo automático** envía ahora `confirmedCount: null` y retira el conteo desde la UI; antes solo existía en el endpoint.

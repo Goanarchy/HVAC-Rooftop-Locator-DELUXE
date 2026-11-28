@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.2.1-field-readiness
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.3.0-visual-audit
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -25,3 +25,10 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 3. Pulsa **Ver en mapa** para centrar la celda y abrir el mejor edificio de muestra, o **📍 Por GPS** para ordenar desde tu ubicación.
 4. En la ficha del edificio, escanea la azotea y pulsa **✅ Confirmar conteo automático (N)**: la app cuenta sola los círculos verdes visibles (confirmados + pendientes) y guarda N sin que escribas nada. Los rechazados y los marcadores auxiliares no se cuentan. Ese edificio pasa al filtro **✅ Conteos confirmados** y la zona lo refleja como verificado; volver a pulsar el botón quita la confirmación.
 5. Para corregir o quitar la confirmación, vuelve a tocar el botón. Confirmar un conteo **no entrena IA ni cambia el pipeline**; para entrenar sigue usando **Guardar & IA**.
+
+## 5. Auditoría Visual (v1.3)
+1. Abre **🔬 Auditoría Visual** en la barra lateral (o en el menú del mapa). Verás `Sin medir / pendiente de holdout visual` hasta que haya suficientes azoteas limpias; eso es correcto, no es un fallo.
+2. Abre un edificio, escanea la azotea y elige la fuente de tile, la fecha y la estación de la vista. Pulsa **📸 Instantánea** para guardar los candidatos con su vista exacta.
+3. Para bloquear el holdout, escribe **dos nombres de revisores distintos** y pulsa **🔒 Bloquear holdout**. El servidor marca como contaminado el edificio si ya fue visto por el captcha/banco o si es QA; no cuenta para métricas.
+4. Usa **🚫 Negativos duros** para guardar rechazos etiquetados; **📊 Medir** muestra TP/FP/FN, rangos con IC 95% y calibración por vista; **🧪 Canario** detecta regresiones por generación; **⬇ Exportar** copia el informe.
+5. En público, los botones de escritura piden el token `HVAC_ADMIN_TOKEN` en el campo **Token admin**. Métricas externas van en `visualHoldoutMetrics`, separadas de las internas; no producen dinero, PM ni tonelaje y no sustituyen la verificación en campo. Tras actualizar, recarga la app para cargar `visual_holdout.js?v=1.0`.
