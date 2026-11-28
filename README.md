@@ -96,7 +96,7 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 
 ### 4. Preparación para Campo (v1.2)
 - **🔥 Radar de Zonas**: `GET /api/opportunity-zones` agrupa los `1,650` edificios en celdas de barrio (`0.1 / 0.25 / 0.5 mi`) y ordena las zonas por densidad de RTUs potenciales. Se abre desde **🔥 Radar de Zonas** en la barra lateral o desde el menú del mapa. Todo está marcado `proxy_BETA`, `Sin medir / pendiente de placa`, `estimatedCostUsd: 0` y sin PM.
-- **✅ Confirmar conteo por edificio**: botón en la ficha del inmueble que registra `countConfirmed`, `confirmedCount` y `countConfirmedAt` dentro del registro existente en `data/saved_audits.json` (sin archivos nuevos y con el sync automático a `training-state`). **No entrena IA, no toca holdout, no calcula dinero**. El filtro **✅ Conteos confirmados** muestra los edificios listos.
+- **✅ Confirmar conteo automático por edificio**: al pulsar el botón en la ficha, la app cuenta los círculos verdes de RTU visibles en la azotea (confirmados + pendientes; excluye rechazados y marcadores auxiliares) y registra `countConfirmed`, `confirmedCount`, `countConfirmedAt`, `countEvidence: "auto_circle_count"` y `countNote` dentro del registro existente en `data/saved_audits.json` (sin archivos nuevos y con el sync automático a `training-state`). **No pide escribir el número, no entrena IA, no toca holdout, no calcula dinero**. El filtro **✅ Conteos confirmados** muestra los edificios listos; volver a pulsar quita la confirmación.
 
 ---
 *HVAC Rooftop Locator DELUXE v1.2.0-field-readiness — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
