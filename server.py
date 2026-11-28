@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.2.0-field-readiness"
+APP_VERSION = "1.2.1-field-readiness"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -11389,8 +11389,12 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 not_found = False
                 action = "confirmed"
                 count_confirmed_at = None
+                had_prev = building_id in SAVED_AUDITS
+                prev_snapshot = None
                 with _MEMORY_LOCK:
                     prev = SAVED_AUDITS.get(building_id)
+                    if isinstance(prev, dict):
+                        prev_snapshot = dict(prev)
                     if undo:
                         if not prev:
                             not_found = True
@@ -11437,7 +11441,15 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 if not_found:
                     self._send_json(404, {"status": "error", "message": "No hay conteo confirmado para este edificio"})
                     return
-                save_saved_audits()
+                try:
+                    save_saved_audits()
+                except Exception:
+                    with _MEMORY_LOCK:
+                        if had_prev and prev_snapshot is not None:
+                            SAVED_AUDITS[building_id] = prev_snapshot
+                        elif not had_prev:
+                            SAVED_AUDITS.pop(building_id, None)
+                    raise
                 with _MEMORY_LOCK:
                     pos_c = len(ACTIVE_BANK.get("positive_samples", []))
                     neg_c = len(ACTIVE_BANK.get("negative_samples", []))
@@ -12417,7 +12429,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
                 cache_key = (
                     "opportunity_zones", round(lat, 4), round(lon, 4), round(miles, 2),
-                    round(cell_miles, 2), cat_filter, int(min_area), only_unconfirmed, limit,
+                    round(cell_miles, 2), cat_filter, round(min_area, 2), only_unconfirmed, limit,
                 )
                 with _API_CACHE_LOCK:
                     cached = _API_CACHE.get(cache_key)

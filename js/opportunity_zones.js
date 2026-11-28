@@ -12,6 +12,7 @@ const HVACOpportunityZones = {
   zones: [],
   loaded: false,
   sortedByGps: false,
+  totalZones: 0,
   center: { lat: 40.535462, lon: -74.540955 },
 
   init() {
@@ -33,10 +34,25 @@ const HVACOpportunityZones = {
     const gpsBtn = document.getElementById("zonesBtnGps");
     if (gpsBtn) gpsBtn.addEventListener("click", () => this.sortByGps());
 
-    if (!this.layer && window.L && window.HVACMapManager && HVACMapManager.map) {
-      this.layer = L.layerGroup().addTo(HVACMapManager.map);
-      HVACMapManager.map.removeLayer(this.layer);
-    }
+    // La capa se crea de forma diferida: al init del DOM el mapa de HVACApp aún no existe.
+    this._ensureLayer();
+  },
+
+  _esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
+  _ensureLayer() {
+    if (this.layer) return true;
+    if (!window.L || !window.HVACMapManager || !HVACMapManager.map) return false;
+    this.layer = L.layerGroup().addTo(HVACMapManager.map);
+    HVACMapManager.map.removeLayer(this.layer);
+    return true;
   },
 
   togglePanel(force) {
@@ -47,9 +63,10 @@ const HVACOpportunityZones = {
     if (show && !this.loaded) {
       this.loadZones();
     }
-    if (this.layer && window.HVACMapManager && HVACMapManager.map) {
-      if (show && !HVACMapManager.map.hasLayer(this.layer)) this.layer.addTo(HVACMapManager.map);
-      if (!show && HVACMapManager.map.hasLayer(this.layer)) HVACMapManager.map.removeLayer(this.layer);
+    if (show && this._ensureLayer() && !HVACMapManager.map.hasLayer(this.layer)) {
+      this.layer.addTo(HVACMapManager.map);
+    } else if (!show && this.layer && window.HVACMapManager && HVACMapManager.map && HVACMapManager.map.hasLayer(this.layer)) {
+      HVACMapManager.map.removeLayer(this.layer);
     }
   },
 
@@ -88,6 +105,7 @@ const HVACOpportunityZones = {
       const data = await resp.json();
       if (data.status !== "success") throw new Error(data.message || "respuesta inválida");
       this.zones = Array.isArray(data.zones) ? data.zones : [];
+      this.totalZones = Number(data.totalZones) || this.zones.length;
       this.loaded = true;
       this.sortedByGps = false;
       this.renderZones();
@@ -102,9 +120,10 @@ const HVACOpportunityZones = {
     if (!listEl) return;
     const metaEl = document.getElementById("zonesMeta");
     if (metaEl) {
+      const shown = this.zones.length + (this.totalZones > this.zones.length ? " de " + this.totalZones : "");
       metaEl.textContent = this.sortedByGps
-        ? this.zones.length + " zonas · ordenadas por GPS · $0 · sin PM"
-        : this.zones.length + " zonas · ranking proxy_BETA · $0 · sin PM";
+        ? shown + " zonas · ordenadas por GPS · $0 · sin PM"
+        : shown + " zonas · ranking proxy_BETA · $0 · sin PM";
     }
     if (!this.zones.length) {
       listEl.innerHTML = '<div class="p-3 text-[11px] text-slate-500">No hay zonas con esos filtros. Prueba con otro radio o categoría.</div>';
@@ -119,16 +138,16 @@ const HVACOpportunityZones = {
       card.innerHTML =
         '<div class="flex items-start justify-between gap-2">' +
           '<div class="min-w-0">' +
-            '<h5 class="text-[11px] font-bold text-white truncate">🔥 ' + String(idx + 1) + '. ' + String(z.name || "Zona") + '</h5>' +
-            '<p class="text-[9px] text-slate-500 font-mono mt-0.5">' + String(z.buildingCount) + ' edificios · ' + String(z.distanceMiles) + ' mi · ' + String(z.radiusMiles) + ' mi/celda</p>' +
+            '<h5 class="text-[11px] font-bold text-white truncate">🔥 ' + this._esc(idx + 1) + '. ' + this._esc(z.name || "Zona") + '</h5>' +
+            '<p class="text-[9px] text-slate-500 font-mono mt-0.5">' + this._esc(z.buildingCount) + ' edificios · ' + this._esc(z.distanceMiles) + ' mi · ' + this._esc(z.radiusMiles) + ' mi/celda</p>' +
           '</div>' +
-          '<span class="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-800/50">' + String(z.opportunityScore) + '</span>' +
+          '<span class="text-[10px] font-bold font-mono px-1.5 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-800/50">' + this._esc(z.opportunityScore) + '</span>' +
         '</div>' +
         '<div class="grid grid-cols-2 gap-1.5 mt-2 text-[10px]">' +
-          '<div><span class="text-slate-500 block text-[9px] uppercase">RTUs potenciales</span><span class="font-mono font-bold text-emerald-300">' + String(z.rtuRange) + '</span></div>' +
-          '<div><span class="text-slate-500 block text-[9px] uppercase">Confirmadas</span><span class="font-mono font-bold text-slate-200">' + String(z.verifiedCount) + ready + '</span></div>' +
+          '<div><span class="text-slate-500 block text-[9px] uppercase">RTUs potenciales</span><span class="font-mono font-bold text-emerald-300">' + this._esc(z.rtuRange) + '</span></div>' +
+          '<div><span class="text-slate-500 block text-[9px] uppercase">Confirmadas</span><span class="font-mono font-bold text-slate-200">' + this._esc(z.verifiedCount) + this._esc(ready) + '</span></div>' +
         '</div>' +
-        '<div class="text-[9px] text-slate-500 mt-1.5 leading-tight">Sin medir / pendiente de placa · señal ' + String(z.opportunityScore) + ' · frescura ' + String(z.avgFreshness) + '</div>' +
+        '<div class="text-[9px] text-slate-500 mt-1.5 leading-tight">Sin medir / pendiente de placa · señal ' + this._esc(z.opportunityScore) + ' · frescura ' + this._esc(z.avgFreshness) + '</div>' +
         '<div class="flex gap-1.5 mt-2">' +
           '<button data-action="view" class="flex-1 py-1 rounded-lg bg-cyan-700/30 hover:bg-cyan-700/50 text-cyan-200 text-[10px] font-bold border border-cyan-700/40">Ver en mapa</button>' +
           '<button data-action="copy" class="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold border border-slate-700">Copiar</button>' +
@@ -146,7 +165,7 @@ const HVACOpportunityZones = {
   },
 
   renderMapLayer() {
-    if (!this.layer || !window.L || !window.HVACMapManager || !HVACMapManager.map) return;
+    if (!this._ensureLayer()) return;
     this.layer.clearLayers();
     this.zones.forEach((z) => {
       const score = Number(z.opportunityScore) || 0;
@@ -161,7 +180,7 @@ const HVACOpportunityZones = {
         weight: 1.5,
         interactive: true
       })
-        .bindTooltip(String(z.name || "Zona") + ": " + String(z.rtuRange) + " · " + String(score), { sticky: true })
+        .bindTooltip(this._esc(z.name || "Zona") + ": " + this._esc(z.rtuRange) + " · " + this._esc(score), { sticky: true })
         .addTo(this.layer);
     });
   },
@@ -182,9 +201,9 @@ const HVACOpportunityZones = {
     const text = name + " · " + String(z.dominantCategory || "comercial") + " · " + String(z.rtuRange) + " · " + String(z.center[0]) + "," + String(z.center[1]);
     try {
       await navigator.clipboard.writeText(text);
-      HVACMapManager._showToast("📋 Zona copiada (" + name + ").");
+      HVACMapManager._showToast("📋 Zona copiada (" + this._esc(name) + ").");
     } catch (e) {
-      HVACMapManager._showToast("ℹ️ Copia manual: " + text);
+      HVACMapManager._showToast("ℹ️ Copia manual: " + this._esc(text));
     }
   },
 
@@ -205,7 +224,10 @@ const HVACOpportunityZones = {
           + Math.cos(rad(this.center.lat)) * Math.cos(rad(c[0])) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
         return 2 * R * Math.asin(Math.sqrt(a));
       };
-      this.zones.sort((a, b) => dist(a) - dist(b));
+      this.zones.forEach(z => {
+        z.distanceMiles = Math.round(dist(z) * 100) / 100;
+      });
+      this.zones.sort((a, b) => a.distanceMiles - b.distanceMiles);
       this.sortedByGps = true;
       this.renderZones();
       this.renderMapLayer();

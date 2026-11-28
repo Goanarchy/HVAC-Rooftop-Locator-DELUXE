@@ -1411,7 +1411,7 @@ const HVACApp = {
           buildingMetrics: b.buildingMetrics,
           hvacSummary: b.hvacSummary,
           imageTelemetry: b.imageTelemetry || null,
-          evidenceSnapshot: b.evidenceSnapshot || null,
+          evidenceSnapshot: (b.evidenceSnapshot && !b.evidenceSnapshot.backfilled) ? b.evidenceSnapshot : null,
           isHoldout: !!b.isHoldout,
           confirmedUnits,
           pendingUnits,
@@ -1486,7 +1486,8 @@ const HVACApp = {
     }
     if (this._isConfirmingCount) return;
 
-    const remove = !!options.remove;
+    const targetBuilding = b;
+    const remove = options.remove !== undefined ? !!options.remove : !!b.countConfirmed;
     const circleCount = this.countRooftopCircles(b);
     let confirmedCount = null;
     if (!remove) {
@@ -1554,10 +1555,10 @@ const HVACApp = {
     } finally {
       this._isConfirmingCount = false;
       const latestBtn = document.getElementById('btnConfirmCount');
-      if (latestBtn) {
-        const circles = this.countRooftopCircles(b);
+      if (latestBtn && this.currentBuilding === targetBuilding) {
+        const circles = this.countRooftopCircles(targetBuilding);
         latestBtn.disabled = false;
-        latestBtn.innerHTML = `<span>${b.countConfirmed ? '✔' : '✅'}</span><span>${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${circles})`}</span>`;
+        latestBtn.innerHTML = `<span>${targetBuilding.countConfirmed ? '✔' : '✅'}</span><span>${targetBuilding.countConfirmed ? `Conteo confirmado · ${targetBuilding.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${circles})`}</span>`;
       }
     }
   },
@@ -1618,7 +1619,7 @@ const HVACApp = {
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-bold">💾 Guardado</span>`
       : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">${b.auditStatus === 'scanned' ? '🔍 Escaneado' : (b.auditStatus === 'count_confirmed' ? '✅ Conteo listo' : '🆕 Sin Revisar')}</span>`;
     const countBadge = b.countConfirmed
-      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-200 border border-cyan-500/40 font-bold" title="Conteo confirmado en campo${b.countConfirmedAt ? ' el ' + new Date(b.countConfirmedAt * 1000).toLocaleString() : ''}">✅ Conteo ${b.confirmedCount}</span>`
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-200 border border-cyan-500/40 font-bold" title="Conteo automático de círculos en azotea${b.countConfirmedAt ? ' guardado el ' + new Date(b.countConfirmedAt * 1000).toLocaleString() : ''}">✅ Conteo ${b.confirmedCount}</span>`
       : '';
     const drawerCircleCount = this.countRooftopCircles(b);
     const partsCount = (b.roofPartsPolygons && b.roofPartsPolygons.length) ? b.roofPartsPolygons.length : 1;
