@@ -680,7 +680,8 @@ def _is_holdout_coord(lat, lon, tol_ft=45.0):
         return False
     with _MEMORY_LOCK:
         h_vals = list((HOLDOUT_CENSUS.get("buildings") or {}).values())
-    for hb in h_vals:
+        ch_vals = list(((HOLDOUT_CENSUS.get("contactHoldout") or {}).get("buildings") or {}).values())
+    for hb in h_vals + ch_vals:
         poly = hb.get("roofPolygon")
         if poly and len(poly) >= 3 and point_in_poly(lt, ln, poly):
             return True
@@ -699,9 +700,243 @@ def _is_holdout_coord(lat, lon, tol_ft=45.0):
 def _is_holdout_building(building_id=None, lat=None, lon=None):
     with _MEMORY_LOCK:
         hb_map = HOLDOUT_CENSUS.get("buildings") or {}
-        if building_id and str(building_id) in hb_map:
-            return True
+        ch_map = (HOLDOUT_CENSUS.get("contactHoldout") or {}).get("buildings") or {}
+        if building_id:
+            bid_s = str(building_id)
+            raw_oid = bid_s[4:] if bid_s.startswith("osm-") else bid_s
+            for m in (hb_map, ch_map):
+                if bid_s in m or raw_oid in m or f"osm-{raw_oid}" in m:
+                    return True
+                for v in m.values():
+                    if str(v.get("osm_id") or "") == raw_oid and raw_oid:
+                        return True
     return _is_holdout_coord(lat, lon)
+
+
+def _is_authorized_holdout_admin(headers, client_addr):
+    """Restringe endpoints administrativos de Holdout a entorno local directo o token admin explícito."""
+    adm_tok = os.environ.get("HVAC_ADMIN_TOKEN", "").strip()
+    hdr_tok = str((headers.get("X-Holdout-Admin-Token") or "") if headers else "").strip()
+    if adm_tok and hdr_tok and hdr_tok == adm_tok:
+        return True
+    ip = str((client_addr[0] if client_addr else "") or "").strip()
+    has_proxy = bool(headers and (headers.get("CF-Connecting-IP") or headers.get("X-Forwarded-For") or headers.get("X-Real-IP")))
+    return (ip in ("127.0.0.1", "::1")) and (not has_proxy)
+
+
+def _wilson_ci95_pct(hits, total):
+    if total <= 0:
+        return 0.0, 0.0
+    p = max(0.0, min(1.0, float(hits) / float(total)))
+    z = 1.96
+    denom = 1.0 + (z * z) / total
+    center = (p + (z * z) / (2.0 * total)) / denom
+    half = (z * math.sqrt((p * (1.0 - p) + (z * z) / (4.0 * total)) / total)) / denom
+    return round(max(0.0, (center - half) * 100.0), 1), round(min(100.0, (center + half) * 100.0), 1)
+
+
+_CONTACT_BENCHMARK_CACHE = {"ts": 0.0, "sig": None, "data": None}
+
+
+def _compute_contact_holdout_benchmark(force_refresh=False):
+    """Evalúa lookup actual frente al Censo Holdout de contacto marcado manualmente (solo lectura; n>=10)."""
+    with _MEMORY_LOCK:
+        ch = _ensure_holdout_schema()
+        ch_map = copy.deepcopy(ch.get("buildings") or {})
+    count = len(ch_map)
+    if count == 0:
+        return {
+            "status": "success",
+            "count": 0,
+            "minRequiredForMetrics": 10,
+            "ready": False,
+            "isValid": False,
+            "precisionRangePct": None,
+            "precisionRangeText": None,
+            "message": "Censo Holdout de contacto vacío (0/10 edificios marcados).",
+            "fields": {},
+            "perBuilding": [],
+        }
+
+    sig = (count, tuple(sorted((str(k), int((v or {}).get("updatedAt") or 0)) for k, v in ch_map.items())))
+    now_ts = time.time()
+    if (
+        not force_refresh
+        and _CONTACT_BENCHMARK_CACHE.get("data") is not None
+        and _CONTACT_BENCHMARK_CACHE.get("sig") == sig
+        and (now_ts - float(_CONTACT_BENCHMARK_CACHE.get("ts") or 0.0)) < 180.0
+    ):
+        return copy.deepcopy(_CONTACT_BENCHMARK_CACHE["data"])
+
+    eval_fields = ("pamsPin", "address", "phone", "email", "website", "ownerName", "operator", "decisionMakers")
+    field_tally = {
+        fk: {"evaluated": 0, "hits": 0, "fp": 0, "fn": 0, "correctAbsent": 0}
+        for fk in eval_fields
+    }
+    per_b = []
+
+    def _norm_cmp_str(fk, v):
+        if fk == "phone":
+            return property_intel.normalize_phone_e164(v) or re.sub(r"\D", "", str(v or ""))
+        if fk == "website":
+            s = str(v or "").strip().lower().rstrip("/")
+            s = re.sub(r"^https?://(www\.)?", "", s)
+            return s.split("/")[0]
+        if fk == "email":
+            return str(v or "").strip().lower()
+        return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", str(v or "").lower())).strip()
+
+    def _field_matches(fk, exp_v, act_v):
+        ne = _norm_cmp_str(fk, exp_v)
+        na = _norm_cmp_str(fk, act_v)
+        if not ne or not na:
+            return False
+        if fk in ("phone", "email", "pamsPin"):
+            return ne == na
+        if fk == "website":
+            return (ne == na) or (ne in na) or (na in ne)
+        if ne in na or na in ne:
+            return True
+        t_e = {t for t in ne.split() if len(t) >= 3}
+        t_a = {t for t in na.split() if len(t) >= 3}
+        if not t_e or not t_a:
+            return difflib.SequenceMatcher(None, ne, na).ratio() >= 0.72
+        overlap = len(t_e & t_a) / max(1, min(len(t_e), len(t_a)))
+        return overlap >= 0.7 or difflib.SequenceMatcher(None, ne, na).ratio() >= 0.72
+
+    def _lookup_one(item):
+        bid, rec = item
+        oid = str(rec.get("osm_id") or (bid[4:] if str(bid).startswith("osm-") else bid))
+        coords = rec.get("coordinates") or {}
+        ob = OSM_BY_ID.get(oid) or {}
+        lat = coords.get("lat") if coords.get("lat") is not None else ((ob.get("center") or [40.535, -74.54])[0])
+        lon = coords.get("lon") if coords.get("lon") is not None else ((ob.get("center") or [40.535, -74.54])[1])
+        info = lookup_business_complete(float(lat), float(lon), osm_id=oid, name_hint=rec.get("name") or ob.get("name") or "")
+        return bid, rec, oid, info
+
+    items_list = list(ch_map.items())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(5, len(items_list))) as pool:
+        looked = list(pool.map(_lookup_one, items_list))
+
+    tot_eval = 0
+    tot_hits = 0
+    tot_fp = 0
+    tot_fn = 0
+    tot_abs_ok = 0
+
+    for bid, rec, oid, info in looked:
+        fp_info = info.get("fieldProvenance") or {}
+        parcel_d = info.get("parcel") or {}
+        actual_map = {
+            "pamsPin": parcel_d.get("pamsPin") or (fp_info.get("pamsPin") or {}).get("value") or "",
+            "address": info.get("address") or "",
+            "phone": info.get("phone") or "",
+            "email": info.get("email") or "",
+            "website": info.get("website") or "",
+            "ownerName": info.get("ownerName") or "",
+            "operator": info.get("operator") or "",
+            "decisionMakers": ", ".join(d.get("name", "") for d in (info.get("decisionMakers") or []) if isinstance(d, dict) and d.get("name")),
+        }
+
+        exp = rec.get("expected") or {}
+        b_res = {}
+        b_hits = 0
+        b_eval = 0
+        for fk in eval_fields:
+            if fk not in exp:
+                continue
+            exp_val = exp.get(fk)
+            act_val = str(actual_map.get(fk) or "").strip()
+            if fk == "address" and property_intel._is_placeholder_val(act_val):
+                act_val = ""
+            # Si website tiene status needs_review por multi-inquilino pero no es verified/suggested valido cuando expected es None
+            ft = field_tally[fk]
+            ft["evaluated"] += 1
+            tot_eval += 1
+            b_eval += 1
+            if exp_val is None or (isinstance(exp_val, str) and not exp_val.strip()):
+                # Confirmado ausente (cuenta en denominador)
+                if not act_val:
+                    ft["hits"] += 1
+                    ft["correctAbsent"] += 1
+                    tot_hits += 1
+                    tot_abs_ok += 1
+                    b_hits += 1
+                    b_res[fk] = "tn_absent"
+                else:
+                    ft["fp"] += 1
+                    tot_fp += 1
+                    b_res[fk] = f"fp:{act_val[:40]}"
+            else:
+                if act_val and _field_matches(fk, str(exp_val), act_val):
+                    ft["hits"] += 1
+                    tot_hits += 1
+                    b_hits += 1
+                    b_res[fk] = "tp"
+                elif not act_val:
+                    ft["fn"] += 1
+                    tot_fn += 1
+                    b_res[fk] = "fn_missing"
+                else:
+                    ft["fp"] += 1
+                    ft["fn"] += 1
+                    tot_fp += 1
+                    tot_fn += 1
+                    b_res[fk] = f"mismatch:{act_val[:40]}"
+        per_b.append({
+            "buildingId": bid,
+            "osm_id": oid,
+            "name": rec.get("name") or oid,
+            "evaluatedFields": b_eval,
+            "hits": b_hits,
+            "fields": b_res,
+        })
+
+    is_valid = count >= 10
+    low_pct, high_pct = _wilson_ci95_pct(tot_hits, tot_eval)
+    fields_out = {}
+    for fk, d in field_tally.items():
+        if d["evaluated"] == 0:
+            fields_out[fk] = {**d, "rangePct": None}
+        else:
+            fl, fh = _wilson_ci95_pct(d["hits"], d["evaluated"])
+            fields_out[fk] = {**d, "rangePct": [fl, fh] if is_valid else None}
+
+    range_txt = f"precisión estimada {low_pct}–{high_pct}% (n={count}, IC 95%)" if is_valid else None
+    out_bm = {
+        "status": "success",
+        "count": count,
+        "minRequiredForMetrics": 10,
+        "ready": is_valid,
+        "isValid": is_valid,
+        "evaluatedFieldsTotal": tot_eval,
+        "hitsTotal": tot_hits,
+        "falsePositives": tot_fp,
+        "falseNegatives": tot_fn,
+        "confirmedAbsentCorrect": tot_abs_ok,
+        "precisionRangePct": [low_pct, high_pct] if is_valid else None,
+        "precisionRangeText": range_txt,
+        "message": range_txt or f"Se requieren al menos 10 edificios verificados manualmente ({count}/10).",
+        "fields": fields_out,
+        "perBuilding": per_b,
+    }
+    _CONTACT_BENCHMARK_CACHE["ts"] = time.time()
+    _CONTACT_BENCHMARK_CACHE["sig"] = sig
+    _CONTACT_BENCHMARK_CACHE["data"] = copy.deepcopy(out_bm)
+    with _MEMORY_LOCK:
+        ch_mem = _ensure_holdout_schema()
+        ch_mem["lastBenchmark"] = {
+            "count": count,
+            "minRequiredForMetrics": 10,
+            "ready": is_valid,
+            "isValid": is_valid,
+            "evaluatedFieldsTotal": tot_eval,
+            "hitsTotal": tot_hits,
+            "precisionRangePct": [low_pct, high_pct] if is_valid else None,
+            "precisionRangeText": range_txt,
+            "message": out_bm["message"],
+        }
+    return out_bm
 
 
 def _read_dotenv_var(var_name):
@@ -11411,6 +11646,72 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/holdout/contact-mark":
+            if not _is_authorized_holdout_admin(self.headers, self.client_address):
+                self._send_json(403, {"status": "error", "message": "Endpoint Holdout de contacto restringido a entorno local/admin autorizado."})
+                return
+            try:
+                raw_oid = str(body.get("osm_id") or "").strip()
+                bid = str(body.get("buildingId") or (f"osm-{raw_oid}" if raw_oid else "")).strip()
+                if not bid:
+                    raise ValueError("osm_id o buildingId requerido")
+                if not raw_oid and bid.startswith("osm-"):
+                    raw_oid = bid[4:]
+                want_remove = bool(body.get("remove", False))
+                with _MEMORY_LOCK:
+                    ch = _ensure_holdout_schema()
+                    ch_b = ch.setdefault("buildings", {})
+                    if want_remove:
+                        ch_b.pop(bid, None)
+                    else:
+                        exp_in = body.get("expected")
+                        if not isinstance(exp_in, dict):
+                            raise ValueError("expected dict requerido")
+                        ob = OSM_BY_ID.get(raw_oid) or {}
+                        coords_b = body.get("coordinates") or (
+                            {"lat": ob["center"][0], "lon": ob["center"][1]} if ob.get("center") else {}
+                        )
+                        ch_b[bid] = {
+                            "buildingId": bid,
+                            "osm_id": raw_oid or None,
+                            "name": body.get("name") or ob.get("name") or bid,
+                            "coordinates": coords_b,
+                            "expected": exp_in,
+                            "verifiedBy": str(body.get("verifiedBy") or "Auditor HVAC").strip()[:80],
+                            "verifiedAtIso": str(body.get("verifiedAtIso") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+                            "evidenceNote": str(body.get("evidenceNote") or "").strip()[:240],
+                            "updatedAt": int(time.time()),
+                        }
+                    cnt_c = len(ch_b)
+                    ch["lastBenchmark"] = (
+                        {"count": cnt_c, "minRequiredForMetrics": 10, "ready": cnt_c >= 10, "isValid": False,
+                         "message": f"Censo Holdout de contacto: {cnt_c}/10 edificios verificados manualmente (mínimo 10)."}
+                        if cnt_c < 10 else
+                        {"count": cnt_c, "minRequiredForMetrics": 10, "ready": True, "isValid": False,
+                         "message": f"Censo Holdout de contacto: {cnt_c}/10 listos; ejecutando medición..."}
+                    )
+                    _CONTACT_BENCHMARK_CACHE["ts"] = 0.0
+                save_holdout_census()
+                if cnt_c >= 10 and body.get("runBenchmark"):
+                    bm_now = _compute_contact_holdout_benchmark(force_refresh=True)
+                    with _MEMORY_LOCK:
+                        _ensure_holdout_schema()["lastBenchmark"] = {
+                            "count": bm_now["count"],
+                            "minRequiredForMetrics": 10,
+                            "ready": True,
+                            "isValid": True,
+                            "evaluatedFieldsTotal": bm_now["evaluatedFieldsTotal"],
+                            "hitsTotal": bm_now["hitsTotal"],
+                            "precisionRangePct": bm_now["precisionRangePct"],
+                            "precisionRangeText": bm_now["precisionRangeText"],
+                            "message": bm_now["message"],
+                        }
+                    save_holdout_census()
+                self._send_json(200, {"status": "success", "buildingId": bid, "contactHoldoutCount": cnt_c, "ready": cnt_c >= 10})
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/holdout/benchmark":
             try:
                 ai_keys = extract_ai_keys(self.headers, body, include_maps=True) if body.get("useAi") else {}
@@ -11916,6 +12217,15 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 })
             except Exception as e:
                 self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/holdout/contact-benchmark":
+            try:
+                res_cbm = _compute_contact_holdout_benchmark()
+                self._send_json(200, res_cbm)
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(500, {"status": "error", "message": str(e)})
             return
 
         if parsed.path == "/api/holdout/status":

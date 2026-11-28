@@ -250,14 +250,27 @@ const HVACApp = {
     const hoBm = ho.lastBenchmark || null;
     const hoIsQa = Boolean(hoBm && Array.isArray(hoBm.perBuilding) && hoBm.perBuilding.some(pb => String(pb.buildingId || '').startsWith('qa-')));
     const hoIsValid = Boolean(hoCnt > 0 && hoBm && hoBm.evaluatedBuildings > 0 && hoBm.isValid !== false && !hoIsQa);
+    const ch = rm.contactHoldout || {};
+    const chCnt = Number(ch.count || 0);
+    const chBm = this._lastContactBenchmark || ch.lastBenchmark || null;
+    const chReady = chCnt >= 10;
+    const chRangeTxt = (chReady && chBm && chBm.precisionRangeText) ? chBm.precisionRangeText : `${chCnt}/10 marcados · medición pendiente`;
     const hoRow = `
-      <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between gap-1.5 flex-wrap text-[9.5px]">
-        <span class="font-mono text-slate-300">
-          ${hoIsValid
-            ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
-            : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong>${(hoBm && hoBm.evaluatedBuildings > 0) ? ' <span class="text-slate-500">(prueba interna QA, no válida)</span>' : ' (fuera de entrenamiento)'}`}
-        </span>
-        ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
+      <div class="pt-1 border-t border-slate-800/80 space-y-1 text-[9.5px]">
+        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+          <span class="font-mono text-slate-300">
+            ${hoIsValid
+              ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
+              : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong>${(hoBm && hoBm.evaluatedBuildings > 0) ? ' <span class="text-slate-500">(prueba interna QA, no válida)</span>' : ' (fuera de entrenamiento)'}`}
+          </span>
+          ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
+        </div>
+        <div class="flex items-center justify-between gap-1.5 flex-wrap">
+          <span class="font-mono text-slate-300">
+            🎯 Contacto Holdout: <strong class="${chReady ? 'text-emerald-300' : 'text-amber-300'}">${chCnt}/10</strong>${chReady ? ` · <span class="text-cyan-300">${chRangeTxt}</span>` : ' marcados · medición pendiente'}
+          </span>
+          ${chReady ? `<button type="button" onclick="HVACApp.runContactHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-teal-950/80 hover:bg-teal-800/70 border border-teal-500/40 text-teal-200 font-bold text-[9px]">${this._isRunningContactHoldout ? '⏳ Midiendo...' : '🧪 Medir contacto'}</button>` : ''}
+        </div>
       </div>
     `;
     return `
@@ -344,6 +357,35 @@ const HVACApp = {
       HVACMapManager._showToast('⚠️ Error evaluando Censo Holdout.');
     } finally {
       this._isRunningHoldout = false;
+      const m2 = document.getElementById('continuousHitRateMount');
+      if (m2) m2.innerHTML = this._renderContinuousHitRateHTML();
+    }
+  },
+
+  async runContactHoldoutBenchmarkNow() {
+    if (this._isRunningContactHoldout) return;
+    this._isRunningContactHoldout = true;
+    const mount = document.getElementById('continuousHitRateMount');
+    if (mount) mount.innerHTML = this._renderContinuousHitRateHTML();
+    try {
+      HVACMapManager._showToast('🧪 Evaluando Contacto Holdout (10 edificios, IC 95%)...');
+      const resp = await fetch('/api/holdout/contact-benchmark');
+      const data = await resp.json();
+      if (resp.ok && data.status === 'success') {
+        this._lastContactBenchmark = data;
+        await this.refreshActiveLearningStats();
+        if (data.precisionRangeText) {
+          HVACMapManager._showToast(`🎯 Contacto Holdout: ${data.precisionRangeText}`);
+        } else {
+          HVACMapManager._showToast(`🎯 Contacto Holdout: ${data.count || 0}/10 marcados.`);
+        }
+      } else {
+        HVACMapManager._showToast(data.message || '⚠️ Registra al menos 10 edificios en Contacto Holdout primero.');
+      }
+    } catch (e) {
+      HVACMapManager._showToast('⚠️ Error evaluando Contacto Holdout.');
+    } finally {
+      this._isRunningContactHoldout = false;
       const m2 = document.getElementById('continuousHitRateMount');
       if (m2) m2.innerHTML = this._renderContinuousHitRateHTML();
     }
