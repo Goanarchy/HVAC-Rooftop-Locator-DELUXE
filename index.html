@@ -4,31 +4,44 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#0B0E13">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.4.1-workflow-fix — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.0-instrument-panel — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
+    /* v1.5.0 — Instrument Panel: grafito + cobalto. El azul no compite con
+       success (verde), warning (ámbar) ni danger (coral). */
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            brand: {
-              500: '#10b981',
-              600: '#059669',
-              700: '#047857',
-            }
+            brand: { 100:'#D8E5FF', 200:'#B9CEFF', 300:'#93B2FB', 400:'#6E9BF5', 500:'#6E9BF5', 600:'#587FE0', 700:'#4366C4', 800:'#35509E', 900:'#2C4079', 950:'#18233F' },
+            slate: { 50:'#F2F4F7', 100:'#E6E8EB', 200:'#C7CDD6', 300:'#9AA3AE', 400:'#7A8696', 500:'#5A6A80', 600:'#46536A', 700:'#303B4C', 800:'#212A36', 900:'#171C24', 950:'#11151C' },
+            cyan:  { 100:'#D8E5FF', 200:'#B9CEFF', 300:'#93B2FB', 400:'#6E9BF5', 500:'#587FE0', 600:'#4366C4', 700:'#35509E', 800:'#2C4079', 900:'#24345E', 950:'#18233F' },
+            sky:   { 200:'#B9CEFF', 300:'#93B2FB', 400:'#6E9BF5', 500:'#587FE0', 600:'#4366C4', 700:'#35509E', 800:'#2C4079', 900:'#24345E', 950:'#18233F' },
+            indigo:{ 200:'#B9CEFF', 300:'#93B2FB', 400:'#6E9BF5', 500:'#587FE0', 600:'#4366C4', 700:'#35509E', 800:'#2C4079', 900:'#24345E', 950:'#18233F' },
+            blue:  { 400:'#6E9BF5' },
+            emerald:{ 100:'#C9F0DC', 200:'#9DE3BF', 300:'#6FD3A4', 400:'#4CC38A', 500:'#35AD77', 600:'#248C60', 700:'#1B6B4A', 800:'#164F38', 900:'#12382B', 950:'#0B241C' },
+            teal:  { 200:'#A8EADA', 300:'#7FDFCC', 400:'#5AD1C1', 500:'#3DB8A9', 800:'#1E5B56', 900:'#1A4642', 950:'#102D2A' },
+            amber: { 200:'#F8D694', 300:'#F2BE62', 400:'#E8B35C', 500:'#CE9740', 600:'#AD7A31', 700:'#875E29', 800:'#6A4A25', 900:'#573E22', 950:'#33220F' },
+            orange:{ 300:'#F2BE62', 400:'#E8B35C', 500:'#CE9740', 950:'#33220F' },
+            red:   { 300:'#F29191', 400:'#F07A7A', 500:'#D95F5F', 700:'#993A3A', 800:'#7B3232', 900:'#612C2C', 950:'#3A1818' },
+            rose:  { 200:'#F7C2C8', 300:'#F29AA4', 400:'#F07A7A', 500:'#D96672', 800:'#7B3440', 900:'#612E38', 950:'#3A1920' }
+          },
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace']
           }
         }
       }
-  }
+    }
   </script>
 
   <!-- Leaflet CSS & JS -->
@@ -36,22 +49,22 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- Custom App Styles -->
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=1.5">
 </head>
 
-<body class="bg-[#0b0f19] text-slate-100 antialiased overflow-hidden">
+<body class="bg-[#0B0E13] text-slate-100 antialiased overflow-hidden">
 
   <!-- Cabecera Principal -->
   <header class="app-header select-none">
     <div class="flex items-center gap-3">
       <div
-        class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-cyan-500 flex items-center justify-center text-lg shadow-lg shadow-emerald-900/40">
+        class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-700 to-brand-400 flex items-center justify-center text-lg shadow-lg shadow-cyan-900/40">
         ❄️
       </div>
       <div>
         <div class="flex items-center gap-2 whitespace-nowrap">
           <h1 class="text-base font-extrabold text-white tracking-tight">HVAC Rooftop Locator DELUXE</h1>
-          <span class="brand-badge hidden xl:inline-block">v1.0 • Somerset, NJ</span>
+          <span class="brand-badge hidden xl:inline-block">v1.5 • Instrument Panel · Somerset, NJ</span>
         </div>
         <p class="text-[11px] text-slate-400 whitespace-nowrap">Inspección Fotogramétrica Aérea & Detección de RTUs por
           Visión por Computadora</p>
@@ -78,7 +91,7 @@
       </button>
       <button
         onclick="HVACLeadExporter.exportBuildingsToCSV(HVACApp.filteredBuildings.length ? HVACApp.filteredBuildings : SOMERSET_BUILDINGS_DATABASE)"
-        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-900/40 transition flex items-center gap-1.5">
+        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-md shadow-cyan-900/40 transition flex items-center gap-1.5">
         <span>📊</span>
         <span class="hidden sm:inline">Exportar CSV</span>
       </button>
@@ -99,16 +112,16 @@
           <span class="search-icon">🔍</span>
           <input type="text" id="buildingSearchInput" placeholder="Buscar por empresa, dirección, tipo...">
         </div>
-        <button id="zonesBtnOpen" type="button" class="w-full mt-2 py-1.5 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[11px] font-bold border border-cyan-800/50 transition-colors">
+        <button id="zonesBtnOpen" type="button" class="sidebar-module-btn w-full mt-2 py-2 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[12px] font-bold border border-cyan-800/50 transition-colors">
           🔥 Radar de Zonas · ver dónde hay más equipos
         </button>
-        <button id="visualQaBtnOpen" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[11px] font-bold border border-emerald-800/50 transition-colors">
+        <button id="visualQaBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[12px] font-bold border border-emerald-800/50 transition-colors">
           🔬 Auditoría Visual · métricas externas
         </button>
-        <button id="workPanelBtnOpen" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[11px] font-bold border border-indigo-800/50 transition-colors">
+        <button id="workPanelBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[12px] font-bold border border-indigo-800/50 transition-colors">
           📁 Mis estudios · En trabajo / Procesados
         </button>
-        <button id="workQueueBtn" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[11px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
+        <button id="workQueueBtn" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[12px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
           📋 Cola de trabajo · sin procesar por potencial
         </button>
       </div>
@@ -313,9 +326,9 @@
 
         <button id="toolBtnSaveAudit" onclick="event.stopPropagation(); HVACApp.saveCurrentBuildingAudit()"
           class="tool-btn bg-cyan-600/30 text-cyan-200 hover:bg-cyan-600/50 border border-cyan-400/50 font-bold"
-          title="Guarda el edificio y contacto con tus círculos ✓ y entrena la IA">
+          title="Guarda la auditoría y entrena la IA. NO marca los 3 checks: para completar el estudio usa «Completar estudio» en el panel del edificio">
           <span>💾</span>
-          <span>Guardar</span>
+          <span>Auditoría + IA</span>
         </button>
 
         <div class="h-5 w-[1px] bg-slate-700 self-center"></div>
@@ -903,11 +916,11 @@
   <script src="js/tonnage_engine.js?v=3.9"></script>
   <script src="js/rtu_visual_guide.js?v=3.0"></script>
   <script src="js/lead_exporter.js?v=3.8"></script>
-  <script src="js/map.js?v=3.12"></script>
+  <script src="js/map.js?v=3.13"></script>
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.16"></script>
+  <script src="js/app.js?v=3.19"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>

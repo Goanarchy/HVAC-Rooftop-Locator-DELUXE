@@ -1786,27 +1786,29 @@ const HVACApp = {
         <h2 class="text-lg font-extrabold text-white mt-1.5 leading-snug">${b.name || 'Inmueble'}</h2>
         <p class="text-xs text-slate-400 mt-0.5">${b.address || 'Somerset Corridor'}, ${b.city || 'Somerset'}, ${b.state || 'NJ'} ${b.zip || '08873'}</p>
         <div class="grid grid-cols-3 gap-1.5 mt-2.5">
-          <button onclick="HVACApp.runFullBuildingScan()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40' : 'bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 border-emerald-500/40'} border flex items-center justify-center gap-1 transition-colors">
+          <button onclick="HVACApp.runFullBuildingScan()" class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border-cyan-500/40'} border flex items-center justify-center gap-1 transition-colors">
             <span>🔍</span>
             <span>${this.isFullScanning ? 'Escaneando...' : 'Escanear'}</span>
           </button>
-          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1 transition-colors">
+          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" title="Guarda la auditoría y entrena la IA. NO marca los 3 checks: para cerrar el estudio usa «Completar estudio»." class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1 transition-colors">
             <span>💾</span>
-            <span>${isHoldoutB ? 'Guardar Patrón' : 'Guardar & IA'}</span>
+            <span>${isHoldoutB ? 'Guardar Patrón' : 'Auditoría + IA'}</span>
           </button>
-          <button onclick="HVACApp.toggleCurrentBuildingHoldout()" class="py-1.5 px-2 rounded-lg text-[10.5px] font-bold border ${holdoutBtnCls} flex items-center justify-center gap-1 transition-colors" title="Congelar como edificio patrón Holdout para medir Recall real sin entrenar sobre él">
+          <button onclick="HVACApp.toggleCurrentBuildingHoldout()" class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border ${holdoutBtnCls} flex items-center justify-center gap-1 transition-colors" title="Congelar como edificio patrón Holdout para medir Recall real sin entrenar sobre él">
             <span>${isHoldoutB ? '🔒' : '🎯'}</span>
             <span>${isHoldoutB ? 'Holdout ✓' : 'Holdout'}</span>
           </button>
         </div>
-        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 py-1.5 px-2 rounded-lg text-[10.5px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-200 border-cyan-500/40' : 'bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border-emerald-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
+        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' : 'bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 border-cyan-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
           <span>${b.countConfirmed ? '✔' : '✅'}</span>
           <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${drawerCircleCount})`}</span>
         </button>
-        <div class="mt-1.5 grid grid-cols-3 gap-1.5">${this._renderWorkflowCheckButtonsHTML(b)}</div>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
       </div>
+
+      <!-- v1.5.0: el flujo de trabajo va primero, con progreso y siguiente paso -->
+      ${this._renderWorkflowSectionHTML(b)}
 
       <!-- Métricas Clave de Negocio -->
       <div class="drawer-section">
@@ -2058,7 +2060,7 @@ const HVACApp = {
         `;
       })()}
 
-      ${this._renderWorkflowSectionHTML(b)}
+      <!-- El flujo de trabajo se renderiza justo después de la cabecera (v1.5.0) -->
 
       <!-- Acciones y Exportaciones -->
       <div class="drawer-section">
@@ -2604,10 +2606,53 @@ const HVACApp = {
       ['photos', '3 Fotos', '📸']
     ].map(([key, label, icon]) => {
       const on = checks[key].approved;
-      return `<button onclick="HVACApp.toggleWorkflowCheck('${key}')" title="Aprueba manualmente: ${label}. No bloquea ningún dato y no entrena IA." class="py-1 px-1 rounded border text-[9px] font-bold transition-colors ${on
+      return `<button onclick="HVACApp.toggleWorkflowCheck('${key}')" title="Aprobación manual: ${label}. No bloquea ningún dato y no entrena IA." class="workflow-check-btn min-h-[44px] px-2 py-1.5 rounded-lg border text-[12px] font-bold transition-colors ${on
         ? 'bg-emerald-600/25 text-emerald-300 border-emerald-500/50'
-        : 'bg-slate-800/70 text-slate-400 border-slate-700 hover:text-slate-200'}">${on ? '☑' : '☐'} ${icon} ${label}</button>`;
+        : 'bg-slate-800/70 text-slate-300 border-slate-700 hover:text-white'}">${on ? '☑' : '☐'} ${icon} ${label}</button>`;
     }).join('');
+  },
+
+  /* v1.5.0 · Siguiente paso visible: progreso numérico 01/03 + acción sugerida.
+     Es solo guía: no bloquea campos, no aprueba checks y no entrena IA. */
+  _renderWorkflowProgressHTML(b) {
+    const checks = this._normalizeWorkflowChecks(b && b.workflowChecks);
+    const n = ['count', 'contact', 'photos'].filter(k => checks[k].approved).length;
+    const pe = this._normalizePhotoEvidence(b && b.photoEvidence);
+    const streetUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
+    const circles = this.countRooftopCircles(b);
+    let step;
+    if (n === 3) {
+      step = { label: '3/3 aprobados. Guarda el expediente para cerrar el estudio; la IA sigue sin entrenarse.', action: 'HVACApp.completeStudy()', text: '✅ Completar estudio' };
+    } else if (!checks.count.approved) {
+      step = b.countConfirmed
+        ? { label: `Conteo listo (${b.confirmedCount != null ? b.confirmedCount : circles}). Verifica y aprueba el check 1.`, action: "HVACApp.toggleWorkflowCheck('count')", text: '☑ Aprobar 1 Conteo' }
+        : { label: `Confirma el conteo de ${circles} círculos verdes y después aprueba el check 1.`, action: 'HVACApp.confirmBuildingCount()', text: '✅ Confirmar conteo' };
+    } else if (!checks.contact.approved) {
+      step = { label: 'Completa teléfono/email o la fuente abajo y aprueba el check 2.', action: "HVACApp.toggleWorkflowCheck('contact')", text: '☑ Aprobar 2 Contacto' };
+    } else {
+      const missing = Math.max(0, 5 - pe.photos.length);
+      const detail = missing > 0 ? `Faltan ${missing} URL(s) de foto` : (!streetUrl ? 'Falta el enlace de Street View' : 'Fotos listas');
+      step = { label: `${detail}. Pega 5 URLs distintas + Street View y aprueba el check 3.`, action: "HVACApp.toggleWorkflowCheck('photos')", text: '☑ Aprobar 3 Fotos' };
+    }
+    const labels = ['1 Conteo', '2 Contacto', '3 Fotos'];
+    const keys = ['count', 'contact', 'photos'];
+    const segs = keys.map((k, i) => {
+      const cls = checks[k].approved ? 'done' : (i === n ? 'current' : '');
+      return `<div class="wf-progress-segment ${cls}"><span>${checks[k].approved ? '✓' : String(i + 1).padStart(2, '0')}</span><span>${labels[i]}</span></div>`;
+    }).join('');
+    return `
+      <div class="wf-progress-card">
+        <div class="wf-progress-head">
+          <span>🧭 Siguiente paso · ${b.processed ? '✅ Procesado' : '🔧 En trabajo'}</span>
+          <span class="wf-progress-count">${n}/3 · ${Math.round(n / 3 * 100)}%</span>
+        </div>
+        <div class="wf-progress-segments">${segs}</div>
+        <div class="wf-next-step">
+          <span class="wf-next-step-label">${step.label}</span>
+          <button onclick="${step.action}" class="wf-next-step-btn">${step.text}</button>
+        </div>
+      </div>
+    `;
   },
 
   _collectWorkflowPayload(checkOverrides) {
@@ -2686,6 +2731,26 @@ const HVACApp = {
     }
   },
 
+  /* v1.5.0 · Cierre único del estudio: guarda el expediente de los 3 checks.
+     Nunca entrena IA, nunca toca holdout/contacto automático ni calcula dinero. */
+  async completeStudy() {
+    if (!this.currentBuilding) return;
+    try {
+      const data = await this._postWorkflowState(this._collectWorkflowPayload({}));
+      if (!data) return;
+      const checks = this._normalizeWorkflowChecks(data.checks);
+      if (data.approvedChecks === 3) {
+        HVACMapManager._showToast('✅ Estudio completado · 3/3 checks · IA sin entrenar');
+      } else {
+        const nombres = { count: '1 Conteo', contact: '2 Contacto', photos: '3 Fotos' };
+        const faltan = ['count', 'contact', 'photos'].filter(k => !checks[k].approved).map(k => nombres[k]);
+        HVACMapManager._showToast(`💾 Estudio guardado · ${data.approvedChecks}/3. Faltan: ${faltan.join(', ')} · IA sin entrenar`);
+      }
+    } catch (e) {
+      HVACMapManager._showToast(`⚠️ No se pudo completar el estudio: ${e.message}`);
+    }
+  },
+
   async toggleWorkflowCheck(key) {
     const b = this.currentBuilding;
     if (!b || !['count', 'contact', 'photos'].includes(key)) return;
@@ -2732,29 +2797,29 @@ const HVACApp = {
   },
 
   _renderWorkflowSectionHTML(b) {
-    const wf = this._normalizeWorkflowChecks(b.workflowChecks);
     const pe = this._normalizePhotoEvidence(b.photoEvidence);
     const d = b.commercialDossier || {};
     const c = b.contact || {};
     const e = this._wfEsc;
     const n = this._workflowApprovedCount(b);
-    const input = (id, label, value, placeholder = '') => `<label class="block text-[9px] text-slate-500 uppercase">${label}<input id="${id}" type="text" value="${e(value)}" placeholder="${e(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600"></label>`;
-    const area = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[9px] text-slate-500 uppercase">${label}<textarea id="${id}" rows="${rows}" placeholder="${e(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">${e(value)}</textarea></label>`;
+    const input = (id, label, value, placeholder = '') => `<label class="block text-[11px] text-slate-400 uppercase font-semibold">${label}<input id="${id}" type="text" value="${e(value)}" placeholder="${e(placeholder)}" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600"></label>`;
+    const area = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[11px] text-slate-400 uppercase font-semibold">${label}<textarea id="${id}" rows="${rows}" placeholder="${e(placeholder)}" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600">${e(value)}</textarea></label>`;
     const snap = b.evidenceSnapshot || {};
     const appNotesAuto = `Conteo círculos: ${this.countRooftopCircles(b)} · Evidencia: ${snap.tileSource || 'N/D'} · ${snap.scannedAtIso || 'sin fecha'} · Capacidad: ${(b.hvacSummary || {}).capacityText || (b.hvacSummary || {}).capacityMethod || 'sin medir'}`;
     const streetUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
     const photoOk = pe.photos.length >= 5 && !!streetUrl;
     return `
-      <div class="drawer-section">
+      <div class="drawer-section wf-section">
         <div class="section-title">
-          <span>🧾 Flujo de trabajo · 3 checks manuales</span>
-          <span class="text-[10px] font-bold ${b.processed ? 'text-emerald-300' : 'text-amber-300'}">${b.processed ? '✅ Procesado (3/3)' : `🔧 En trabajo (${n}/3)`}</span>
+          <span>🧾 Flujo de trabajo · 3 aprobaciones manuales</span>
+          <span class="text-[11px] font-bold ${b.processed ? 'text-emerald-300' : 'text-amber-300'}">${b.processed ? '✅ Procesado (3/3)' : `🔧 En trabajo (${n}/3)`}</span>
         </div>
-        <div class="grid grid-cols-3 gap-1.5">${this._renderWorkflowCheckButtonsHTML(b)}</div>
-        <p class="text-[9px] text-slate-500 mt-1.5 leading-tight">Tú apruebas cada check. Ningún dato queda bloqueado: solo cambia la categoría. Para aprobar fotos se requieren 5 URLs distintas y el enlace de Street View. Guardar aquí no entrena IA (para eso existe «Guardar & IA»).</p>
+        ${this._renderWorkflowProgressHTML(b)}
+        <div class="wf-checks-row">${this._renderWorkflowCheckButtonsHTML(b)}</div>
+        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">Tú apruebas cada check; ningún dato queda bloqueado y esto no entrena IA. Fotos exige 5 URLs http(s) distintas + Street View. «Auditoría + IA» es una acción aparte.</p>
 
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[9px] font-bold text-cyan-300">2 · Información de contacto (editable con fuentes propias)</div>
+          <div class="text-[11px] font-bold text-cyan-300">2 · Información de contacto (editable con fuentes propias)</div>
           <div class="grid grid-cols-2 gap-1.5">
             ${input('wfPhone', 'Teléfono', c.phone || '', 'Teléfono o «no listado»')}
             ${input('wfEmail', 'Email', c.email || '', 'name@company.com')}
@@ -2767,17 +2832,17 @@ const HVACApp = {
         </div>
 
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[9px] font-bold text-cyan-300">3 · Dirección, fotos y Street View</div>
+          <div class="text-[11px] font-bold text-cyan-300">3 · Dirección, fotos y Street View</div>
           ${input('wfAddress', 'Dirección', b.address || '', 'Dirección completa')}
           ${input('wfStreet', 'Enlace Google Street View', streetUrl, 'https://maps.google.com/maps?q=...&layer=c')}
           ${area('wfPhotos', 'Fotos (una URL por línea, mínimo 5 distintas)', pe.photos.join('\n'), 4, 'https://.../foto1.jpg')}
-          <div class="text-[9px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${streetUrl ? (pe.streetViewUrl ? 'guardado' : 'sugerido por coordenadas') : 'sin coordenadas'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
+          <div class="text-[11px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${streetUrl ? (pe.streetViewUrl ? 'guardado' : 'sugerido por coordenadas') : 'sin coordenadas'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
         </div>
 
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[9px] font-bold text-cyan-300">Expediente comercial trazable (sin precios calculados)</div>
-          <label class="block text-[9px] text-slate-500 uppercase">Origen de los datos
-            <select id="wfDataOrigin" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">
+          <div class="text-[11px] font-bold text-cyan-300">Expediente comercial trazable (sin precios calculados)</div>
+          <label class="block text-[11px] text-slate-400 uppercase font-semibold">Origen de los datos
+            <select id="wfDataOrigin" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600">
               <option value="app" ${d.dataOrigin === 'app' ? 'selected' : ''}>App + verificación en campo</option>
               <option value="mixta" ${d.dataOrigin === 'mixta' ? 'selected' : ''}>Mixta (app + investigación propia)</option>
               <option value="investigacion_propia" ${d.dataOrigin === 'investigacion_propia' ? 'selected' : ''}>Investigación propia</option>
@@ -2787,10 +2852,10 @@ const HVACApp = {
           ${area('wfOwnResearch', 'Investigación propia / fuentes adicionales', d.ownResearch || '', 3, 'Datos conseguidos fuera de la app, con su fuente')}
           ${area('wfClientSummary', 'Resumen para el cliente (redactado por ti)', d.clientSummary || '', 3, 'Ej.: este edificio tiene X equipos con esta evidencia; el resto lo completé con mi investigación')}
           <div class="flex gap-1.5">
-            <button onclick="HVACApp.saveWorkflowState()" class="flex-1 py-1.5 rounded-lg bg-emerald-700/45 hover:bg-emerald-700/70 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">💾 Guardar flujo</button>
-            <button onclick="HVACApp.copyCommercialDossier()" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-bold border border-slate-700">📋 Copiar expediente</button>
+            <button onclick="HVACApp.completeStudy()" title="Guarda los 3 checks y el expediente. No entrena IA. Si faltan checks, lo indica sin bloquear nada." class="flex-1 min-h-[44px] rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[12px] font-bold">✅ Completar estudio</button>
+            <button onclick="HVACApp.copyCommercialDossier()" class="flex-1 min-h-[44px] rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[12px] font-bold border border-slate-700">📋 Copiar expediente</button>
           </div>
-          <div class="text-[8px] text-slate-600 leading-tight">La app nunca calcula precio, PM, tonelaje ni precisión total. Los rangos por huella son proxy BETA (N3).</div>
+          <div class="text-[10px] text-slate-500 leading-tight mt-1.5">La app no calcula precio, PM ni precisión total. Capacidades: rango aproximado (proxy BETA · N3).</div>
         </div>
       </div>
     `;
@@ -3351,13 +3416,13 @@ const HVACApp = {
       },
       3: {
         badge: "PASO 3 DE 4 • AUDITORÍA EN ZOOM 21",
-        title: "3. Escanea, acerca en Zoom 21 y valida con ✓ / ✕",
-        text: "Pulsa <strong>2. 🔍 Escanear</strong> para obtener contacto completo del edificio y detectar unidades tipo paquete. Haz clic sobre cualquier círculo verde para acercarte en Zoom 21: pulsa <strong>✓</strong> para confirmar, <strong>✕</strong> para enseñarle a la IA qué sombras/tragaluces ignorar, o <strong>3. ⭕ + Círculo</strong> para agregar equipos faltantes."
+        title: "3. Escanea, confirma el conteo y valida con ✓ / ✕",
+        text: "Pulsa <strong>🔍 Escanear</strong> para obtener contacto y detectar unidades tipo paquete. Haz clic en cada círculo verde para acercarte en Zoom 21: <strong>✓</strong> confirma, <strong>✕</strong> enseña a la IA qué ignorar, <strong>⭕ + Círculo</strong> agrega equipos. Después pulsa <strong>Confirmar conteo automático</strong>."
       },
       4: {
-        badge: "PASO 4 DE 4 • GUARDAR Y APRENDER",
-        title: "4. Pulsa 💾 Guardar para entrenar la IA y conservar tu progreso",
-        text: "Al pulsar <strong>4. 💾 Guardar</strong>, la herramienta guarda el edificio y el contacto, y entrena inmediatamente la IA con todos tus círculos positivos para mejorar automáticamente los próximos escaneos."
+        badge: "PASO 4 DE 4 • CERRAR EL ESTUDIO",
+        title: "4. Aprueba los 3 checks y pulsa ✅ Completar estudio",
+        text: "El panel del edificio abre primero con <strong>🧭 Siguiente paso</strong>: aprueba a mano <strong>1 Conteo · 2 Contacto · 3 Fotos</strong> (5 URLs + Street View) y pulsa <strong>✅ Completar estudio</strong>. <strong>💾 Auditoría + IA</strong> es una acción independiente que entrena el modelo; no marca checks ni calcula dinero."
       }
     };
 
