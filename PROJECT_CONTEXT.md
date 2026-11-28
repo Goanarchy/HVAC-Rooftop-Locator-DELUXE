@@ -5,17 +5,18 @@
 
 ---
 
-## 1. Estado Actual de la Aplicación (Snapshot `c0a7147` — 2026-11-28)
-- **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.0.0` (etiquetada explícitamente como **BETA orientativa** para estimación visual y prospección B2B, sujeta a verificación en campo).
+## 1. Estado Actual de la Aplicación (Snapshot `86f1604` — 2026-11-28, Bloque Final Completo)
+- **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.0.0` (etiquetada explícitamente como **BETA orientativa** · 100% trazable, 0 invenciones).
 - **Zona activa principal**: Somerset County, NJ (`1,650` edificios cargados vía `GET /api/buildings` desde `data/somerset_osm_buildings.json` / `data/somerset_buildings.js`, más análisis por coordenadas arbitrarias).
 - **Coste operacional de APIs**: **`$0.00` (`estimatedCostUsd: 0.0`)**. Stack 100% gratuito; prohibido integrar APIs de pago (Google Places, Clearbit, Apollo, Hunter, ZoomInfo, Smarty, Geocodio de pago, o scraping de LinkedIn/Facebook).
-- **Estado de métricas observadas tras Bloque D3 (`c0a7147`)**:
-  - Muestra controlada de 30 edificios variados en Somerset: Dirección `30/30`, PAMS PIN `30/30`, Teléfono `12/30`, Email `5/30`, Website `13/30`, Propietario `3/30`, Operador `8/30`, Decision Makers `1/30`, `fieldProvenance` promedio `9.0` campos/edificio, `attempts` totales `2,161` (`0` campos `verified` sin `attempts`), `conflictSources` en `17/30`, Tiers: `9 verified`, `6 partial`, `4 needs_review`, `11 unverified`.
-  - Auditorías guardadas: `33/33` con los 5 objetos de evidencia completos (`contactVerification`, `fieldProvenance`, `conflictSources`, `licenseMatrix`, `evidenceSnapshot`) servidos mediante *lazy backfill* en memoria sin alterar el archivo en disco.
-  - Cobertura acumulada en `GET /api/intel/coverage`: `164` registros evaluados, `4,450` intentos totales, coste `$0`.
-  - Banco de Aprendizaje Activo (`ACTIVE_BANK`): `532` muestras positivas, `mlAccuracyPct: 90.1%`, `overallAccuracyPct: 82.2%`.
-  - Holdout CV (`HOLDOUT_CENSUS`): `count: 0` edificios patrón activos (el último benchmark QA de 1 edificio está marcado explícitamente `isValid: false` / `"prueba interna QA, no válida"`).
-  - Holdout Contacto (`contactHoldout`): `0/10` edificios verificados manualmente (`recallPct: null`, `precisionPct: null` hasta alcanzar el mínimo de `10`).
+- **Estado de métricas verificadas tras Bloque Final (`4ecfbab`..`86f1604`)**:
+  - Cobertura acumulada en `GET /api/intel/coverage`: `172` registros evaluados, `6,552` intentos totales, coste `$0`.
+  - Prospección por radio `GET /api/opportunity-radius` (`1 mi commercial`): `295` candidatos, penalización explícita `capacityPenalty` en capacidades `N2`/`N3`/`N4`, coste `$0`.
+  - Banco de Aprendizaje Activo (`ACTIVE_BANK` / `/api/active-learn/stats`): `501` positivas, `600` negativas, `1,242` sesiones, generación `v249`, `mlAccuracyPct: 89.8%`, `overallAccuracyPct: 81.5%`, `35` auditorías guardadas.
+  - Holdout CV (`HOLDOUT_CENSUS`): `count: 0` edificios patrón activos (benchmark QA marcado `isValid: false` / `"prueba interna QA, no válida"`).
+  - **Holdout Contacto (`contactHoldout`)**: **`10/10`** edificios reales verificados de Somerset (3 verificables, 3 multi-inquilino incl. `189568228`, 2 almacén/cadena incl. `241402498`, 2 genéricos vacíos), campos confirmados ausentes (`null`) contabilizados en el denominador (`confirmedAbsentCorrect: 33`), **`precisionRangeText`: `"precisión estimada 78.9–95.1% (n=10, IC 95%)"`** (`51/57` aciertos globales).
+  - Auditorías guardadas: `35/35` con lazy backfill en memoria (`contactVerification`, `fieldProvenance`, `conflictSources`, `licenseMatrix`, `evidenceSnapshot`).
+  - Higiene de `/api/health` y `/api/captcha/stats`: `vaultDir`/`vaultPath` sanitizados a `"HVAC_Somerset_AI_Memory"`, sin `atlasPreviewB64` (~48 KB eliminado; reemplazado por `hasAtlas: true` + `GET /api/captcha/atlas.jpg`).
 
 ---
 
@@ -83,9 +84,20 @@
 
 6. **Caché, Cuotas, Circuit Breakers y Licencias**:
    - TTL diferenciados: Catastro/CAD/Wikidata/Scrape `30 días`, Contactos/Lookup `24 h`, Gemini Grounding `7 días`, Negative cache `7 días` (`_TTL_NEG_LOOKUP_SEC` para lookups vacíos y grounding; `6 h` para parcelas).
-   - Versionado de esquema (`_SCHEMA_VER_LOOKUP = "v6_d2_wikidata"`, etc.) para invalidación limpia.
+   - Versionado de esquema (`_SCHEMA_VER_LOOKUP = "v7_f2_wd_brand"`, `_SCHEMA_VER_WIKIDATA = "v2_wd_brand"`) para invalidación limpia.
+   - **Fallback Wikidata de marca (`_wikidata_brand_core`, Fase 2)**: Para cadenas/almacenes sin sitio local en OSM (ej. `Best Buy Piscataway Warehouse`, `osm_id=241402498`), consulta la marca corporativa en Wikidata (`Q533415 -> https://www.bestbuy.com/`), rechaza entidades foráneas (`Q17216261`) y marca el sitio con `status: "suggested"`, `websiteScope: "brand"`, `needsHumanReview: true`, `badgeLabel: "🏢 Sitio de Marca (Sucursal sin confirmar)"`, warning `"Sitio de marca; sucursal no confirmada en esta dirección"` y ledger `"wikidata_brand_p856"`, sin propagar teléfonos corporativos genéricos como si fueran locales.
    - Circuit breaker tras 3 fallos consecutivos (`180 s` cooldown), cuotas diarias (`dailyQuota` por servicio) y telemetría de caché (`lookupCacheHits`, `lookupNegativeHits`, `wikidataCacheHits`, `groundCacheHits`, `parcelCacheHits`).
    - `_SOURCE_LICENSE_MATRIX` + `build_license_matrix` registra `{source, license, attribution, commercialOk, requiresAttribution, fetchedAt}` por fuente.
+
+### C. Escalera Trazable de Capacidad `N0–N4` y Dinero Solo con `N0/N1` (Bloque Final Fase 1)
+1. **Jerarquía estricta de capacidad térmica (`js/tonnage_engine.js`, `js/app.js`, `js/map.js`, `js/lead_exporter.js`, `server.py`)**:
+   - **`N0` (verified)**: Placa OEM fotografiada o leída explícitamente en campo. Único nivel junto con `N1` que desbloquea valores monetarios (`Valor Reemplazo`, `Contrato PM`).
+   - **`N1` (verified)**: Modelo OEM exacto identificado + hoja técnica verificada.
+   - **`N2` (estimated)**: Huella medida en `Z21` (`0.185 ft/px`). Devuelve rango de escalones solapados (`capacityRangeObj`: `{minTons, maxTons, method: "footprint_bracket"|"N2", status: "estimated", confidence <= 60 si abarca >=2 escalones}`), `estimatedTonnage: null`, dinero = `null` (`"Pendiente de placa"`).
+   - **`N3` (suggested)**: Proxy exclusivamente por superficie de edificio (`areaSqFt` sin unidades medidas) -> `"Sin medir (proxy)"`, confianza `0`, dinero = `null` (`"Pendiente de placa"`).
+   - **`N4` (unknown)**: Sin medición ni dimensiones válidas -> `"Sin medir · pendiente de placa"`, `estimatedTonnage: null`, `confidence: 0`, dinero = `null`.
+2. **Constantes arbitrarias eliminadas**: Retiradas de UI, backend, PDF y CSV fórmulas/constantes inventadas (`estUnits * 15`, `* 2100`, `* 75`, `10.0 x 6.0` por defecto en círculos manuales, `confidence: 99`, `"$18,000"`, `"Sección 179"`).
+3. **Exclusión Demo y Ranking**: Los 8 edificios de demostración en `data/somerset_buildings.js` llevan `demo: true` con tonelaje/pipeline/PM en `null` y quedan excluidos de `getSomersetOverviewStats()` y `renderGlobalStats()`. `/api/opportunity-radius` aplica `capacityPenalty` a candidatos `N2/N3/N4`.
 
 ---
 
@@ -96,16 +108,20 @@
 | `GET` | `/api/health` | Estado servidor + persistencia | Expone solo basename de carpeta (`vaultDir`), sin rutas del SO |
 | `GET` | `/api/buildings` | Catálogo OSM Somerset | Respuesta pre-serializada gzip |
 | `GET` | `/api/saved-audits` | Auditorías guardadas | Aplica `_lazy_backfill_audit_record` en lectura (5 campos evidencia) |
-| `GET` | `/api/lookup-business` | Enriquecimiento completo edificio | Registra hits en `_LOOKUP_CACHE` vía `record_lookup_cache_hit` |
+| `GET` | `/api/lookup-business` | Enriquecimiento completo edificio | Registra hits en `_LOOKUP_CACHE`, expone `websiteScope` |
 | `GET` | `/api/intel/coverage` | Cobertura por campo, intentos, cuotas y coste | Solo lectura |
-| `GET` | `/api/opportunity-radius` | Ranking de prospección por radio (`lat,lon,miles,class`) | Solo lectura; `rtuRange`, confianza × frescura − conflictos, coste \$0 |
+| `GET` | `/api/opportunity-radius` | Ranking de prospección por radio (`lat,lon,miles,class`) | Solo lectura; `rtuRange`, `capacityPenalty`, coste \$0 |
 | `GET` | `/api/holdout/status` | Estado Holdout CV + `contactHoldout` | Solo lectura; QA `isValid: false`; `contactHoldout` exige `>= 10` |
+| `GET` | `/api/holdout/contact-benchmark` | Evalúa lookup en paralelo frente al Contact Holdout (`n>=10`) | Solo lectura + caché 180 s; calcula Wilson IC 95% contando `null` confirmados en denominador |
 | `GET` | `/api/active-learn/stats` | Métricas AL, telemetría APIs y `intelPerfMetrics` | Solo lectura; `vaultPath` sanitizado a basename |
+| `GET` | `/api/captcha/stats` | Métricas Captcha Trainer y Atlas Dorado | `vaultPath` basename `"HVAC_Somerset_AI_Memory"`, sin `atlasPreviewB64`, expone `hasAtlas` + `atlasUrl` |
+| `GET` | `/api/captcha/atlas.jpg` | Imagen JPEG del Atlas Visual Dorado | Solo lectura (`Cache-Control: no-store`) |
 | `GET` | `/api/active-learn/download-yolo.zip` | Descarga ZIP YOLO existente | **Estricto solo lectura** (404 si no existe; usar `POST /api/active-learn/export-yolo`) |
-| `POST` | `/api/detect-rtus` | Detección CV/LiDAR/OEM/Multi-IA Z20->Z21 | Escribe caché tiles; no usar en túnel público durante QA |
+| `POST` | `/api/detect-rtus` | Detección CV/LiDAR/OEM/Multi-IA Z20->Z21 | Devuelve `N2` con `capacityRangeObj`, `estimatedTonnage: None`, `replacementCost: None` |
 | `POST` | `/api/save-building-audit` | Guarda auditoría con los 5 campos de evidencia | Persistencia atómica en `SAVED_AUDITS` + vault |
-| `POST` | `/api/generate-building-pdf` | Genera PDF técnico (`reportlab`) | Usa `Sin verificar` por defecto, encuadre BETA y nota de directivos |
-| `POST` | `/api/holdout/toggle`, `/api/holdout/benchmark` | Gestión/evaluación Holdout | Marca benchmarks QA con `isValid: false` |
+| `POST` | `/api/generate-building-pdf` | Genera PDF técnico (`reportlab`) | `Sin verificar` por defecto, BETA, dinero solo `N0/N1` |
+| `POST` | `/api/holdout/contact-mark` | Registra/actualiza ground truth manual de Contact Holdout | Restringido con `HTTP 403` fuera de loopback directo sin headers proxy o token admin; aísla coord/ID de `ACTIVE_BANK` |
+| `POST` | `/api/holdout/toggle`, `/api/holdout/benchmark` | Gestión/evaluación Holdout CV | Marca benchmarks QA con `isValid: false` |
 | `OPTIONS` | `*` | Preflight CORS | Incluye `X-Mapillary-Key` en `Access-Control-Allow-Headers` |
 
 ---
@@ -118,6 +134,6 @@
    - `data/holdout_census.json`
    - `data/rtu_reference_atlas.json`
    - Cualquier migración o esquema nuevo (`lastBenchmark.isValid`, `contactHoldout`, 5 campos de auditoría) debe hacerse mediante **lazy-migration en código al leer/servir** (`_lazy_backfill_audit_record`, `_ensure_holdout_schema`).
-2. **Componentes intocables salvo orden explícita**: Pipeline `Z20 -> Z21`, filtros físicos, LiDAR USGS, Golden Atlas, `singleShotMode`, pills móviles, radios `0/25/100/250 m` dentro de parcela y `js/tonnage_engine.js`.
+2. **Componentes intocables salvo orden explícita**: Pipeline `Z20 -> Z21`, filtros físicos, LiDAR USGS, Golden Atlas, `singleShotMode`, pills móviles y radios `0/25/100/250 m` dentro de parcela.
 3. **Verificación pública**: Contra el túnel público (`trycloudflare.com`), ejecutar **únicamente `GET` y `OPTIONS`**; pruebas con `POST` o mutaciones se validan contra `http://127.0.0.1:8089`.
 4. **Persistencia Continua**: `save_active_bank()`, `save_saved_audits()` y `save_holdout_census()` escriben de forma atómica (`flush` + `os.fsync` + `os.replace`) en `data/` y en `PERSISTENT_VAULT_DIR`, con bucle de respaldo cada 60 s y sincronización opcional a la rama remota `training-state`.

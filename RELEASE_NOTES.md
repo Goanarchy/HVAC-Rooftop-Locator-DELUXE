@@ -1,12 +1,28 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`c0a7147`)  
-**Versión:** `1.0.0` (Edición DELUXE — **BETA orientativa**)  
+**Última actualización:** 2026-11-28 (`86f1604` + docs)  
+**Versión:** `1.0.0` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)  
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Bloque Final — Fases 0 a 5] Capacidad Trazable, Wikidata Marca, Contact Holdout 10/10 e Higiene (`4ecfbab`..`86f1604` — 2026-11-28)
+- **Fase 1 (`4ecfbab`) — Capacidad trazable `N0–N4` y 0 constantes inventadas**:
+  - Escalera estricta `N0` (placa) -> `N1` (modelo OEM) -> `N2` (rango de escalones por huella `Z21`) -> `N3` (proxy de área) -> `N4` (`Sin medir · pendiente de placa`).
+  - Dinero (`Valor Reemplazo`, `Contrato PM`) restringido exclusivamente a `N0`/`N1`; `N2`/`N3`/`N4` devuelven `null` / `"Pendiente de placa"`.
+  - Eliminadas constantes arbitrarias (`estUnits * 15`, `* 2100`, `* 75`, `10x6`, `confidence: 99`, `"$18,000"`, `"Sección 179"`) en [`js/tonnage_engine.js`](./js/tonnage_engine.js), [`js/app.js`](./js/app.js), [`js/map.js`](./js/map.js), [`js/lead_exporter.js`](./js/lead_exporter.js) y [`server.py`](./server.py).
+  - Marcados 8/8 registros demo en [`data/somerset_buildings.js`](./data/somerset_buildings.js) (`demo: true`) y excluidos de métricas globales; `capacityPenalty` añadido a `GET /api/opportunity-radius`; columnas CSV `Metodo_Capacidad,Rango_TR,Confianza_Capacidad,Estado_Capacidad`.
+- **Fase 2 (`c89f18d`) — Wikidata de marca sugerida (`v2_wd_brand` / `v7_f2_wd_brand`)**:
+  - [`property_intel.py`](./property_intel.py) incorpora `_wikidata_brand_core` para recuperar `P856` corporativo cuando falta sitio local (`Best Buy Piscataway Warehouse`, `osm_id=241402498` -> `Q533415 -> https://www.bestbuy.com/`), rechazando entidades foráneas (`Q17216261`) y marcando `websiteScope: "brand"`, `status: "suggested"`, `needsHumanReview: true`, `badgeLabel: "🏢 Sitio de Marca (Sucursal sin confirmar)"`, warning explícito y ledger `"wikidata_brand_p856"`.
+- **Fase 3 (`65cf3f4`) — Contact Holdout medible `10/10`**:
+  - `POST /api/holdout/contact-mark` restringido por IP loopback/sin proxy o token admin (`HTTP 403` fuera de entorno local) y aislado del `ACTIVE_BANK` vía `_is_holdout_building`.
+  - `GET /api/holdout/contact-benchmark` evalúa los 10 edificios en paralelo (`ThreadPoolExecutor`) con caché en memoria (180 s), contabilizando `null` confirmados en denominador y calculando Wilson IC 95% (`"precisión estimada 78.9–95.1% (n=10, IC 95%)"` sobre 10 edificios reales: 3 verificables, 3 multi-inquilino, 2 almacén/cadena y 2 genéricos vacíos).
+  - UI móvil/desktop en [`js/app.js`](./js/app.js) con indicador `Contacto Holdout: 10/10` y botón `"🧪 Medir contacto"`.
+- **Fase 4 (`86f1604`) — Higiene de `/api/captcha/stats`**:
+  - `vaultPath` reducido a basename `"HVAC_Somerset_AI_Memory"` (sin rutas absolutas del SO).
+  - Eliminado `atlasPreviewB64` (~48 KB) de `/api/captcha/stats`, reemplazado por `hasAtlas: true` + `atlasUrl: "/api/captcha/atlas.jpg"` servido por `GET /api/captcha/atlas.jpg` y consumido por [`js/captcha_trainer.js`](./js/captcha_trainer.js).
 
 ### [Bloque D3] Producto, Ranking de Oportunidad e Higiene (`c0a7147` — 2026-11-28)
 - **Encuadre honesto BETA**: Eliminado `"la precisión roza el 100%"` en [`index.html`](./index.html); incorporado etiquetado `BETA · rango estimado · verificación en campo pendiente` en modal Multi-IA, drawer ([`js/app.js`](./js/app.js)), encabezado PDF ([`server.py`](./server.py)) y CSV CRM ([`js/lead_exporter.js`](./js/lead_exporter.js)).
