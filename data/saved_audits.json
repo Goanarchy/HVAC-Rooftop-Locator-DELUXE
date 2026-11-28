@@ -28885,10 +28885,10 @@
       "roofAreaSqFt": 89071
     },
     "hvacSummary": {
-      "totalUnits": 38,
-      "totalTonnage": 882.5,
-      "estimatedPipelineValue": 1909700,
-      "annualMaintenanceContractEst": 72820,
+      "totalUnits": 39,
+      "totalTonnage": 895,
+      "estimatedPipelineValue": 1938200,
+      "annualMaintenanceContractEst": 73920,
       "pendingCVScan": false
     },
     "imageTelemetry": {
@@ -31796,6 +31796,119 @@
         }
       },
       {
+        "id": "RTU-27",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-27 (8.8' \u00d7 6.8', 3F)",
+        "brand": "Compatible: AAON / Daikin",
+        "modelSeries": "Chasis 10 TR (RN Series equiv.)",
+        "brandConfidenceStatus": "multi_brand_tie",
+        "topBrandMatches": [
+          {
+            "brand": "AAON",
+            "series": "RN Series",
+            "modelCode": "RN-010",
+            "tonnage": 10,
+            "similarityPct": 88,
+            "reasons": [
+              "Huella 9.25\u00d76.67' (61.7 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.29x tipo Daikin Rebel)",
+              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
+            ]
+          },
+          {
+            "brand": "Daikin",
+            "series": "Rebel (DPS)",
+            "modelCode": "DPS010",
+            "tonnage": 10,
+            "similarityPct": 87,
+            "reasons": [
+              "Huella 8.92\u00d78.08' (72.07 sq ft)",
+              "Chasis compacto ancho (relaci\u00f3n 1.29x tipo Daikin Rebel)",
+              "Acabado claro de alto albedo compatible con RAL 9002"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Energence (LGH / LCH) & Model L",
+            "modelCode": "LGH240 / LCH240",
+            "tonnage": 20,
+            "similarityPct": 82,
+            "reasons": [
+              "Huella 11.67\u00d76.25' (72.94 sq ft)",
+              "Disposici\u00f3n 3x1 (3 fans) coincidente",
+              "Acabado almendra/crema c\u00e1lido compatible con Lennox"
+            ]
+          }
+        ],
+        "estimatedTonnage": 10,
+        "capacityRange": "10 TR",
+        "dimensions": {
+          "lengthFt": 8.8,
+          "widthFt": 6.8,
+          "heightFt": 4.7,
+          "areaSqFt": 59.6
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 6.1,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Off-White / Gris muy claro (albedo 88%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 89,
+          "metallicPct": 92.9,
+          "rustPct": 0,
+          "tarCurbPct": 0.7,
+          "crossBreakScore": 0.042,
+          "blurScore": 970.6,
+          "clarityOk": true,
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 88%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.529774,
+          "lon": -74.546847
+        },
+        "estReplacementCost": 23500,
+        "replacementCostRange": [
+          20000,
+          27500
+        ],
+        "annualPmValue": 880,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 15,
+        "shadowVecMatch": true,
+        "mlProbPct": 62.3,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
+        "aiProviders": [
+          "Compilador:Gemini"
+        ],
+        "accessoryVariant": "Compact RTU Unit",
+        "shadowFiltered": false,
+        "confidence": 86,
+        "_trainedCoords": {
+          "lat": 40.529774,
+          "lon": -74.546847
+        }
+      },
+      {
         "id": "RTU-28",
         "equipmentClass": "rtu_package",
         "confirmed": true,
@@ -32847,6 +32960,74 @@
         "estReplacementCost": 28500,
         "annualPmValue": 1100,
         "confidence": 99
+      },
+      {
+        "id": "RTU-39",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-39 (C\u00edrculo Confirmado Manual)",
+        "brand": "Compatible: Trane / Carrier",
+        "modelSeries": "Ref. manual (~12.5 TR)",
+        "brandConfidenceStatus": "manual_circle",
+        "topBrandMatches": [
+          {
+            "brand": "Trane",
+            "series": "Voyager Commercial",
+            "similarityPct": 84,
+            "reasons": [
+              "Gabinete mediano-grande de bordillo est\u00e1ndar Voyager"
+            ]
+          },
+          {
+            "brand": "Carrier",
+            "series": "WeatherMaster 48HC",
+            "similarityPct": 84,
+            "reasons": [
+              "Huella cl\u00e1sica 48HC compatible con bordillos comerciales est\u00e1ndar"
+            ]
+          },
+          {
+            "brand": "Lennox",
+            "series": "Landmark KGA/KCA",
+            "similarityPct": 80,
+            "reasons": [
+              "Chasis compatible en peso/bordillo con acabado almendra o platino"
+            ]
+          }
+        ],
+        "estimatedTonnage": 12.5,
+        "capacityRange": "12.5 TR (est. c\u00edrculo)",
+        "dimensions": {
+          "lengthFt": 10,
+          "widthFt": 6,
+          "heightFt": null,
+          "areaSqFt": 60
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por c\u00edrculo manual",
+        "fanLayout": "2 Ventilador(es) est.",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente con c\u00edrculo verde sobre azotea"
+        ],
+        "coordinates": {
+          "lat": 40.529879,
+          "lon": -74.546725
+        },
+        "_trainedCoords": {
+          "lat": 40.529879,
+          "lon": -74.546725
+        },
+        "estReplacementCost": 28500,
+        "annualPmValue": 1100,
+        "confidence": 99
       }
     ],
     "pendingUnits": [
@@ -32959,123 +33140,14 @@
         "accessoryVariant": "RTU",
         "shadowFiltered": true,
         "confidence": 92
-      },
-      {
-        "id": "RTU-27",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "label": "RTU-27 (8.8' \u00d7 6.8', 3F)",
-        "brand": "Compatible: AAON / Daikin",
-        "modelSeries": "Chasis 10 TR (RN Series equiv.)",
-        "brandConfidenceStatus": "multi_brand_tie",
-        "topBrandMatches": [
-          {
-            "brand": "AAON",
-            "series": "RN Series",
-            "modelCode": "RN-010",
-            "tonnage": 10,
-            "similarityPct": 88,
-            "reasons": [
-              "Huella 9.25\u00d76.67' (61.7 sq ft)",
-              "Chasis compacto ancho (relaci\u00f3n 1.29x tipo Daikin Rebel)",
-              "Reflectancia met\u00e1lica alta compatible con aluminio/galvalume AAON"
-            ]
-          },
-          {
-            "brand": "Daikin",
-            "series": "Rebel (DPS)",
-            "modelCode": "DPS010",
-            "tonnage": 10,
-            "similarityPct": 87,
-            "reasons": [
-              "Huella 8.92\u00d78.08' (72.07 sq ft)",
-              "Chasis compacto ancho (relaci\u00f3n 1.29x tipo Daikin Rebel)",
-              "Acabado claro de alto albedo compatible con RAL 9002"
-            ]
-          },
-          {
-            "brand": "Lennox",
-            "series": "Energence (LGH / LCH) & Model L",
-            "modelCode": "LGH240 / LCH240",
-            "tonnage": 20,
-            "similarityPct": 82,
-            "reasons": [
-              "Huella 11.67\u00d76.25' (72.94 sq ft)",
-              "Disposici\u00f3n 3x1 (3 fans) coincidente",
-              "Acabado almendra/crema c\u00e1lido compatible con Lennox"
-            ]
-          }
-        ],
-        "estimatedTonnage": 10,
-        "capacityRange": "10 TR",
-        "dimensions": {
-          "lengthFt": 8.8,
-          "widthFt": 6.8,
-          "heightFt": 4.7,
-          "areaSqFt": 59.6
-        },
-        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
-        "circleRadiusFt": 6.1,
-        "fanCount": 3,
-        "fansDetectedVisually": 3,
-        "fanCountSource": "Detectados en Z21",
-        "fanGridObserved": "3x1",
-        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
-        "surfaceFinish": "Off-White / Gris muy claro (albedo 88%)",
-        "visualFeatures": {
-          "visualSampled": true,
-          "albedoPct": 89,
-          "metallicPct": 92.9,
-          "rustPct": 0,
-          "tarCurbPct": 0.7,
-          "crossBreakScore": 0.042,
-          "blurScore": 970.6,
-          "clarityOk": true,
-          "surfaceFinish": "Off-White / Gris muy claro (albedo 88%)",
-          "healthTier": "TIER_1_PRISTINE"
-        },
-        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
-        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
-        "ageYears": 4,
-        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
-        "replacementUrgency": "Media",
-        "visualDefects": [
-          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
-        ],
-        "coordinates": {
-          "lat": 40.5297766,
-          "lon": -74.546856
-        },
-        "estReplacementCost": 23500,
-        "replacementCostRange": [
-          20000,
-          27500
-        ],
-        "annualPmValue": 880,
-        "externalRefScore": 88,
-        "esriPersistence": true,
-        "solarDsmHeightFt": 0.2,
-        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
-        "multiDateScore": 1,
-        "rowCollinear": false,
-        "axisAlignErr": 15,
-        "shadowVecMatch": true,
-        "mlProbPct": 62.3,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
-        "aiProviders": [
-          "Compilador:Gemini"
-        ],
-        "accessoryVariant": "Compact RTU Unit",
-        "shadowFiltered": false,
-        "confidence": 86
       }
     ],
     "trainingMarkers": [],
-    "aiHitCount": 36,
+    "aiHitCount": 38,
     "manualAddedCount": 0,
     "rejectedCount": 0,
-    "pendingCount": 2,
+    "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1795840850
+    "updatedAt": 1795840922
   }
 }
