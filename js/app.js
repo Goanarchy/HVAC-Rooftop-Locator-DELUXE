@@ -9,6 +9,7 @@ const HVACApp = {
   currentBuilding: null,
   filteredBuildings: [],
   activeFilter: 'all',
+  activeSort: 'potential',
   activeCardId: null,
   isFullScanning: false,
   _scanSeq: 0,
@@ -159,7 +160,80 @@ const HVACApp = {
       b.confirmedCount = au.confirmedCount != null ? au.confirmedCount : null;
       b.countEvidence = au.countEvidence || null;
       b.countNote = au.countNote || '';
+      // Flujo comercial: 3 aprobaciones manuales. Procesado = 3/3, si no, En trabajo.
+      b.workflowChecks = this._normalizeWorkflowChecks(au.workflowChecks);
+      b.workflowStatus = au.workflowStatus || this._deriveWorkflowStatus(b.workflowChecks, true);
+      b.processed = b.workflowStatus === 'processed';
+      const wfTimes = Object.values(b.workflowChecks).map(x => x.approvedAt || 0);
+      b.processedAt = wfTimes.length ? (Math.max(...wfTimes, b.updatedAt || 0) || null) : null;
+      b.photoEvidence = this._normalizePhotoEvidence(au.photoEvidence || b.photoEvidence);
+      b.commercialDossier = {
+        dataOrigin: 'app', appNotes: '', ownResearch: '', clientSummary: '', updatedAt: null,
+        ...(au.commercialDossier || {})
+      };
+      // Un conteo real también es un conteo listo, aunque el registro legado no traiga countConfirmed.
+      const confirmedNow = (b.preAuditRTUs || []).filter(u => !!u.confirmed).length;
+      b.countReady = !!b.countConfirmed || confirmedNow > 0;
+      b.countReadyCount = b.confirmedCount != null ? b.confirmedCount : confirmedNow;
     });
+  },
+
+  _normalizeWorkflowChecks(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const out = {};
+    ['count', 'contact', 'photos'].forEach(key => {
+      const item = (src[key] && typeof src[key] === 'object') ? src[key] : {};
+      out[key] = {
+        approved: !!item.approved,
+        approvedAt: Number.isFinite(Number(item.approvedAt)) && item.approvedAt ? Number(item.approvedAt) : null,
+        source: String(item.source || 'manual'),
+        note: String(item.note || '')
+      };
+    });
+    return out;
+  },
+
+  _deriveWorkflowStatus(checks, hasRecord) {
+    if (!hasRecord) return 'unreviewed';
+    const n = Object.values(checks || {}).filter(x => x && x.approved).length;
+    return n === 3 ? 'processed' : 'in_progress';
+  },
+
+  _normalizePhotoEvidence(raw) {
+    const src = (raw && typeof raw === 'object') ? raw : {};
+    const seen = new Set();
+    const photos = [];
+    (Array.isArray(src.photos) ? src.photos : []).forEach(item => {
+      if (typeof item !== 'string') return;
+      const url = item.trim();
+      if (!/^https?:\/\//i.test(url) || seen.has(url)) return;
+      seen.add(url);
+      photos.push(url);
+    });
+    const street = String(src.streetViewUrl || '').trim();
+    return { photos: photos.slice(0, 24), streetViewUrl: /^https?:\/\//i.test(street) ? street : '' };
+  },
+
+  _workflowApprovedCount(b) {
+    return Object.values(this._normalizeWorkflowChecks(b && b.workflowChecks)).filter(x => x.approved).length;
+  },
+
+  /** Potencial rápido: conteo real si hay círculos; si no, rango por huella (mismo criterio proxy del Radar). */
+  _potentialUnits(b) {
+    const circles = (b && b.preAuditRTUs || []).filter(u => u && u.coordinates
+      && Number.isFinite(Number(u.coordinates.lat)) && Number.isFinite(Number(u.coordinates.lon))).length;
+    if (circles > 0) return { min: circles, max: circles, mid: circles, basis: 'conteo círculos' };
+    const roof = Number((b && b.buildingMetrics && b.buildingMetrics.roofSqFt) || (b && b.roofSqFt) || 0);
+    if (!Number.isFinite(roof) || roof <= 0) return { min: 0, max: 0, mid: 0, basis: 'sin huella' };
+    const lo = Math.max(1, Math.min(40, Math.round(roof / 4000)));
+    const hi = Math.max(lo, Math.min(40, Math.round(roof / 2500)));
+    return { min: lo, max: hi, mid: (lo + hi) / 2, basis: 'proxy N3' };
+  },
+
+  _wfEsc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
   },
 
   async loadSavedAudits() {
@@ -744,8 +818,12 @@ const HVACApp = {
     let totalPipeline = 0;
     let moneyUnits = 0;
     let countedBuildings = 0;
+    let inProgressBuildings = 0;
+    let processedBuildings = 0;
     list.forEach(b => {
-      if (b.countConfirmed) countedBuildings++;
+      if (b.countReady) countedBuildings++;
+      if (b.workflowStatus === 'in_progress') inProgressBuildings++;
+      if (b.processed) processedBuildings++;
       if (b.preAuditRTUs && b.preAuditRTUs.length > 0) {
         totalRTUs += b.preAuditRTUs.length;
         const s = this.summarizeBuildingCapacity(b);
@@ -783,6 +861,14 @@ const HVACApp = {
         <div class="flex items-center gap-1.5 hidden lg:flex">
           <span class="text-slate-400">Conteos listos:</span>
           <span class="font-bold text-cyan-300 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${countedBuildings}</span>
+        </div>
+        <div class="flex items-center gap-1.5 hidden xl:flex">
+          <span class="text-slate-400">En trabajo:</span>
+          <span class="font-bold text-amber-300 font-mono bg-amber-950/40 px-2 py-0.5 rounded border border-amber-800/40">${inProgressBuildings}</span>
+        </div>
+        <div class="flex items-center gap-1.5 hidden xl:flex">
+          <span class="text-slate-400">3/3 listos:</span>
+          <span class="font-bold text-emerald-300 font-mono bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-700/40">${processedBuildings}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400">Capacidad:</span>
@@ -831,14 +917,21 @@ const HVACApp = {
       const confCount = allRTUs.filter(u => !!u.confirmed).length;
       const unitCount = allRTUs.length;
       const isSaved = b.auditStatus === 'saved';
-      const isCounted = !!b.countConfirmed;
+      const isCounted = !!b.countReady;
+      const readyCount = b.countReadyCount != null ? b.countReadyCount : confCount;
       const isScanned = isSaved || isCounted || b.auditStatus === 'scanned' || (allRTUs.length > 0 && b.hvacSummary && !b.hvacSummary.pendingCVScan);
       const capSum = this.summarizeBuildingCapacity(b);
-      const tonLabel = isCounted ? `Conteo ${b.confirmedCount}` : (isScanned ? capSum.shortHeadline : 'Sin medir (proxy)');
+      const tonLabel = isCounted ? `Conteo ${readyCount}` : (isScanned ? capSum.shortHeadline : 'Sin medir (proxy)');
       const roofFt = b.buildingMetrics && b.buildingMetrics.roofSqFt ? b.buildingMetrics.roofSqFt.toLocaleString() : 'N/D';
+      const approvedN = this._workflowApprovedCount(b);
+      const potential = this._potentialUnits(b);
 
-      const statusLabel = isCounted ? `✅ Conteo listo (${b.confirmedCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar'));
-      const statusCls = isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400'));
+      const statusLabel = b.processed
+        ? '✅ Procesado (3/3)'
+        : (b.workflowStatus === 'in_progress'
+          ? `🔧 En trabajo (${approvedN}/3)`
+          : (isCounted ? `✅ Conteo listo (${readyCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar'))));
+      const statusCls = b.processed ? 'text-emerald-300' : (b.workflowStatus === 'in_progress' ? 'text-amber-300' : (isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400'))));
 
       card.innerHTML = `
         <div class="flex items-start justify-between gap-2">
@@ -846,11 +939,12 @@ const HVACApp = {
           <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">${b.badge || 'Comercial'}</span>
         </div>
         <p class="text-xs text-slate-400 mt-1">${b.address || 'Somerset Corridor'}, Somerset NJ</p>
+        <div class="text-[10px] text-cyan-300/90 mt-0.5 font-mono">⚡ ${potential.min}–${potential.max} RTUs · ${potential.basis}${potential.basis === 'proxy N3' ? ' (no medido)' : ''}</div>
         
         <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-800/80 text-[11px]">
           <div>
             <span class="text-slate-500 block text-[9px] uppercase">${isCounted ? 'Conteo campo' : (isScanned ? 'Auditadas CV' : 'Techo (sq ft)')}</span>
-            <span class="font-mono tabular-nums font-bold text-slate-200">${isCounted ? `${b.confirmedCount} RTUs` : (isScanned ? `${unitCount} RTUs` : roofFt)}</span>
+            <span class="font-mono tabular-nums font-bold text-slate-200">${isCounted ? `${readyCount} RTUs` : (isScanned ? `${unitCount} RTUs` : roofFt)}</span>
           </div>
           <div>
             <span class="text-slate-500 block text-[9px] uppercase">Capacidad</span>
@@ -1701,6 +1795,7 @@ const HVACApp = {
           <span>${b.countConfirmed ? '✔' : '✅'}</span>
           <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${drawerCircleCount})`}</span>
         </button>
+        <div class="mt-1.5 grid grid-cols-3 gap-1.5">${this._renderWorkflowCheckButtonsHTML(b)}</div>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
       </div>
@@ -1954,6 +2049,8 @@ const HVACApp = {
       </div>
         `;
       })()}
+
+      ${this._renderWorkflowSectionHTML(b)}
 
       <!-- Acciones y Exportaciones -->
       <div class="drawer-section">
@@ -2368,7 +2465,13 @@ const HVACApp = {
         } else if (cat === "saved") {
           catOk = b.auditStatus === 'saved';
         } else if (cat === "counted") {
-          catOk = b.countConfirmed === true;
+          catOk = !!b.countReady;
+        } else if (cat === "work") {
+          catOk = b.workflowStatus === 'in_progress' && !b.processed;
+        } else if (cat === "processed") {
+          catOk = b.processed === true;
+        } else if (cat === "queue") {
+          catOk = !b.processed;
         } else if (cat === "office") {
           catOk = ["office", "medical", "medical_hospitality", "hospitality"].includes(b.category);
         } else if (cat === "hall") {
@@ -2387,10 +2490,301 @@ const HVACApp = {
       );
     });
 
+    // Orden descendente real antes del slice(0,150) de la lista izquierda.
+    const sortSel = document.getElementById("buildingSortSelect");
+    const sortMode = (sortSel && sortSel.value) || this.activeSort || 'potential';
+    this.activeSort = sortMode;
+    this.filteredBuildings.sort((a, b) => {
+      if (!!a.demo !== !!b.demo) return a.demo ? 1 : -1;
+      if (sortMode === 'recent') {
+        const ta = Number(a.processedAt || a.updatedAt || a.countConfirmedAt || 0);
+        const tb = Number(b.processedAt || b.updatedAt || b.countConfirmedAt || 0);
+        if (tb !== ta) return tb - ta;
+      } else if (sortMode === 'name') {
+        const cmp = String(a.name || '').localeCompare(String(b.name || ''));
+        if (cmp !== 0) return cmp;
+      } else {
+        const pa = this._potentialUnits(a);
+        const pb = this._potentialUnits(b);
+        if (pb.mid !== pa.mid) return pb.mid - pa.mid;
+        if (pb.max !== pa.max) return pb.max - pa.max;
+      }
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
+
     this.renderBuildingsList();
     if (!options.skipOverlay) {
       HVACMapManager.renderBuildingsOverlay(this.filteredBuildings);
     }
+    // Macro: el verde de procesados se pinta siempre, aunque el filtro esté en otra categoría.
+    if (typeof HVACMapManager.renderProcessedOverlay === 'function') {
+      HVACMapManager.renderProcessedOverlay(this.allBuildings.filter(x => x.processed));
+    }
+    this.renderWorkPanel();
+  },
+
+  // ---------------- Flujo comercial: 3 checks manuales + Mis estudios ----------------
+
+  renderWorkPanel() {
+    const host = document.getElementById("workPanelList");
+    if (!host) return;
+    const list = (this.allBuildings || []).filter(b => !b.demo);
+    const keyOf = b => String(b.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+    const counts = {};
+    list.forEach(b => { const k = keyOf(b); counts[k] = (counts[k] || 0) + 1; });
+    const flag = b => {
+      const flags = [];
+      if (/qa|prueba|test/i.test(String(b.name || ''))) flags.push('⚠️QA');
+      if (counts[keyOf(b)] > 1) flags.push('⚠️dup');
+      return flags.length ? `<span class="text-[8px] text-amber-400">${flags.join(' ')}</span>` : '';
+    };
+    const recent = (x, y) => Number(y.processedAt || y.updatedAt || y.countConfirmedAt || 0) - Number(x.processedAt || x.updatedAt || x.countConfirmedAt || 0);
+    const byPotential = (x, y) => this._potentialUnits(y).mid - this._potentialUnits(x).mid;
+    const processed = list.filter(b => b.processed).sort(recent);
+    const working = list.filter(b => b.workflowStatus === 'in_progress' && !b.processed).sort(recent);
+    const queue = list.filter(b => !b.processed && b.workflowStatus !== 'in_progress').sort(byPotential).slice(0, 12);
+    const row = (b, meta) => `<div class="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1 flex items-start justify-between gap-1.5">
+      <div class="min-w-0">
+        <div class="text-[10px] text-slate-200 truncate">${this._wfEsc(b.name || 'Inmueble')} ${flag(b)}</div>
+        <div class="text-[8px] text-slate-500 font-mono">${meta}</div>
+      </div>
+      <button onclick="HVACApp.openFromWorkPanel('${encodeURIComponent(b.id)}')" class="text-[9px] text-cyan-300 hover:text-cyan-200 font-bold whitespace-nowrap">Abrir</button>
+    </div>`;
+    const dateOf = b => b.processedAt || b.updatedAt ? new Date((b.processedAt || b.updatedAt) * 1000).toLocaleDateString() : 'sin fecha';
+    host.innerHTML = `
+      <div>
+        <div class="text-[9px] font-bold text-emerald-300 mb-1">✅ Procesados 3/3 (${processed.length})</div>
+        <div class="space-y-1">${processed.length
+          ? processed.slice(0, 30).map(b => row(b, `3/3 · ${dateOf(b)} · ${this._potentialUnits(b).basis}`)).join('')
+          : '<div class="text-[9px] text-slate-500">Aún no hay edificios con los 3 checks aprobados.</div>'}</div>
+      </div>
+      <div>
+        <div class="text-[9px] font-bold text-amber-300 mb-1">🔧 En trabajo (${working.length})</div>
+        <div class="space-y-1">${working.length
+          ? working.slice(0, 30).map(b => row(b, `${this._workflowApprovedCount(b)}/3 checks · ${dateOf(b)} · ${(b.address || '').slice(0, 34)}`)).join('')
+          : '<div class="text-[9px] text-slate-500">Ninguno en trabajo.</div>'}</div>
+      </div>
+      <div>
+        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Cola · mayor potencial (top ${queue.length})</div>
+        <div class="space-y-1">${queue.length
+          ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
+          : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
+      </div>
+    `;
+  },
+
+  openFromWorkPanel(idEncoded) {
+    let id = idEncoded;
+    try { id = decodeURIComponent(idEncoded); } catch (e) {}
+    const b = this.allBuildings.find(x => x.id === id);
+    if (!b) return;
+    this.activeFilter = 'all';
+    document.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c.getAttribute("data-category") === "all"));
+    const searchEl = document.getElementById("buildingSearchInput");
+    if (searchEl) searchEl.value = "";
+    this.applyFilters("", { skipOverlay: false });
+    this.selectBuilding(id, false, { immediate: true });
+    const panel = document.getElementById("workPanel");
+    if (panel) panel.classList.add("hidden");
+  },
+
+  _renderWorkflowCheckButtonsHTML(b) {
+    const checks = this._normalizeWorkflowChecks(b && b.workflowChecks);
+    return [
+      ['count', '1 Conteo', '✅'],
+      ['contact', '2 Contacto', '📇'],
+      ['photos', '3 Fotos', '📸']
+    ].map(([key, label, icon]) => {
+      const on = checks[key].approved;
+      return `<button onclick="HVACApp.toggleWorkflowCheck('${key}')" title="Aprueba manualmente: ${label}. No bloquea ningún dato y no entrena IA." class="py-1 px-1 rounded border text-[9px] font-bold transition-colors ${on
+        ? 'bg-emerald-600/25 text-emerald-300 border-emerald-500/50'
+        : 'bg-slate-800/70 text-slate-400 border-slate-700 hover:text-slate-200'}">${on ? '☑' : '☐'} ${icon} ${label}</button>`;
+    }).join('');
+  },
+
+  _collectWorkflowPayload(checkOverrides) {
+    const b = this.currentBuilding;
+    if (!b) return null;
+    const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const checks = this._normalizeWorkflowChecks(b.workflowChecks);
+    Object.entries(checkOverrides || {}).forEach(([key, value]) => {
+      if (checks[key]) checks[key].approved = !!value.approved;
+    });
+    const photos = val("wfPhotos").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const address = val("wfAddress") || b.address || '';
+    return {
+      buildingId: b.id,
+      osm_id: b.osm_id || null,
+      name: b.name || '',
+      address,
+      coordinates: b.coordinates || {},
+      workflowChecks: checks,
+      photoEvidence: { photos, streetViewUrl: val("wfStreet") },
+      contact: {
+        phone: val("wfPhone"),
+        email: val("wfEmail"),
+        website: val("wfWebsite"),
+        ownerName: val("wfOwner"),
+        operator: val("wfOperator"),
+        decisionMakers: val("wfDecision"),
+        address,
+        notes: val("wfContactNotes")
+      },
+      commercialDossier: {
+        dataOrigin: val("wfDataOrigin") || 'app',
+        appNotes: val("wfAppNotes"),
+        ownResearch: val("wfOwnResearch"),
+        clientSummary: val("wfClientSummary")
+      }
+    };
+  },
+
+  async _postWorkflowState(payload) {
+    if (!payload) return null;
+    const resp = await fetch('/api/building-workflow', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || data.status !== 'success') {
+      throw new Error(data.message || `HTTP ${resp.status}`);
+    }
+    const b = this.currentBuilding;
+    if (b) {
+      b.workflowChecks = data.checks;
+      b.workflowStatus = data.workflowStatus;
+      b.processed = data.workflowStatus === 'processed';
+      const times = Object.values(data.checks || {}).map(x => x.approvedAt || 0);
+      b.processedAt = times.length ? (Math.max(...times, b.updatedAt || 0) || null) : null;
+      b.photoEvidence = payload.photoEvidence;
+      b.commercialDossier = payload.commercialDossier;
+      b.contact = { ...(b.contact || {}), ...payload.contact };
+      b.address = payload.address;
+      b.updatedAt = Math.floor(Date.now() / 1000);
+      this.renderDrawer();
+      this.applyFilters();
+      this.renderGlobalStats();
+    }
+    return data;
+  },
+
+  async saveWorkflowState() {
+    try {
+      const data = await this._postWorkflowState(this._collectWorkflowPayload({}));
+      if (data) HVACMapManager._showToast(`💾 Flujo guardado · ${data.approvedChecks}/3 checks${data.workflowStatus === 'processed' ? ' · ✅ Procesado' : ''} · IA sin entrenar`);
+    } catch (e) {
+      HVACMapManager._showToast(`⚠️ No se pudo guardar el flujo: ${e.message}`);
+    }
+  },
+
+  async toggleWorkflowCheck(key) {
+    const b = this.currentBuilding;
+    if (!b || !['count', 'contact', 'photos'].includes(key)) return;
+    const next = !this._normalizeWorkflowChecks(b.workflowChecks)[key].approved;
+    try {
+      const data = await this._postWorkflowState(this._collectWorkflowPayload({ [key]: { approved: next } }));
+      if (data) HVACMapManager._showToast(`${next ? '☑' : '☐'} Check ${key} ${next ? 'aprobado' : 'retirado'} · ${data.approvedChecks}/3 · IA sin entrenar`);
+    } catch (e) {
+      HVACMapManager._showToast(`⚠️ ${e.message}`);
+    }
+  },
+
+  copyCommercialDossier() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    const wf = this._normalizeWorkflowChecks(b.workflowChecks);
+    const pe = this._normalizePhotoEvidence(b.photoEvidence);
+    const d = b.commercialDossier || {};
+    const c = b.contact || {};
+    const snap = b.evidenceSnapshot || {};
+    const text = [
+      `EDIFICIO: ${b.name || ''}`,
+      `DIRECCIÓN: ${b.address || ''}, ${b.city || 'Somerset'}, ${b.state || 'NJ'}`,
+      `ESTADO: ${b.processed ? 'Procesado (3/3)' : `En trabajo (${this._workflowApprovedCount(b)}/3)`}`,
+      `CONTEO APP: ${this.countRooftopCircles(b)} círculos RTU visibles${b.countReady ? ` · conteo listo ${b.countReadyCount}` : ' · sin conteo confirmado'}`,
+      `EVIDENCIA APP: ${snap.tileSource || 'sin snapshot'} · ${snap.scannedAtIso || 'sin fecha'}`,
+      `CHECKS: conteo=${wf.count.approved ? 'aprobado' : 'pendiente'} · contacto=${wf.contact.approved ? 'aprobado' : 'pendiente'} · fotos=${wf.photos.approved ? 'aprobado' : 'pendiente'}`,
+      `CONTACTO: ${[c.phone, c.email, c.website, c.ownerName, c.operator, c.decisionMakers].filter(Boolean).join(' | ') || 'sin datos'}`,
+      `ORIGEN CONTACTO: ${c.notes || 'sin nota de origen'}`,
+      `FOTOS: ${pe.photos.length} URL(s) distintas · Street View: ${pe.streetViewUrl || 'sin enlace'}`,
+      ...pe.photos.map((u, i) => `  ${i + 1}. ${u}`),
+      `ORIGEN DE DATOS: ${d.dataOrigin || 'app'}`,
+      `INVESTIGACIÓN PROPIA: ${d.ownResearch || 'sin notas'}`,
+      `RESUMEN PARA CLIENTE: ${d.clientSummary || 'sin redactar'}`,
+      'AVISO: la app no calcula precios, PM, tonelaje ni precisión; los valores proxy son orientativos.'
+    ].join('\n');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => HVACMapManager._showToast('📋 Expediente copiado sin precios calculados.'))
+        .catch(() => HVACMapManager._showToast(`⚠️ Copia manual: ${text.slice(0, 180)}`));
+    } else {
+      HVACMapManager._showToast(`⚠️ Copia manual: ${text.slice(0, 180)}`);
+    }
+  },
+
+  _renderWorkflowSectionHTML(b) {
+    const wf = this._normalizeWorkflowChecks(b.workflowChecks);
+    const pe = this._normalizePhotoEvidence(b.photoEvidence);
+    const d = b.commercialDossier || {};
+    const c = b.contact || {};
+    const e = this._wfEsc;
+    const n = this._workflowApprovedCount(b);
+    const input = (id, label, value, placeholder = '') => `<label class="block text-[9px] text-slate-500 uppercase">${label}<input id="${id}" type="text" value="${e(value)}" placeholder="${e(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600"></label>`;
+    const area = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[9px] text-slate-500 uppercase">${label}<textarea id="${id}" rows="${rows}" placeholder="${e(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">${e(value)}</textarea></label>`;
+    const snap = b.evidenceSnapshot || {};
+    const appNotesAuto = `Conteo círculos: ${this.countRooftopCircles(b)} · Evidencia: ${snap.tileSource || 'N/D'} · ${snap.scannedAtIso || 'sin fecha'} · Capacidad: ${(b.hvacSummary || {}).capacityText || (b.hvacSummary || {}).capacityMethod || 'sin medir'}`;
+    const photoOk = pe.photos.length >= 5 && !!pe.streetViewUrl;
+    return `
+      <div class="drawer-section">
+        <div class="section-title">
+          <span>🧾 Flujo de trabajo · 3 checks manuales</span>
+          <span class="text-[10px] font-bold ${b.processed ? 'text-emerald-300' : 'text-amber-300'}">${b.processed ? '✅ Procesado (3/3)' : `🔧 En trabajo (${n}/3)`}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">${this._renderWorkflowCheckButtonsHTML(b)}</div>
+        <p class="text-[9px] text-slate-500 mt-1.5 leading-tight">Tú apruebas cada check. Ningún dato queda bloqueado: solo cambia la categoría. Para aprobar fotos se requieren 5 URLs distintas y el enlace de Street View. Guardar aquí no entrena IA (para eso existe «Guardar & IA»).</p>
+
+        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[9px] font-bold text-cyan-300">2 · Información de contacto (editable con fuentes propias)</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            ${input('wfPhone', 'Teléfono', c.phone || '', 'Teléfono o «no listado»')}
+            ${input('wfEmail', 'Email', c.email || '', 'name@company.com')}
+            ${input('wfWebsite', 'Sitio web', c.website || '', 'https://...')}
+            ${input('wfOwner', 'Propietario', c.ownerName || '', 'Owner / dueño')}
+            ${input('wfOperator', 'Operador', c.operator || '', 'Operador')}
+            ${input('wfDecision', 'Decision makers', c.decisionMakers || '', 'Facilities / manager')}
+          </div>
+          ${area('wfContactNotes', 'Fuente / nota de contacto', c.notes || '', 2, 'Ej.: teléfono de API; owner confirmado en investigación propia')}
+        </div>
+
+        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[9px] font-bold text-cyan-300">3 · Dirección, fotos y Street View</div>
+          ${input('wfAddress', 'Dirección', b.address || '', 'Dirección completa')}
+          ${input('wfStreet', 'Enlace Google Street View', pe.streetViewUrl || '', 'https://maps.google.com/maps?q=...&layer=c')}
+          ${area('wfPhotos', 'Fotos (una URL por línea, mínimo 5 distintas)', pe.photos.join('\n'), 4, 'https://.../foto1.jpg')}
+          <div class="text-[9px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${pe.streetViewUrl ? 'sí' : 'pendiente'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
+        </div>
+
+        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="text-[9px] font-bold text-cyan-300">Expediente comercial trazable (sin precios calculados)</div>
+          <label class="block text-[9px] text-slate-500 uppercase">Origen de los datos
+            <select id="wfDataOrigin" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">
+              <option value="app" ${d.dataOrigin === 'app' ? 'selected' : ''}>App + verificación en campo</option>
+              <option value="mixta" ${d.dataOrigin === 'mixta' ? 'selected' : ''}>Mixta (app + investigación propia)</option>
+              <option value="investigacion_propia" ${d.dataOrigin === 'investigacion_propia' ? 'selected' : ''}>Investigación propia</option>
+            </select>
+          </label>
+          ${area('wfAppNotes', 'Datos aportados por la app (trazabilidad)', d.appNotes || appNotesAuto, 2)}
+          ${area('wfOwnResearch', 'Investigación propia / fuentes adicionales', d.ownResearch || '', 3, 'Datos conseguidos fuera de la app, con su fuente')}
+          ${area('wfClientSummary', 'Resumen para el cliente (redactado por ti)', d.clientSummary || '', 3, 'Ej.: este edificio tiene X equipos con esta evidencia; el resto lo completé con mi investigación')}
+          <div class="flex gap-1.5">
+            <button onclick="HVACApp.saveWorkflowState()" class="flex-1 py-1.5 rounded-lg bg-emerald-700/45 hover:bg-emerald-700/70 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">💾 Guardar flujo</button>
+            <button onclick="HVACApp.copyCommercialDossier()" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-bold border border-slate-700">📋 Copiar expediente</button>
+          </div>
+          <div class="text-[8px] text-slate-600 leading-tight">La app nunca calcula precio, PM, tonelaje ni precisión total. Los rangos por huella son proxy BETA (N3).</div>
+        </div>
+      </div>
+    `;
   },
 
   setupEventListeners() {
@@ -2417,6 +2811,39 @@ const HVACApp = {
         this.applyFilters();
       });
     });
+
+    const sortSel = document.getElementById("buildingSortSelect");
+    if (sortSel) {
+      sortSel.addEventListener("change", () => {
+        this.activeSort = sortSel.value;
+        this.applyFilters();
+      });
+    }
+
+    const activateChip = cat => {
+      document.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c.getAttribute("data-category") === cat));
+      this.activeFilter = cat;
+    };
+    const workQueueBtn = document.getElementById("workQueueBtn");
+    if (workQueueBtn) {
+      workQueueBtn.addEventListener("click", () => {
+        activateChip("queue");
+        if (sortSel) sortSel.value = "potential";
+        this.activeSort = "potential";
+        this.applyFilters();
+        const listEl = document.getElementById("buildingsList");
+        if (listEl) listEl.scrollTop = 0;
+        HVACMapManager._showToast("📋 Cola ordenada por mayor potencial. Los valores proxy N3 no son conteos reales.");
+      });
+    }
+    const workPanel = document.getElementById("workPanel");
+    const openWork = document.getElementById("workPanelBtnOpen");
+    const closeWork = document.getElementById("workPanelBtnClose");
+    if (openWork && workPanel) openWork.addEventListener("click", () => {
+      workPanel.classList.remove("hidden");
+      this.renderWorkPanel();
+    });
+    if (closeWork && workPanel) closeWork.addEventListener("click", () => workPanel.classList.add("hidden"));
 
     // Selector de capa satelital
     const layerSelect = document.getElementById("mapLayerSelect");

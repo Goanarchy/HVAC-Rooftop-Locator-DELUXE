@@ -105,6 +105,12 @@
         <button id="visualQaBtnOpen" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[11px] font-bold border border-emerald-800/50 transition-colors">
           🔬 Auditoría Visual · métricas externas
         </button>
+        <button id="workPanelBtnOpen" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[11px] font-bold border border-indigo-800/50 transition-colors">
+          📁 Mis estudios · En trabajo / Procesados
+        </button>
+        <button id="workQueueBtn" type="button" class="w-full mt-1.5 py-1.5 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[11px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
+          📋 Cola de trabajo · sin procesar por potencial
+        </button>
       </div>
 
       <!-- Filtros por Categoría y Estado de Revisión -->
@@ -119,6 +125,17 @@
         <button class="filter-chip" data-category="hall">Salones / Cívicos</button>
         <button class="filter-chip" data-category="retail">Comercial / Retail</button>
         <button class="filter-chip" data-category="office">Oficinas / Biotech</button>
+        <button class="filter-chip" data-category="work">🔧 En trabajo</button>
+        <button class="filter-chip" data-category="processed">✅ Procesados 3/3</button>
+      </div>
+
+      <div class="px-2 pb-1.5 flex items-center gap-1.5">
+        <span class="text-[9px] uppercase text-slate-500">Ordenar</span>
+        <select id="buildingSortSelect" class="flex-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">
+          <option value="potential">Mayor potencial primero</option>
+          <option value="recent">Más recientes</option>
+          <option value="name">Nombre A-Z</option>
+        </select>
       </div>
 
       <!-- Radar de Zonas: panel plegable, solo lectura, proxy_BETA -->
@@ -237,6 +254,17 @@
         <div id="visualQaMetrics" class="space-y-1"></div>
         <div id="visualQaList" class="space-y-1 max-h-40 overflow-y-auto"></div>
         <div class="text-[8px] text-slate-600 leading-tight">Métrica externa sobre azoteas nunca entrenadas. No sustituye mlAccuracyPct/overallAccuracyPct. Sin dinero, sin PM, sin tonelaje.</div>
+      </div>
+
+      <!-- Mis estudios: organizador diario derivado de los 3 checks manuales -->
+      <div id="workPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-indigo-300">📁 Mis estudios · flujo de trabajo</span>
+          <button id="workPanelBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="text-[9px] text-slate-500 leading-tight">Un edificio pasa a <strong class="text-emerald-300">Procesado</strong> solo cuando apruebas los 3 checks: conteo, contacto y dirección + 5 fotos + Street View. Nada queda bloqueado mientras tanto.</div>
+        <div id="workPanelList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+        <div class="text-[8px] text-slate-600 leading-tight">⚠️ marca posibles duplicados o registros de prueba. La app no calcula precios, PM ni tonelaje desde datos proxy.</div>
       </div>
 
       <!-- Lista Scrollable de Inmuebles -->
@@ -875,11 +903,11 @@
   <script src="js/tonnage_engine.js?v=3.9"></script>
   <script src="js/rtu_visual_guide.js?v=3.0"></script>
   <script src="js/lead_exporter.js?v=3.8"></script>
-  <script src="js/map.js?v=3.11"></script>
+  <script src="js/map.js?v=3.12"></script>
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.13"></script>
+  <script src="js/app.js?v=3.14"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>
