@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.4.0-workflow
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.4.1-workflow-fix
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.

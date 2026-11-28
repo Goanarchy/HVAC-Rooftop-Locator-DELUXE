@@ -2670,7 +2670,7 @@ const HVACApp = {
       b.contact = { ...(b.contact || {}), ...payload.contact };
       b.address = payload.address;
       b.updatedAt = Math.floor(Date.now() / 1000);
-      this.renderDrawer();
+      this.renderProspectDrawer(b);
       this.applyFilters();
       this.renderGlobalStats();
     }

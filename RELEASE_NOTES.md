@@ -1,12 +1,17 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.4.0-workflow`, flujo comercial con 3 checks)<br>
-**Versión:** `1.4.0-workflow` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.4.1-workflow-fix`, hotfix del repintado de checks)<br>
+**Versión:** `1.4.1-workflow-fix` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Hotfix v1.4.1] Repintado real del drawer al aprobar checks (2026-11-28)
+- **Bug detectado en prueba móvil real**: `_postWorkflowState()` llamaba a `this.renderDrawer()`, método que no existe. El `POST /api/building-workflow` sí persistía, pero la excepción cortaba `applyFilters()` y `renderGlobalStats()`: el drawer no se actualizaba, el contador `n/3` quedaba viejo y la capa verde no se repintaba al llegar a 3/3.
+- **Corrección**: llamar a `this.renderProspectDrawer(b)` con el edificio vigente. Frontend servido como `js/app.js?v=3.16`; versión y documentación sincronizadas a `1.4.1-workflow-fix`. Backend, banco de entrenamiento, holdout y contrato de la API quedan intactos.
+- **Verificación en Android real** (Pixel 9 Pro XL, Chrome, 448×771 CSS px, DPR 2.25) mediante ADB Wi‑Fi + CDP: panel «Mis estudios», botón «Cola de trabajo», sort `potential`, drawer con los 3 checks, ciclo `0/3 → 1/3 → 2/3 → 3/3 → Procesado`, capa verde con `fillColor #22c55e` y reversión a `0/3`, sin errores de consola. Para no contaminar las 41 auditorías reales se interceptó la respuesta del endpoint en el navegador; el backend ya había sido validado con POST solo en `127.0.0.1`.
 
 ### [Flujo comercial v1.4.0] Tres checks manuales, cola ordenada, verde macro y expediente (2026-11-28)
 - **Regla de procesado**: un edificio solo pasa a **Procesado** cuando el usuario aprueba manualmente 1) conteo de equipos, 2) información de contacto y 3) dirección + 5 fotos URL distintas + enlace de Street View. Hasta entonces queda en **En trabajo**. Ningún dato se bloquea: los campos siguen siendo editables y usables.
@@ -15,7 +20,7 @@
 - **Lista izquierda**: selector de orden (`potential` por defecto) aplicado **antes** del corte de 150 tarjetas; potencial = número real de círculos si existe, si no rango por huella `techo/4000..2500` (tope 40, marcado `proxy N3 / no medido`). Botón **📋 Cola de trabajo** muestra los no procesados por mayor potencial. `countReady` deriva el conteo listo de `countConfirmed` **o** de `confirmedUnits.length`, sin reescribir los 41 registros reales.
 - **Organizador**: panel **📁 Mis estudios** separa Procesados / En trabajo / Cola (top 12), con fecha, progreso de checks y avisos `⚠️QA` / `⚠️dup` para nombres repetidos o registros de prueba.
 - **Expediente comercial**: ficha con contacto editable y nota de origen, fotos por URL, `dataOrigin`, investigación propia y resumen para el cliente; **📋 Copiar expediente** genera texto trazable sin precios, PM, tonelaje ni precisión total.
-- **Verificación**: `node --check` en JS (9/9), `py_compile`, POST solo en `127.0.0.1` con banco inmutable durante la prueba (`530` positivas / `600` negativas / `1,442` sesiones antes y después), validación 400 al aprobar fotos con menos de 5 URLs, ciclo `3/3 → 2/3`, y limpieza con restauración byte-a-byte de `saved_audits.json` en `data/` y vault. El registro de prueba quedó eliminado también de la rama `training-state` mediante un commit normal (sin force push), porque el arranque fusiona ese estado remoto; verificación final en local y en público: `41` auditorías, `0` mal migradas, `0` registros QA, `GET/OPTIONS` correctos y CORS case-insensitive. Recargar la app para cargar `map.js?v=3.12` y `app.js?v=3.15`.
+- **Verificación**: `node --check` en JS (9/9), `py_compile`, POST solo en `127.0.0.1` con banco inmutable durante la prueba (`530` positivas / `600` negativas / `1,442` sesiones antes y después), validación 400 al aprobar fotos con menos de 5 URLs, ciclo `3/3 → 2/3`, y limpieza con restauración byte-a-byte de `saved_audits.json` en `data/` y vault. El registro de prueba quedó eliminado también de la rama `training-state` mediante un commit normal (sin force push), porque el arranque fusiona ese estado remoto; verificación final en local y en público: `41` auditorías, `0` mal migradas, `0` registros QA, `GET/OPTIONS` correctos y CORS case-insensitive. Recargar la app para cargar `map.js?v=3.12` y `app.js?v=3.16` (el `3.15` fue reemplazado por el hotfix v1.4.1).
 
 ### [Parche v1.3.1] Desbloqueo visible del holdout y ayuda por hover (2026-11-28)
 - Nuevo botón **🔓 Desbloquear** dentro del panel de Auditoría Visual: retira el registro del edificio abierto mediante `POST /api/visual-qa/lock` con `remove:true`, sin editar `data/visual_holdout.json` a mano.
