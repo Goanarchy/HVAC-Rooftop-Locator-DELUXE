@@ -588,7 +588,7 @@ const HVACMapManager = {
 
     const lat = scanBuilding ? scanBuilding.coordinates.lat : this.map.getCenter().lat;
     const lon = scanBuilding ? scanBuilding.coordinates.lon : this.map.getCenter().lng;
-    const zoom = Math.max(20, this.map.getZoom());
+    const zoom = Math.round(Math.max(20, this.map.getZoom()));
     const osmParam = (scanBuilding && scanBuilding.osm_id) ? `&osm_id=${encodeURIComponent(scanBuilding.osm_id)}` : '';
 
     try {

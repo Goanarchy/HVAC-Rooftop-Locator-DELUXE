@@ -5454,7 +5454,7 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
     if plan.get("singleShotMode"):
         sp = plan.get("singleProvider") or plan.get("shadow")
         b64_4x, tel_lines = _build_dual_layer_sheet(
-            candidates, batch_idxs, include_4x_center=True, include_golden_header=True, max_dim=1600, return_sheet=True
+            candidates, batch_idxs, include_4x_center=True, include_golden_header=True, max_dim=1600, return_sheet=False
         )
         if not sp or not b64_4x:
             return {}, set(), {}, {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
@@ -11181,7 +11181,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 lat = float(body.get("lat", 40.535462))
                 lon = float(body.get("lon", -74.540955))
-                zoom = int(body.get("zoom", 20))
+                zoom = _safe_int(body.get("zoom", 20), 20)
                 osm_id = body.get("osm_id")
                 ai_keys = extract_ai_keys(self.headers, body, include_maps=True)
                 result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
@@ -11532,7 +11532,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 lat = float(params.get("lat", [40.535462])[0])
                 lon = float(params.get("lon", [-74.540955])[0])
-                zoom = int(params.get("zoom", [20])[0])
+                zoom = _safe_int(params.get("zoom", [20])[0], 20)
                 osm_id = params.get("osm_id", [None])[0]
                 ai_keys = extract_ai_keys(self.headers, include_maps=True)
                 result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
