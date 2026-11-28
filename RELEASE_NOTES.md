@@ -1,12 +1,21 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.4.1-workflow-fix`, hotfix del repintado de checks)<br>
-**Versión:** `1.4.1-workflow-fix` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.0-instrument-panel`, interfaz Instrument Panel + flujo primero + rendimiento)<br>
+**Versión:** `1.5.0-instrument-panel` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interfaz v1.5.0] Instrument Panel, flujo primero y filtrado fluido (2026-11-28)
+- **Estilo elegido A — *Instrument Panel***: grafito + cobalto. Fondo `#0B0E13`, superficie `#11151C`, tarjeta `#171C24`, acento `#6E9BF5`, secundario `#5AD1C1`, texto `#E6E8EB` / `#9AA3AE`, success `#4CC38A`, warning `#E8B35C`, danger `#F07A7A` (contraste AA holgado). El cobalto no compite con verde/ámbar/coral, que siguen siendo **estado** de auditoría. Se mantienen Plus Jakarta Sans + JetBrains Mono con `tabular-nums`, y se suben los textos críticos de 8–10 px a 11–12 px.
+- **Objetivos táctiles**: chips, botones de herramientas, módulos de sidebar, checks del flujo y CTA pasan a **44 px** en móvil (`pointer: coarse`). Se conservan intactos pills móviles, radios `0/25/100/250 m` y controles de círculo.
+- **Flujo primero**: la sección «🧾 Flujo de trabajo · 3 aprobaciones manuales» se renderiza justo después de la cabecera; antes estaba en sexto lugar, a ~2.420 px en móvil. Se eliminan los **dos juegos duplicados de checks** (cabecera y sección) y queda uno solo. Nueva tarjeta «🧭 Siguiente paso» con progreso `n/3 · %`, segmentos `01/02/03` y acción sugerida (confirmar conteo → aprobar 1 → aprobar 2 → 5 URLs + Street View → aprobar 3). Nada se bloquea ni se aprueba automáticamente.
+- **Guardado unificado**: `💾 Guardar flujo` pasa a ser **✅ Completar estudio**, que guarda el expediente y avisa de los checks que faltan sin bloquear. `💾 Auditoría + IA` queda explícitamente separada y con tooltip: entrena IA, **no marca checks**. La versión del badge (`v1.0`) se sincroniza con `v1.5` y el wizard deja de numerar botones inexistentes.
+- **Rendimiento (sin tocar pipeline, filtros físicos, LiDAR ni detección)**: `applyFilters()` dejó de reconstruir 1.654 polígonos de Leaflet cuando el conjunto y la geometría no cambian (firma `_lastBuildingsOverlaySignature`), el orden cachea `_potentialUnits` por edificio (29.468 → 6.922 llamadas) y la lista izquierda se genera con una sola cadena HTML + delegación de clics. `categoryColors`, círculos de RTU, capa verde y radios quedan intactos.
+- **Mediciones reales**: Pixel 9 Pro XL (448×771 CSS px, DPR 2.25): `load 461 ms`, `applyFilters 53,6 ms` (antes `147 ms`), `renderBuildingsOverlay 1,6 ms` (antes `51,5 ms`), long task `67 ms` (antes `162 ms`), scroll mediana `16,7 ms` (60 fps), 0 errores de consola. PC headless 1440×900: `DCL 749 ms`, sin long tasks, `applyFilters 38,2 ms`, scroll mediana `16,8 ms`.
+- **Verificación `TEST: PASS` en Android real**: clic en tarjeta por delegación cambia el edificio; ciclo `0/3 → 1/3 → 2/3 → 3/3 → Procesado`, capa verde con 1 capa, toast «✅ Estudio completado · 3/3 checks · IA sin entrenar», 4 POST de `building-workflow` interceptados en el navegador para no contaminar las auditorías reales. Cache-busters: `styles.css?v=1.5`, `app.js?v=3.19`, `map.js?v=3.13`; `/api/health` en `1.5.0-instrument-panel`.
 
 ### [Hotfix v1.4.1] Repintado real del drawer al aprobar checks (2026-11-28)
 - **Bug detectado en prueba móvil real**: `_postWorkflowState()` llamaba a `this.renderDrawer()`, método que no existe. El `POST /api/building-workflow` sí persistía, pero la excepción cortaba `applyFilters()` y `renderGlobalStats()`: el drawer no se actualizaba, el contador `n/3` quedaba viejo y la capa verde no se repintaba al llegar a 3/3.
