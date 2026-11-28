@@ -3272,7 +3272,43 @@ _PROVIDER_MODEL_CACHE = {}
 _OPENROUTER_MODEL_TTL = 1800
 _PROVIDER_COOLDOWN = {}
 _MODEL_COOLDOWN = {}
+_MODEL_SCHEMA_CAP_CACHE = {}  # {(provider_tag, model_id): "schema" | "json_object" | "plain"}
 _PROVIDER_COOLDOWN_LOCK = threading.Lock()
+_AI_PERF_COUNTERS = {
+    "singleShotBatches": 0,
+    "singleShotSavedCalls": 0,
+    "cooledSkips": 0,
+    "schemaRetriesAvoided": 0,
+    "tieBreakerCalls": 0,
+    "tieBreakerResolved": 0,
+    "liveTelemetryUpdates": 0,
+}
+
+
+def _inc_perf_counter(key, delta=1):
+    with _PROVIDER_COOLDOWN_LOCK:
+        _AI_PERF_COUNTERS[key] = int(_AI_PERF_COUNTERS.get(key, 0)) + int(delta)
+
+
+def _record_provider_live_telemetry(provider_name, model_used="", latency_ms=None, http_code=200, status_text="OK"):
+    """Actualiza telemetría viva (latencia, HTTP y modelo activo) tras llamadas reales de escaneo."""
+    if not provider_name:
+        return
+    p_low = provider_name.lower()
+    now_i = int(time.time())
+    with _MEMORY_LOCK:
+        cfgs = ACTIVE_BANK.setdefault("ai_provider_configs", {})
+        c = cfgs.setdefault(p_low, {})
+        c["lastHttpCode"] = int(http_code)
+        c["lastStatusText"] = str(status_text or "OK")[:80]
+        if int(http_code) == 200:
+            c["disabledUntil"] = 0
+        if model_used and not str(model_used).startswith(("http-", "error", "cooldown")):
+            c["preferredModel"] = str(model_used)
+        if latency_ms is not None:
+            c["latencyMs"] = max(1, int(latency_ms))
+        c["calibratedAt"] = now_i
+    _inc_perf_counter("liveTelemetryUpdates", 1)
 
 
 def _mark_provider_cooldown(provider_name, seconds=180, http_code=None, reason_txt=""):
@@ -3528,7 +3564,8 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
 
         now_t = time.time()
         healthy_models = [m for m in models if _GEM_MODEL_COOLDOWN.get((k_idx, m), 0.0) <= now_t]
-        ordered_models = (healthy_models + [m for m in models if m not in healthy_models])[:5]
+        ordered_models = (healthy_models + [m for m in models if m not in healthy_models])[:4]
+        consec_429 = 0
 
         for model_id in ordered_models:
             # gemini-2.5-pro exige thinkingBudget >= 128 (0 provoca HTTP 400)
@@ -3547,14 +3584,20 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
                 "contents": [{"parts": parts}],
                 "generationConfig": gen_cfg
             }
+            simple_payload = {
+                "contents": base_payload["contents"],
+                "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
+            }
+            cached_cap = _MODEL_SCHEMA_CAP_CACHE.get(("gemini", model_id))
+            if cached_cap == "plain":
+                cfg_attempts = [("plain", simple_payload)]
+                _inc_perf_counter("schemaRetriesAvoided", 1)
+            else:
+                cfg_attempts = [("schema", base_payload), ("plain", simple_payload)]
+
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_id}:generateContent?key={urllib.parse.quote(sub_key)}"
-            for attempt_cfg in (
-                base_payload,
-                {
-                    "contents": base_payload["contents"],
-                    "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
-                }
-            ):
+            for mode_lbl, attempt_cfg in cfg_attempts:
+                t_call = time.time()
                 try:
                     req = urllib.request.Request(url, data=json.dumps(attempt_cfg).encode("utf-8"), headers={"Content-Type": "application/json"})
                     with urllib.request.urlopen(req, timeout=16) as resp:
@@ -3562,17 +3605,22 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
                     raw_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
                     items = _parse_ai_json_list(raw_text)
                     if items:
+                        _MODEL_SCHEMA_CAP_CACHE[("gemini", model_id)] = mode_lbl
+                        _record_provider_live_telemetry("gemini", model_id, int((time.time() - t_call) * 1000), 200, "OK")
                         return items, model_id
                 except urllib.error.HTTPError as he:
                     last_http = he.code
                     if he.code in (429, 503):
                         _GEM_MODEL_COOLDOWN[(k_idx, model_id)] = time.time() + 180.0
+                        consec_429 += 1
                         break
-                    if he.code in (400,) and attempt_cfg is base_payload:
+                    if he.code in (400,) and mode_lbl == "schema":
                         continue
                     break
                 except Exception:
                     break
+            if consec_429 >= 2:
+                break
     if last_http == 429:
         _mark_provider_cooldown("gemini", 90, http_code=429, reason_txt="Cuota Gemini temporal (HTTP 429)")
         return [], "http-429"
@@ -3751,6 +3799,7 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
             headers.update(extra_headers)
         healthy = [m for m in models_list if _MODEL_COOLDOWN.get((p_tag, k_idx, m), 0.0) <= now_t]
         ordered_models = (healthy + [m for m in models_list if m not in healthy])[:4]
+        consec_429 = 0
         for model_id in ordered_models:
             attempts = []
             base = {
@@ -3769,21 +3818,26 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
             else:
                 base_with_extras = dict(base)
 
-            if json_schema_cfg:
+            cached_cap = _MODEL_SCHEMA_CAP_CACHE.get((p_tag, model_id))
+            if cached_cap in ("json_object", "plain") and json_schema_cfg:
+                _inc_perf_counter("schemaRetriesAvoided", 1)
+
+            if json_schema_cfg and cached_cap not in ("json_object", "plain"):
                 a_schema = dict(base_with_extras)
                 a_schema["response_format"] = {"type": "json_schema", "json_schema": json_schema_cfg}
-                attempts.append(a_schema)
-            if use_json_object:
+                attempts.append(("schema", a_schema))
+            if use_json_object and cached_cap != "plain":
                 a_json = dict(base_with_extras)
                 a_json["response_format"] = {"type": "json_object"}
-                attempts.append(a_json)
-            attempts.append({
+                attempts.append(("json_object", a_json))
+            attempts.append(("plain", {
                 "model": model_id,
                 "temperature": 0.08,
                 "max_tokens": int(max_tokens),
                 "messages": messages
-            })
-            for payload in attempts:
+            }))
+            for mode_lbl, payload in attempts:
+                t_call = time.time()
                 try:
                     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers)
                     with urllib.request.urlopen(req, timeout=14) as resp:
@@ -3791,6 +3845,9 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
                     msg_content = data["choices"][0]["message"]["content"]
                     items = _parse_ai_json_list(msg_content)
                     if items:
+                        _MODEL_SCHEMA_CAP_CACHE[(p_tag, model_id)] = mode_lbl
+                        if provider_tag:
+                            _record_provider_live_telemetry(provider_tag, model_id, int((time.time() - t_call) * 1000), 200, "OK")
                         return items, model_id
                 except urllib.error.HTTPError as he:
                     last_http = he.code
@@ -3801,12 +3858,15 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
                     if he.code == 429:
                         with _PROVIDER_COOLDOWN_LOCK:
                             _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + 240.0
+                        consec_429 += 1
                         break
-                    if he.code in (400, 422) and payload is not attempts[-1]:
+                    if he.code in (400, 422) and payload is not attempts[-1][1]:
                         continue
                     break
                 except Exception:
                     break
+            if consec_429 >= 2:
+                break
     if last_http in (401, 402):
         _mark_provider_cooldown(provider_tag, 1800, http_code=last_http, reason_txt=f"Sin saldo/plan activo (HTTP {last_http})")
         return [], f"http-{last_http}"
@@ -3840,6 +3900,8 @@ def _measure_proposal_box_metrics(img_bgr, cx, cy, rw_px, rh_px):
 
 def detect_gemini_proposals(img, roof_mask, api_key, x0, y0, zoom_used, feet_per_px, learned_area=68.0):
     """Usa Gemini con escala métrica real de azotea y esquema estricto sobre el polígono aislado."""
+    if _is_provider_cooled("gemini"):
+        return []
     h, w = img.shape[:2]
     masked_img = img.copy()
     masked_img[roof_mask == 0] = (15, 23, 42)
@@ -4374,38 +4436,77 @@ def _invoke_role_provider(provider_key, prompt, b64_images, ai_keys, system_prom
 
 def _assign_4_role_plan(ai_keys):
     """
-    Asigna las 4 APIs a sus roles especializados evitando auto-sesgo en Rol D:
-    - Rol A (Sombras 3D): Gemini
-    - Rol B (Similitud Entrenada Localmente): Groq
-    - Rol C (Patrones Internet + Alimentación Local): OpenRouter
-    - Rol D (Compilador & Validador Cruzado): Mistral (nunca repite Rol A si hay otro proveedor sano)
+    Asigna las APIs saludables sin resucitar proveedores en cooldown (429/401/402):
+    - 0 activas -> {} rápido (cero gasto de Esri/GPU en láminas)
+    - 1 activa -> singleShotMode=True (1 sola llamada 4x Zoom unificada; ahorra 66% cuota)
+    - 2-4 activas -> Roles especializados A/B/C en paralelo + D independiente sin auto-sesgo
     """
     avail = [k for k in ("gemini", "groq", "openrouter", "mistral") if ai_keys.get(k) and not _is_provider_cooled(k)]
     if not avail:
-        # Evitar reintentar proveedores bloqueados por saldo HTTP 401/402
-        with _MEMORY_LOCK:
-            cfgs = ACTIVE_BANK.get("ai_provider_configs") or {}
-            avail = [
-                k for k in ("gemini", "groq", "openrouter", "mistral")
-                if ai_keys.get(k) and int((cfgs.get(k) or {}).get("lastHttpCode") or 0) not in (401, 402)
-            ]
-    if not avail:
+        configured_any = any(bool(ai_keys.get(k)) for k in ("gemini", "groq", "openrouter", "mistral"))
+        if configured_any:
+            _inc_perf_counter("cooledSkips", 1)
         return {}
+    if len(avail) == 1:
+        sp = avail[0]
+        return {
+            "shadow": sp,
+            "localSim": None,
+            "internetLocal": None,
+            "compiler": None,
+            "singleProvider": sp,
+            "singleProviderMode": True,
+            "singleShotMode": True,
+            "healthyProviders": list(avail),
+        }
     plan = {}
     plan["shadow"] = "gemini" if "gemini" in avail else ("openrouter" if "openrouter" in avail else ("mistral" if "mistral" in avail else "groq"))
     plan["localSim"] = "groq" if "groq" in avail else ("openrouter" if "openrouter" in avail and plan["shadow"] != "openrouter" else None)
     plan["internetLocal"] = (
         "openrouter" if "openrouter" in avail
-        else ("mistral" if "mistral" in avail and len(avail) >= 2
-              else ("gemini" if "gemini" in avail and len(avail) == 1 else (avail[0] if len(avail) == 1 else None)))
+        else ("mistral" if "mistral" in avail and plan["shadow"] != "mistral"
+              else ("groq" if "groq" in avail and plan["shadow"] != "groq" else None))
     )
     distinct_judges = [p for p in ("mistral", "groq", "openrouter", "gemini") if p in avail and p != plan["shadow"]]
-    if distinct_judges:
-        plan["compiler"] = distinct_judges[0]
-    else:
-        plan["compiler"] = avail[0]
-    plan["singleProviderMode"] = (len(avail) == 1)
+    plan["compiler"] = distinct_judges[0] if distinct_judges else avail[0]
+    plan["singleProviderMode"] = False
+    plan["singleShotMode"] = False
+    plan["healthyProviders"] = list(avail)
     return plan
+
+
+def _tiebreak_with_support_vision(cand, ai_keys):
+    """[Mejora #5] Desempata candidatos debatidos en Etapa 1 usando Moondream (/detect+/point) y/o Roboflow Z21."""
+    crop = cand.get("_crop_bgr")
+    md_key = (ai_keys or {}).get("moondream", "").strip()
+    rf_key = (ai_keys or {}).get("roboflow", "").strip()
+    rf_model = (ai_keys or {}).get("roboflow_model", "hvac-detection/1").strip() or "hvac-detection/1"
+    if crop is None or crop.size == 0 or not (md_key or rf_key):
+        return {}
+    out = {"fans": 0, "votes": [], "summary": ""}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as p2:
+        futs = {}
+        if md_key and not _is_provider_cooled("moondream"):
+            futs["moondream"] = p2.submit(_query_moondream_support, crop, md_key)
+        if rf_key and not _is_provider_cooled("roboflow"):
+            futs["roboflow"] = p2.submit(_query_roboflow_support, crop, rf_key, rf_model)
+        if not futs:
+            return {}
+        _inc_perf_counter("tieBreakerCalls", 1)
+        parts = []
+        for pk, fut in futs.items():
+            try:
+                res = fut.result(timeout=9)
+                if res.get("ok"):
+                    out["fans"] = max(out["fans"], int(res.get("fans") or 0))
+                    out["votes"].append(res)
+                    parts.append(res.get("summary") or pk)
+            except Exception:
+                pass
+        out["summary"] = " | ".join(parts)
+        if any(v.get("vote") in ("approve", "reject") for v in out["votes"]):
+            _inc_perf_counter("tieBreakerResolved", 1)
+    return out
 
 
 def _normalize_vote_map(provider_outputs, valid_idx_set):
@@ -4442,7 +4543,127 @@ def _normalize_vote_map(provider_outputs, valid_idx_set):
 
 
 def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, learned_std, learned_traps, train_sess, pos_cnt, local_sim_img, internet_ref_img, pr_rel):
-    """Ejecuta las Etapas 1 (Roles A/B/C en paralelo) y 2 (Rol D Compilador) sobre un lote nítido de <=10 candidatos."""
+    """
+    Ejecuta Consenso Multi-IA optimizado en lotes <=10:
+    - Modo 1-API (singleShotMode): 1 sola llamada unificada con 4x Center Zoom + Referencia Dorada + LiDAR3D + ONNX (ahorra 66% cuota y evita auto-sesgo).
+    - Modo Multi-API (2-4 APIs): Etapa 1 paralela (A/B/C) + desempate Moondream/Roboflow en dudas + Etapa 2 Rol D Compilador independiente.
+    """
+    valid_set = set(batch_idxs)
+
+    # --- MODO UNIFICADO 1-API (1 llamada 4x Zoom en lugar de 3 redundantes) ---
+    if plan.get("singleShotMode"):
+        sp = plan.get("singleProvider") or plan.get("shadow")
+        b64_4x, tel_lines = _build_dual_layer_sheet(
+            candidates, batch_idxs, include_4x_center=True, include_golden_header=True, max_dim=1600, return_sheet=False
+        )
+        if not sp or not b64_4x:
+            return {}, set(), {}, {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
+        _inc_perf_counter("singleShotBatches", 1)
+        _inc_perf_counter("singleShotSavedCalls", 2)
+
+        single_rows = []
+        for idx0 in batch_idxs:
+            cand = candidates[idx0]
+            _, _, _, _, _, ash_pct = classify_against_reference_atlas(cand["lengthFt"], cand["widthFt"], cand["areaSqFt"], cand.get("_z21_fans", 0))
+            single_rows.append(
+                f"#{idx0 + 1}: Geom={cand['lengthFt']}x{cand['widthFt']}ft ({cand['areaSqFt']}sqft, localMean={learned_area:.0f}±{learned_std:.0f}), "
+                f"Z21Fans={cand.get('_z21_fans', 0)}, ShadowDrop={int(cand.get('extShadowDrop', 0))}, ASHRAE={ash_pct}%, {_format_cand_telemetry_extras(cand, learned_area)}"
+            )
+        p_unified = (
+            "UNIFIED 4X HIGH-PRECISION HVAC ROOFTOP INSPECTOR:\n"
+            f"Local DB ({train_sess} trainings, {pos_cnt} RTUs, traps=[{learned_traps}]).\n"
+            "TOP HEADER shows GOLDEN REFERENCE ([SI:RTU] vs [NO:...]); cells #1..#N show (RGB | Radiometric | 4x Center Zoom).\n"
+            "Candidate Telemetry (3D LiDAR height, SunVec shadow, MobileNetV2+RBF MLProb, MultiDate persistence):\n"
+            + "\n".join(single_rows) + "\n"
+            "DECISION RULES:\n"
+            "1) APPROVE: opaque steel RTU cabinet with raised curb/3D shadow or LiDAR height (>= +1.3ft), condenser fan grilles, OR strong MLProb(>=55%) + MultiDate(>=50%).\n"
+            "2) REJECT: flat membrane patches, X-skylights, solo shadows, solar arrays, tiny round exhaust vents, OR MLProb<=32% with Z21Fans==0.\n"
+            "3) Use 'doubtful_captcha' ONLY on genuine ambiguity.\n"
+            'Return JSON: {"items": [{"id": 1, "decision": "approve"|"reject"|"doubtful_captcha", "physical_sanity_ok": true, "final_fan_count": 2, "accessory_variant": "Standard Cabinet", "confidence": 91, "reason": "steel RTU cabinet + 4x fan detail + 3D shadow"}]}'
+        )
+        sys_u = "You are a Chief HVAC Aerial Photogrammetry Inspector performing single-shot 4x Zoom verification fused with local ONNX+RBF ML and USGS 3D elevation."
+        s_items, s_model = _invoke_role_provider(
+            sp, p_unified, b64_4x, ai_keys, sys_u,
+            openai_schema=_ROLE_COMPILER_MISTRAL_SCHEMA if sp != "gemini" else None,
+            thinking_budget=512 if sp == "gemini" else None,
+            max_tokens=2200, temperature=0.0, top_p=0.1
+        )
+        roles_used = {f"Unificado 4x ({sp.title()})": f"{sp.title()} ({s_model})"} if s_items else {}
+        if not s_items:
+            return {}, set(), roles_used, {"unanimous": 0, "debated": 0, "resolved_yes": 0, "confirmed": 0}
+
+        batch_decisions = {}
+        unanimous_cnt = debated_cnt = resolved_yes_cnt = confirmed_cnt = 0
+        dec_map = {}
+        for obj in s_items:
+            if not isinstance(obj, dict) or obj.get("id") is None:
+                continue
+            try:
+                idx0 = int(str(obj["id"]).lstrip("#")) - 1
+            except Exception:
+                continue
+            if idx0 in valid_set:
+                dec_map[idx0] = obj
+
+        for i in batch_idxs:
+            cand = candidates[i]
+            comp = dec_map.get(i)
+            z21_fans = cand.get("_z21_fans", 0)
+            al_delta = cand.get("_al_delta", 0.0)
+            ml_prob_pct = float(cand.get("_ml_prob", 50.0))
+            if not comp:
+                debated_cnt += 1
+                batch_decisions[i] = {"keep": False, "doubtful": True, "doubtReason": "Sin voto unificado", "aiPreVotes": {}, "aiPreSummary": "Sin respuesta"}
+                continue
+            dec = str(comp.get("decision") or "").lower()
+            comp_fans = int(comp.get("final_fan_count") or 0)
+            fused_fans = max(z21_fans, comp_fans) if comp_fans > 0 else z21_fans
+            phys_sane = not (cand["areaSqFt"] > 110.0 and fused_fans == 0 and cand.get("extShadowDrop", 0) < 28.0 and al_delta < 12.0)
+            if z21_fans == 0 and ml_prob_pct < 32.0 and al_delta < 0.0:
+                phys_sane = False
+            if comp.get("physical_sanity_ok") is False and al_delta < 16.0:
+                phys_sane = False
+            if dec == "approve" and phys_sane:
+                confirmed_cnt += 1
+                unanimous_cnt += 1
+                batch_decisions[i] = {
+                    "keep": True, "fans": fused_fans,
+                    "confidence": min(93, max(78, int(comp.get("confidence") or 88))),
+                    "badge": f"Unificado 4x ({sp.title()})",
+                    "providers": [sp.title()],
+                    "accessoryVariant": str(comp.get("accessory_variant") or "Gabinete Estándar"),
+                    "shadowFiltered": True,
+                }
+            elif dec == "reject" and al_delta < 18.0:
+                debated_cnt += 1
+                batch_decisions[i] = {"keep": False, "doubtful": False, "badge": f"Rechazada ({sp.title()})"}
+            else:
+                # Puente Moondream/Roboflow si quedó dudoso
+                tb = _tiebreak_with_support_vision(cand, ai_keys)
+                sup_app = any(v.get("vote") == "approve" and v.get("confidence", 0) >= 75 for v in tb.get("votes", []))
+                sup_rej = any(v.get("vote") == "reject" and v.get("confidence", 0) >= 78 for v in tb.get("votes", []))
+                debated_cnt += 1
+                if sup_app and phys_sane and not sup_rej:
+                    confirmed_cnt += 1
+                    resolved_yes_cnt += 1
+                    batch_decisions[i] = {
+                        "keep": True, "fans": max(fused_fans, tb.get("fans", 0)),
+                        "confidence": 87, "badge": f"Desempate {sp.title()}+Soporte",
+                        "providers": [sp.title(), "SoporteZ21"],
+                        "accessoryVariant": str(comp.get("accessory_variant") or "Gabinete Estándar"),
+                        "shadowFiltered": True,
+                    }
+                elif sup_rej and z21_fans == 0 and al_delta < 14.0:
+                    batch_decisions[i] = {"keep": False, "doubtful": False, "badge": "Rechazada Soporte Z21"}
+                else:
+                    batch_decisions[i] = {
+                        "keep": False, "doubtful": True,
+                        "doubtReason": tb.get("summary") or f"Dudoso {sp.title()} ({comp.get('reason', '')[:30]})",
+                        "aiPreVotes": {sp: False}, "aiPreSummary": tb.get("summary") or sp.title(),
+                    }
+        return batch_decisions, {sp.title()}, roles_used, {"unanimous": unanimous_cnt, "debated": debated_cnt, "resolved_yes": resolved_yes_cnt, "confirmed": confirmed_cnt}
+
+    # --- MODO MULTI-API COMPLETO (Roles A/B/C en paralelo + Desempate Z21 + Rol D Compilador) ---
     cand_sheet_bgr, tel_lines = _build_dual_layer_sheet(
         candidates, batch_idxs, include_4x_center=False, include_golden_header=False, max_dim=1560, return_sheet=True
     )
@@ -4462,6 +4683,7 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
     role_outputs = {}
     roles_used = {}
     stage1_futs = {}
+    role_c_errored = False
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
     try:
         # ROL A: Especialista en Sombras 3D, Solar DSM y Alineación (Gemini — topK=1, topP=0.15, thinking=512)
@@ -4522,14 +4744,14 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                 )
             )
 
-        # Espera adaptativa: da 4.5s extra si Rol C (OpenRouter) sigue activo para evitar fallback secuencial innecesario
+        # [Mejora #4] Ventana de gracia de 7.0s para Rol C (OpenRouter) evitando cancelación prematura y doble gasto
         t_start = time.time()
         futs_map = {fut: (rname, pkey) for rname, (pkey, fut) in stage1_futs.items()}
         pending = set(futs_map.keys())
-        while pending and (time.time() - t_start) < 13.5:
-            rem = max(0.2, 13.5 - (time.time() - t_start))
+        while pending and (time.time() - t_start) < 14.5:
+            rem = max(0.2, 14.5 - (time.time() - t_start))
             c_still_pending = any(futs_map[f][0] == "Rol C (Internet+Local)" for f in pending)
-            wait_slice = min(rem, 4.5 if c_still_pending else 2.2) if len(role_outputs) >= 2 else rem
+            wait_slice = min(rem, 7.0 if c_still_pending else 2.2) if len(role_outputs) >= 2 else rem
             done, pending = concurrent.futures.wait(pending, timeout=wait_slice, return_when=concurrent.futures.FIRST_COMPLETED)
             if not done:
                 if len(role_outputs) >= 2:
@@ -4542,16 +4764,19 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                     if items:
                         role_outputs[rname] = (items, model_used)
                         roles_used[rname] = f"{pkey.title()} ({model_used})"
+                    elif rname == "Rol C (Internet+Local)":
+                        role_c_errored = True
                 except Exception:
-                    pass
+                    if rname == "Rol C (Internet+Local)":
+                        role_c_errored = True
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    # Fallback Rol C (sin auto-juez: preferir Groq primero antes que duplicar Gemini)
-    if "Rol C (Internet+Local)" not in role_outputs and not plan.get("singleProviderMode"):
-        fb_c = next((p for p in ("groq", "gemini") if ai_keys.get(p) and not _is_provider_cooled(p) and p != plan.get("localSim")), None)
+    # Solo activar fallback de Rol C si Rol C terminó en error/vacío (nunca duplicar cuota si no hacía falta o si falta otro proveedor)
+    if "Rol C (Internet+Local)" not in role_outputs and (role_c_errored or not plan.get("internetLocal")):
+        fb_c = next((p for p in ("groq", "mistral", "gemini") if ai_keys.get(p) and not _is_provider_cooled(p) and p not in (plan.get("localSim"), plan.get("shadow"))), None)
         if fb_c is None:
-            fb_c = next((p for p in ("gemini", "groq") if ai_keys.get(p) and not _is_provider_cooled(p)), None)
+            fb_c = next((p for p in ("groq", "gemini") if ai_keys.get(p) and not _is_provider_cooled(p) and p != plan.get("shadow")), None)
         if fb_c:
             p_web_fb = (
                 "ROLE C (FALLBACK) — INTERNET HVAC REFERENCE + LOCAL FED PATTERN COMPARATOR:\n"
@@ -4570,8 +4795,24 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                 role_outputs["Rol C (Internet+Local)"] = (c_fb_items, c_fb_mod)
                 roles_used["Rol C (Internet+Local)"] = f"{fb_c.title()} ({c_fb_mod})"
 
-    valid_set = set(batch_idxs)
     votes_by_idx, responders = _normalize_vote_map(role_outputs, valid_set)
+
+    # [Mejora #5] Desempate previo con Moondream (/detect+/point) y Roboflow antes de Etapa 2 Rol D sobre candidatos debatidos
+    tiebreak_info = {}
+    debated_idxs = [
+        idx0 for idx0 in batch_idxs
+        if any(v["is_rtu"] for v in votes_by_idx.get(idx0, [])) and any(not v["is_rtu"] for v in votes_by_idx.get(idx0, []))
+    ][:3]
+    if debated_idxs and (ai_keys.get("moondream") or ai_keys.get("roboflow")):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(debated_idxs)) as tb_pool:
+            tb_futs = {idx0: tb_pool.submit(_tiebreak_with_support_vision, candidates[idx0], ai_keys) for idx0 in debated_idxs}
+            for idx0, tf in tb_futs.items():
+                try:
+                    t_res = tf.result(timeout=10)
+                    if t_res and t_res.get("summary"):
+                        tiebreak_info[idx0] = t_res
+                except Exception:
+                    pass
 
     # --- ETAPA 2: ROL D (Compilador Independiente, alineado al lote completo <=10) ---
     def _prov_acc_str(prov_lbl):
@@ -4600,9 +4841,10 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                     f"{v['provider']}({roles_used.get(v['provider'], '')}{_prov_acc_str(roles_used.get(v['provider'], v['provider']))}):{'RTU' if v['is_rtu'] else v['category']}({v['confidence']}%)"
                     for v in rv
                 ) or "NoVotes"
+                tb_txt = f" | SupportZ21=[{tiebreak_info[idx0]['summary']}]" if idx0 in tiebreak_info else ""
                 _, _, _, _, _, ash_pct = classify_against_reference_atlas(cand["lengthFt"], cand["widthFt"], cand["areaSqFt"], cand.get("_z21_fans", 0))
                 summary_rows.append(
-                    f"#{idx0 + 1}: [{role_txt}] | Geom={cand['lengthFt']}x{cand['widthFt']}ft ({cand['areaSqFt']}sqft, localMean={learned_area:.0f}), Z21Fans={cand.get('_z21_fans', 0)}, ShadowDrop={int(cand.get('extShadowDrop', 0))}, ASHRAE={ash_pct}%, {_format_cand_telemetry_extras(cand, learned_area)}"
+                    f"#{idx0 + 1}: [{role_txt}] | Geom={cand['lengthFt']}x{cand['widthFt']}ft ({cand['areaSqFt']}sqft, localMean={learned_area:.0f}), Z21Fans={cand.get('_z21_fans', 0)}, ShadowDrop={int(cand.get('extShadowDrop', 0))}, ASHRAE={ash_pct}%, {_format_cand_telemetry_extras(cand, learned_area)}{tb_txt}"
                 )
             p_compile = (
                 "ROLE D — CHIEF COMPILER & CROSS-VALIDATOR:\n"
@@ -4674,6 +4916,8 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
         ai_fans = [v["fan_count"] for v in yes_v if v["fan_count"] > 0]
         if comp and int(comp.get("final_fan_count") or 0) > 0:
             ai_fans.append(int(comp["final_fan_count"]))
+        if i in tiebreak_info and int(tiebreak_info[i].get("fans") or 0) > 0:
+            ai_fans.append(int(tiebreak_info[i]["fans"]))
         fused_fans = max(z21_fans, int(round(float(np.median(ai_fans))))) if ai_fans else z21_fans
 
         ml_prob_pct = float(cand.get("_ml_prob", 50.0))
@@ -4877,13 +5121,16 @@ def fuse_jury_votes(votes, z21_fans, cv_score, al_delta):
 
 
 def _query_moondream_support(crop_bgr, api_key):
-    """Consulta Moondream Cloud (/v1/detect + /v1/point fans + /v1/query) como soporte visual de dudas."""
+    """Consulta Moondream Cloud (/v1/detect + /v1/point fans + /v1/query) como soporte visual con cooldown y telemetría real."""
     api_key = (api_key or "").strip()
+    if _is_provider_cooled("moondream"):
+        return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": "Cooldown activo"}
     if not api_key or crop_bgr is None or crop_bgr.size == 0:
         return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": "Sin clave o imagen"}
     b64 = _encode_cv_jpg_b64(crop_bgr, max_dim=448, quality=92)
     if not b64:
         return {"provider": "moondream", "ok": False, "vote": "uncertain", "error": "Error codificando JPEG"}
+    t_md = time.time()
     data_uri = f"data:image/jpeg;base64,{b64}"
     headers = {
         "Content-Type": "application/json",
@@ -4898,8 +5145,14 @@ def _query_moondream_support(crop_bgr, api_key):
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            return json.loads(resp.read().decode("utf-8", errors="ignore"))
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                return json.loads(resp.read().decode("utf-8", errors="ignore"))
+        except urllib.error.HTTPError as he:
+            if he.code in (401, 402, 429):
+                cd_sec = 1800 if he.code in (401, 402) else 180
+                _mark_provider_cooldown("moondream", cd_sec, http_code=he.code, reason_txt=f"Límite/Crédito Moondream (HTTP {he.code})")
+            raise
 
     def _run_detect():
         return _post_md("detect", {
@@ -4965,7 +5218,7 @@ def _query_moondream_support(crop_bgr, api_key):
                 if not err_msg:
                     err_msg = str(eq)[:80]
 
-        need_point = bool(det_objects or q_parsed.get("is_rtu") is True) and int(float(q_parsed.get("fan_count", 0) or 0)) == 0
+        need_point = (not _is_provider_cooled("moondream")) and bool(det_objects or q_parsed.get("is_rtu") is True) and int(float(q_parsed.get("fan_count", 0) or 0)) == 0
         if need_point:
             try:
                 pts_res = _run_point()
@@ -5009,6 +5262,7 @@ def _query_moondream_support(crop_bgr, api_key):
     else:
         vote = "approve" if (det_count >= 1 or len(pt_fans) >= 2) else "uncertain"
 
+    _record_provider_live_telemetry("moondream", "moondream3.1-9B-A2B", int((time.time() - t_md) * 1000), 200, "OK")
     reason = str(q_parsed.get("reason") or f"detect={det_count} box, fans={fans}")[:70]
     return {
         "provider": "moondream",
@@ -5022,8 +5276,10 @@ def _query_moondream_support(crop_bgr, api_key):
 
 
 def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
-    """Consulta Roboflow Serverless Inference (detección especializada HVAC en 512px) como soporte ante dudas."""
+    """Consulta Roboflow Serverless Inference (512px) como soporte ante dudas con cooldown y telemetría real."""
     api_key = (api_key or "").strip()
+    if _is_provider_cooled("roboflow"):
+        return {"provider": "roboflow", "ok": False, "vote": "uncertain", "error": "Cooldown activo"}
     model_id = (model_id or "hvac-detection/1").strip().strip("/")
     if model_id == "hvac-detection/1":
         model_id = "hvac-detection/1"
@@ -5035,6 +5291,7 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
     if not b64:
         return {"provider": "roboflow", "ok": False, "vote": "uncertain", "error": "Error codificando JPEG"}
 
+    t_rf = time.time()
     try_slugs = [model_id] + [s for s in ("hvac-detection/1", "hvac/1", "ac-unit-detection/1") if s != model_id]
     data = None
     used_slug = model_id
@@ -5060,6 +5317,10 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
                 break
         except urllib.error.HTTPError as he:
             last_err = f"Modelo '{slug}' HTTP {he.code}"
+            if he.code in (401, 402, 429):
+                cd_sec = 1800 if he.code in (401, 402) else 180
+                _mark_provider_cooldown("roboflow", cd_sec, http_code=he.code, reason_txt=f"Cuota/Acceso Roboflow (HTTP {he.code})")
+                return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": slug, "error": last_err}
             if he.code == 404:
                 continue
             return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": slug, "error": last_err}
@@ -5074,6 +5335,7 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
     if not isinstance(preds, list):
         return {"provider": "roboflow", "ok": False, "vote": "uncertain", "model": used_slug, "error": "Respuesta inválida"}
 
+    _record_provider_live_telemetry("roboflow", used_slug, int((time.time() - t_rf) * 1000), 200, "OK")
     hvac_tokens = ("hvac", "rtu", "unit", "ac", "condenser", "package", "rooftop", "chiller", "cooler", "air", "object")
     neg_tokens = ("shadow", "vent", "pipe", "skylight", "bg", "negative")
     pos_confs = []
@@ -5114,6 +5376,8 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
 def _roboflow_full_roof_proposals(img, roof_mask, api_key, model_id, x0, y0, zoom_used, feet_per_px):
     """Red de seguridad en techos con <2 candidatos CV: ejecuta detección Roboflow sobre el mosaico aislado."""
     api_key = (api_key or "").strip()
+    if _is_provider_cooled("roboflow"):
+        return []
     model_id = (model_id or "hvac-detection/1").strip().strip("/")
     if model_id == "hvac-detection/1":
         model_id = "hvac-detection/1"
@@ -9859,7 +10123,8 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         st_txt = pcfg.get("lastStatusText") or f"Sin saldo/plan (HTTP {l_code} — Fallback activo)"
                     elif l_code == 429 or d_until > now_ts:
                         st_code = "quota_429" if l_code == 429 else "cooldown"
-                        st_txt = pcfg.get("lastStatusText") or "Límite temporal HTTP 429 (Fallback activo)"
+                        raw_st = pcfg.get("lastStatusText") or ""
+                        st_txt = "Límite temporal HTTP 429 (Fallback activo)" if (not raw_st or raw_st == "OK") else raw_st
                     else:
                         st_code = "active"
                         st_txt = "Operativa y lista en Servidor"
@@ -9911,6 +10176,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "captchaStats": cs,
                     "recognitionMetrics": recognition_metrics,
                     "apiTelemetry": api_telemetry,
+                    "aiPerfMetrics": dict(_AI_PERF_COUNTERS),
                     "coveredBuildings": len(ACTIVE_BANK.get("seen_captcha_buildings", [])),
                     "totalBuildings": len(OSM_BUILDINGS),
                     "vaultPath": PERSISTENT_VAULT_DIR,
