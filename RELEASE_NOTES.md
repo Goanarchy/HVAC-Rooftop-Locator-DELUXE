@@ -1,12 +1,27 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`fix-map-roofsqft`)  
-**Versión:** `1.0.0` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)  
+**Última actualización:** 2026-11-28 (`v1.1.0-base`, base de trabajo Etapas 1–3)<br>
+**Versión:** `1.1.0-base` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Base de Trabajo — Etapas 1 a 3] Holdout 8 campos, capacidad sin marcas y rango N2 honesto (`7010ec9`..`e43014c` — 2026-11-28)
+- **Etapa 1 (`7010ec9`) — Contact Holdout mide los 8 campos**:
+  - `POST /api/holdout/contact-mark` exige ahora `pamsPin`, `address`, `phone`, `email`, `website`, `ownerName`, `operator` y `decisionMakers`; `null` cuenta como ausente confirmado.
+  - Los 10 edificios del censo incorporan `pamsPin` real de NJOGIS MOD-IV y `decisionMakers: null` sin persona nominal verificable en fuentes gratuitas. Benchmark vigente: **`80.0–94.0% (n=10, IC 95%)`**, `80` campos evaluados, `71` aciertos, `isValid: true`.
+  - `data/holdout_census.json` pasa a estar versionado; generado vía endpoint administrativo local, nunca editado a mano.
+- **Etapa 2 (`f17e79e`) — Capacidad sin marcas ni valores puntuales**:
+  - `RTUTonnageEngine.estimateCapacityFromDimensions` deja de inferir marcas y devuelve `btuRating: null`, `probableFans: null`, `candidateBrands: []`, `catalogCostRef: null`, `annualPmCatalogRef: null`, `estimatedCostRange: null` y `annualPmEstimate: null`.
+  - Eliminado `_inferCandidateBrands`; la UI, popup y PDF/CSV ya no muestran `Compatible: ...`, `Similitud 6 OEM`, `Chasis / Serie Ref.`, `~BTU est.` ni columna `Marca y Serie`. La guía OEM queda solo como material educativo, no como dato por unidad.
+  - Versiones live: `tonnage_engine 3.8`, `lead_exporter 3.8`, `map 3.10`, `app 3.10` (posteriormente `3.9`/`3.11` en Etapa 3).
+- **Etapa 3 (`e43014c`) — Rango N2 solo con dos medidas y dentro del catálogo**:
+  - Fuera de `18–200 ft²` el motor devuelve `N4`, `minTons/maxTons: null`, `rangeText: "Sin medir (fuera de catálogo)"`, `reason: "footprint_outside_catalog"` y `catalogBoundsSqFt: [18, 200]`; eliminado el fallback de “corchete más cercano”.
+  - El calibrador deja de inferir `ancho = longitud / 1.75`: con una sola medida muestra `N4 · Sin medir (ancho pendiente)` y pide medir también el ancho. Versiones live: `tonnage_engine 3.9`, `map 3.11`.
+  - Se conservan la unión de corchetes solapados, `rankingBasis: proxy_BETA`, el gate multi-inquilino, Best Buy `suggested + websiteScope: brand`, radios `0/25/100/250 m`, captcha/golden atlas, LiDAR USGS y `singleShotMode`.
+- **Verificación de la base**: 6/6 JS con `node --check`; pruebas Node de motor, `getUnitCapacityInfo`, `summarizeBuildingCapacity` y `_calculateBuildingSummary` OK; APIs live en HTTP 200; `estimatedCostUsd: 0`; CORS `OPTIONS` 204 con `X-Mapillary-Key`; deuda histórica identificada: 32/38 auditorías antiguas conservan valores monetarios en JSON crudo sin `capacityMethod`, pero la app los recalcula y bloquea dinero al cargar.
 
 ### [Hotfix Frontend Mapa] Corrección `roofSqFt`, Pills `N2` y Calibrador (`js/map.js?v=3.9` — 2026-11-28)
 - **Fix `"Error conectando con detector de azotea"`**: Corregido `ReferenceError: roofSqFt is not defined` dentro de `_renderCVDetections` en [`js/map.js`](./js/map.js) usando `safeRoofSqFt` (`roofAreaSqFt` o métrica del edificio) al invocar `summarizeBuildingCapacity`.
@@ -22,7 +37,7 @@
   - [`property_intel.py`](./property_intel.py) incorpora `_wikidata_brand_core` para recuperar `P856` corporativo cuando falta sitio local (`Best Buy Piscataway Warehouse`, `osm_id=241402498` -> `Q533415 -> https://www.bestbuy.com/`), rechazando entidades foráneas (`Q17216261`) y marcando `websiteScope: "brand"`, `status: "suggested"`, `needsHumanReview: true`, `badgeLabel: "🏢 Sitio de Marca (Sucursal sin confirmar)"`, warning explícito y ledger `"wikidata_brand_p856"`.
 - **Fase 3 (`65cf3f4`) — Contact Holdout medible `10/10`**:
   - `POST /api/holdout/contact-mark` restringido por IP loopback/sin proxy o token admin (`HTTP 403` fuera de entorno local) y aislado del `ACTIVE_BANK` vía `_is_holdout_building`.
-  - `GET /api/holdout/contact-benchmark` evalúa los 10 edificios en paralelo (`ThreadPoolExecutor`) con caché en memoria (180 s), contabilizando `null` confirmados en denominador y calculando Wilson IC 95% (`"precisión estimada 78.9–95.1% (n=10, IC 95%)"` sobre 10 edificios reales: 3 verificables, 3 multi-inquilino, 2 almacén/cadena y 2 genéricos vacíos).
+  - `GET /api/holdout/contact-benchmark` evalúa los 10 edificios en paralelo (`ThreadPoolExecutor`) con caché en memoria (180 s), contabilizando `null` confirmados en denominador y calculando Wilson IC 95% (rango original Fase 3: `78.9–95.1%`; tras la Etapa 1, rango vigente **`80.0–94.0% (n=10, IC 95%)`** sobre 10 edificios reales y 8 campos).
   - UI móvil/desktop en [`js/app.js`](./js/app.js) con indicador `Contacto Holdout: 10/10` y botón `"🧪 Medir contacto"`.
 - **Fase 4 (`86f1604`) — Higiene de `/api/captcha/stats`**:
   - `vaultPath` reducido a basename `"HVAC_Somerset_AI_Memory"` (sin rutas absolutas del SO).

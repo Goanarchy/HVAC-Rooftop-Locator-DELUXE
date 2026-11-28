@@ -1,16 +1,16 @@
-# HVAC Rooftop Locator DELUXE v1.0
+# HVAC Rooftop Locator DELUXE v1.1-base
 
-[![Version](https://img.shields.io/badge/Version-1.0.0%20DELUXE-10B981?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/Version-1.1.0--base%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Backend-Python%203.12%2B%20%2B%20OpenCV-3776AB?style=for-the-badge)](./server.py)
 [![ONNX Embedded](https://img.shields.io/badge/Deep%20Learning-MobileNetV2%20ONNX%20%2B%20RBF-7C3AED?style=for-the-badge)](./data/models/mobilenetv2-7.onnx)
 [![Health Check](https://img.shields.io/badge/Persistent%20Learning-Auto--Save%20%2B%20Cloud%20Sync-059669?style=for-the-badge)](#-persistencia-continua-del-entrenamiento)
 
-> **Plataforma SOTA de detección fotogramétrica aérea de equipos HVAC tipo paquete (RTUs) y prospección comercial B2B para Somerset, NJ (`1,636` edificios OSM georreferenciados).** Combina visión híbrida `Z20 -> Z21`, embeddings **MobileNetV2 ONNX + HOG/HSV + Nyström RBF**, filtros físicos solares/espectrales, **Google Solar `0.1 m` DSM**, persistencia multi-fecha (**Esri + NJGIN 2020 Leaf-Off + Esri Wayback**) y consenso paginado Multi-IA de 4 roles especializados + soporte ante dudas.
+> **Plataforma SOTA de detección fotogramétrica aérea de equipos HVAC tipo paquete (RTUs) y prospección comercial B2B para Somerset, NJ (`1,650` edificios OSM georreferenciados).** Combina visión híbrida `Z20 -> Z21`, embeddings **MobileNetV2 ONNX + HOG/HSV + Nyström RBF**, filtros físicos solares/espectrales, **Google Solar `0.1 m` DSM**, persistencia multi-fecha (**Esri + NJGIN 2020 Leaf-Off + Esri Wayback**) y consenso paginado Multi-IA de 4 roles especializados + soporte ante dudas.
 
 ---
 
-## Arquitectura SOTA v1.0 DELUXE
+## Arquitectura SOTA v1.1-base DELUXE
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -21,7 +21,7 @@
 3. **SAHI + Rotated WBF + Colinealidad (`[A4]+[A5]`)**: barrido SAHI enmascarado para techos grandes/heterogéneos, fusión de cajas rotadas (`_rotated_wbf_merge`) y prior estructural de filas sobre vigas (`_apply_roof_row_prior`).
 4. **Clasificador Neural + Físico (`[C1]+[C2]` — `82.5%` OOF Espacial / `90.7%` rechazo FP)**:
    - Vector híbrido **`sig_v2` (`192-d`)**: **MobileNetV2 ONNX (`128-d`) + Sobel HOG (`32-d`) + HSV material (`24-d`) + textura/LBP (`8-d`)**.
-   - Validación cruzada **5-Fold espacial agrupada por edificio**, **Nyström-RBF + Regresión Logística L2** y **Platt Scaling**, entrenado al 100% sobre el banco acumulado (`213+` positivos y `421+` negativos reales).
+   - Validación cruzada **5-Fold espacial agrupada por edificio**, **Nyström-RBF + Regresión Logística L2** y **Platt Scaling**, entrenado sobre el banco acumulado (`532` positivos y `600` negativos reales verificados en vivo).
 5. **Elevación 3D Real + Persistencia Multi-Fecha (`[B1]+[B2]`)**:
    - **Google Solar `0.1 m/px` DSM GeoTIFF**: mide altura real $\Delta Z$ sobre el plano inmediato del techo (rechaza manchas sin relieve `flat_zero_dsm_height`).
    - **Registro Multi-Fecha (`matchTemplate`)**: verifica persistencia estructural en paralelo sobre **Esri World Imagery + NJGIN 2020 Leaf-Off (`1 ft`) + Esri Wayback histórico**.
@@ -54,14 +54,14 @@ HVAC-Rooftop-Locator-DELUXE/
 ├── .github/workflows/verify.yml   # CI: validación de sintaxis Python/JS y estructura
 ├── css/styles.css                 # Interfaz Executive Dark + Glassmorphism + PDF print
 ├── data/
-│   ├── active_learning_bank.json  # Banco entrenado v1.0 (213+ pos, 421+ neg, sig_v2)
+│   ├── active_learning_bank.json  # Banco entrenado v1.1-base (532 pos, 600 neg, sig_v2)
 │   ├── saved_audits.json          # Auditorías verificadas de Somerset, NJ
 │   ├── models/mobilenetv2-7.onnx  # Backbone CNN embebido para cv2.dnn
 │   ├── somerset_osm_buildings.json
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.0 DELUXE)
+├── index.html                     # Aplicación web principal (v1.1-base DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -95,4 +95,4 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 2. Configura `HVAC_GITHUB_SYNC_TOKEN` (PAT de GitHub) en las variables de entorno para que cada entrenamiento nuevo en producción quede guardado permanentemente en la rama `training-state` aun en planes gratuitos sin disco fijo.
 
 ---
-*HVAC Rooftop Locator DELUXE v1.0.0 — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.1.0-base — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
