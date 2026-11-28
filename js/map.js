@@ -1463,18 +1463,16 @@ const HVACMapManager = {
         }).addTo(this.caliperLayerGroup);
 
         const measuredFt = distance.distanceFeet;
-        const inferredWidthFt = measuredFt / 1.75;
-        const estimate = RTUTonnageEngine.estimateCapacityFromDimensions(measuredFt, inferredWidthFt, 'ft');
+        const capRangeTxt = 'N4 · Sin medir (ancho pendiente)';
 
         const midLat = (p1.lat + p2.lat) / 2;
         const midLon = (p1.lng + p2.lng) / 2;
 
-        const capRangeTxt = estimate.rangeText || 'Sin medir · pendiente de placa';
         const badgeHtml = `
           <div style="background: #0f172a; border: 1px solid #10b981; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
-            📏 <strong>${measuredFt.toFixed(1)} ft</strong> (${distance.distanceMeters.toFixed(1)} m)<br>
-            <span style="color: #34d399; font-weight: bold;">⚡ Rango N2: ${capRangeTxt}</span><br>
-            <span style="color: #94a3b8; font-size: 9px;">Dinero solo tras placa OEM (N0/N1)</span>
+            📏 <strong>Longitud: ${measuredFt.toFixed(1)} ft</strong> (${distance.distanceMeters.toFixed(1)} m)<br>
+            <span style="color: #34d399; font-weight: bold;">⚡ ${capRangeTxt}</span><br>
+            <span style="color: #94a3b8; font-size: 9px;">Mide también el ancho para evaluar N2 · Dinero solo tras placa OEM (N0/N1)</span>
           </div>
         `;
 
@@ -1483,7 +1481,7 @@ const HVACMapManager = {
           .setContent(badgeHtml)
           .addTo(this.caliperLayerGroup);
 
-        this._updateCaliperUI(`Longitud: ${measuredFt.toFixed(1)} ft • N2: ${capRangeTxt}.`);
+        this._updateCaliperUI(`Longitud: ${measuredFt.toFixed(1)} ft • ${capRangeTxt}. Mide el ancho para evaluar N2.`);
         this.caliperPoints = [];
       }
       return;

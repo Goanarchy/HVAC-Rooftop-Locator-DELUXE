@@ -134,7 +134,8 @@ const RTUTonnageEngine = {
   ],
 
   /**
-   * Estima el rango de tonelaje N2 a partir de dimensiones físicas medidas (sin inventar TR puntual)
+   * Estima el rango de tonelaje N2 solo con dos medidas reales y dentro del catálogo.
+   * Fuera del catálogo devuelve N4, sin corchete forzado ni TR inventado.
    * @param {number|null} length Medida de longitud
    * @param {number|null} width Medida de ancho
    * @param {string} unit 'ft' o 'm'
@@ -179,21 +180,44 @@ const RTUTonnageEngine = {
     const areaSqFt = l_ft * w_ft;
     const areaM2 = areaSqFt * 0.092903;
     const aspectRatio = l_ft / (w_ft || 1);
+    const footprint = {
+      lengthFt: parseFloat(l_ft.toFixed(1)),
+      widthFt: parseFloat(w_ft.toFixed(1)),
+      areaSqFt: parseFloat(areaSqFt.toFixed(1)),
+      lengthM: parseFloat((l_ft * 0.3048).toFixed(2)),
+      widthM: parseFloat((w_ft * 0.3048).toFixed(2)),
+      areaM2: parseFloat(areaM2.toFixed(1)),
+      aspectRatio: parseFloat(aspectRatio.toFixed(2))
+    };
+    const catalogMinSqFt = this.TONNAGE_BRACKETS[0].minSqFt;
+    const catalogMaxSqFt = this.TONNAGE_BRACKETS[this.TONNAGE_BRACKETS.length - 1].maxSqFt;
 
     // Unión de TODOS los corchetes donde cae el área medida (nunca punto medio único)
-    let overlapping = this.TONNAGE_BRACKETS.filter(b => areaSqFt >= b.minSqFt && areaSqFt <= b.maxSqFt);
+    const overlapping = this.TONNAGE_BRACKETS.filter(b => areaSqFt >= b.minSqFt && areaSqFt <= b.maxSqFt);
     if (!overlapping.length) {
-      let bestMatch = this.TONNAGE_BRACKETS[0];
-      let minDiff = 999999;
-      for (const b of this.TONNAGE_BRACKETS) {
-        const avgSqFt = (b.minSqFt + b.maxSqFt) / 2;
-        const diff = Math.abs(areaSqFt - avgSqFt);
-        if (diff < minDiff) {
-          minDiff = diff;
-          bestMatch = b;
-        }
-      }
-      overlapping = [bestMatch];
+      return {
+        minTons: null,
+        maxTons: null,
+        estimatedTonnage: null,
+        method: 'unknown',
+        capacityTier: 'N4',
+        status: 'unknown',
+        bracketOverlap: 0,
+        confidence: 0,
+        dimensionsSource,
+        measuredAtIso,
+        rangeText: 'Sin medir (fuera de catálogo)',
+        reason: 'footprint_outside_catalog',
+        catalogBoundsSqFt: [catalogMinSqFt, catalogMaxSqFt],
+        btuRating: null,
+        measuredFootprint: footprint,
+        probableFans: null,
+        candidateBrands: [],
+        catalogCostRef: null,
+        annualPmCatalogRef: null,
+        estimatedCostRange: null,
+        annualPmEstimate: null
+      };
     }
 
     const minTons = Math.min(...overlapping.map(b => b.tonnage));
@@ -201,9 +225,6 @@ const RTUTonnageEngine = {
     const bracketOverlap = overlapping.length;
     const baseConf = dimensionsSource === 'manual_circle' ? 42 : 70;
     let derivedConf = baseConf - (bracketOverlap >= 2 ? 16 : 0) - (bracketOverlap >= 3 ? 12 : 0);
-    if (areaSqFt < this.TONNAGE_BRACKETS[0].minSqFt || areaSqFt > this.TONNAGE_BRACKETS[this.TONNAGE_BRACKETS.length - 1].maxSqFt) {
-      derivedConf = Math.min(derivedConf, 38);
-    }
     if (bracketOverlap >= 2) {
       derivedConf = Math.min(60, derivedConf);
     }
@@ -224,16 +245,9 @@ const RTUTonnageEngine = {
       dimensionsSource,
       measuredAtIso,
       rangeText: `${rangeStr} · por huella · pendiente de placa`,
+      catalogBoundsSqFt: [catalogMinSqFt, catalogMaxSqFt],
       btuRating: null,
-      measuredFootprint: {
-        lengthFt: parseFloat(l_ft.toFixed(1)),
-        widthFt: parseFloat(w_ft.toFixed(1)),
-        areaSqFt: parseFloat(areaSqFt.toFixed(1)),
-        lengthM: parseFloat((l_ft * 0.3048).toFixed(2)),
-        widthM: parseFloat((w_ft * 0.3048).toFixed(2)),
-        areaM2: parseFloat(areaM2.toFixed(1)),
-        aspectRatio: parseFloat(aspectRatio.toFixed(2))
-      },
+      measuredFootprint: footprint,
       probableFans: null,
       candidateBrands: [],
       catalogCostRef: null,
