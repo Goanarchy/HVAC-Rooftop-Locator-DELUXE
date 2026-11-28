@@ -137,6 +137,18 @@ const HVACApp = {
         if (au.roofPolygon) b.roofPolygon = au.roofPolygon;
         if (au.roofPartsPolygons) b.roofPartsPolygons = au.roofPartsPolygons;
       }
+      const reCap = this.summarizeBuildingCapacity(b);
+      b.hvacSummary = {
+        ...(b.hvacSummary || {}),
+        totalUnits: reCap.totalUnits,
+        totalTonnage: reCap.allN0N1 && reCap.tonnageRange ? reCap.tonnageRange.min : null,
+        tonnageRange: reCap.tonnageRange,
+        capacityText: reCap.headlineText,
+        estimatedPipelineValue: reCap.pipelineVal,
+        annualMaintenanceContractEst: reCap.pmVal,
+        capacityMethod: reCap.bestMethod,
+        capacityStatus: reCap.bestStatus
+      };
       b.trainingMarkers = au.trainingMarkers || [];
       b.imageTelemetry = au.imageTelemetry || null;
       if (au.evidenceSnapshot) b.evidenceSnapshot = au.evidenceSnapshot;
@@ -478,13 +490,11 @@ const HVACApp = {
 
     const existingIds = new Set(this.allBuildings.map(b => b.id));
 
-    // Incorporar TODOS los edificios reales de Somerset para hacerlos revisables
+    // Incorporar TODOS los edificios reales de Somerset para hacerlos revisables (N3 proxy sin inventar TR ni dinero)
     osmList.forEach(ob => {
       const osmIdStr = String(ob.osm_id);
       const targetId = `osm-${ob.osm_id}`;
       if (usedOsmIds.has(osmIdStr) || existingIds.has(targetId)) return;
-      const estUnits = Math.max(1, Math.round((ob.area_sqft || 10000) / 11000));
-      const estTons = estUnits * 15;
       existingIds.add(targetId);
       this.allBuildings.push({
         id: targetId,
@@ -522,11 +532,15 @@ const HVACApp = {
           stories: 1
         },
         hvacSummary: {
-          totalUnits: estUnits,
-          totalTonnage: estTons,
-          estimatedPipelineValue: estTons * 2100,
-          annualMaintenanceContractEst: estTons * 75,
-          pendingCVScan: true
+          totalUnits: null,
+          totalTonnage: null,
+          tonnageRange: null,
+          capacityText: "Sin medir (proxy)",
+          estimatedPipelineValue: null,
+          annualMaintenanceContractEst: null,
+          pendingCVScan: true,
+          capacityMethod: "N3",
+          capacityStatus: "suggested"
         },
         preAuditRTUs: []
       });
@@ -543,28 +557,169 @@ const HVACApp = {
   },
 
   /**
-   * Renderiza las estadísticas globales en la cabecera
+   * Escalera de evidencia de capacidad N0..N4 (solo N0/N1 habilita dinero; nunca inventa TR)
+   */
+  getUnitCapacityInfo(u) {
+    if (!u || typeof u !== 'object') {
+      return { method: 'N4', status: 'unknown', confidence: 0, minTons: null, maxTons: null, allowMoney: false, text: 'Sin medir' };
+    }
+    const cr = (typeof u.capacityRange === 'object' && u.capacityRange) ? u.capacityRange : (u.capacityRangeObj || null);
+    const dims = u.dimensions || {};
+    const hasDims = Number(dims.lengthFt || u.lengthFt || 0) > 0 && Number(dims.widthFt || u.widthFt || 0) > 0;
+    const method = u.capacityMethod || (cr && cr.method) || (u.nameplateVerified ? 'N0' : (hasDims ? 'N2' : 'N4'));
+    const status = u.capacityStatus || (cr && cr.status) || (method === 'N0' ? 'verified' : (method === 'N1' ? 'corroborated' : (method === 'N2' ? 'estimated' : (method === 'N3' ? 'suggested' : 'unknown'))));
+    const allowMoney = (method === 'N0' || method === 'N1');
+    const confidence = Number.isFinite(Number(u.capacityConfidence))
+      ? Number(u.capacityConfidence)
+      : (cr && Number.isFinite(Number(cr.confidence)) ? Number(cr.confidence) : (allowMoney && Number.isFinite(Number(u.confidence)) ? Number(u.confidence) : 0));
+
+    let minT = (cr && cr.minTons != null) ? Number(cr.minTons) : null;
+    let maxT = (cr && cr.maxTons != null) ? Number(cr.maxTons) : null;
+    if ((minT === null || maxT === null) && allowMoney && u.estimatedTonnage != null) {
+      minT = maxT = Number(u.estimatedTonnage);
+    } else if ((minT === null || maxT === null) && hasDims && window.RTUTonnageEngine && window.RTUTonnageEngine.estimateCapacityFromDimensions) {
+      const est = window.RTUTonnageEngine.estimateCapacityFromDimensions(dims.lengthFt || u.lengthFt, dims.widthFt || u.widthFt, 'ft', { dimensionsSource: 'saved_footprint' });
+      minT = est.minTons;
+      maxT = est.maxTons;
+    } else if ((minT === null || maxT === null) && typeof u.capacityRange === 'string') {
+      const m = u.capacityRange.match(/([\d.]+)(?:\s*[-–]\s*([\d.]+))?/);
+      if (m) {
+        minT = parseFloat(m[1]);
+        maxT = m[2] ? parseFloat(m[2]) : minT;
+      }
+    }
+    const fmt = (v) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10));
+    const text = (minT != null && maxT != null)
+      ? (allowMoney
+        ? (minT === maxT ? `${fmt(minT)} TR (${method})` : `${fmt(minT)}–${fmt(maxT)} TR (${method})`)
+        : `${minT === maxT ? fmt(minT) : `${fmt(minT)}–${fmt(maxT)}`} TR · por huella · pendiente de placa`)
+      : (method === 'N3' ? 'Sin medir (proxy)' : 'Sin medir');
+    return { method, status, confidence, minTons: minT, maxTons: maxT, allowMoney, text };
+  },
+
+  summarizeBuildingCapacity(b) {
+    const units = Array.isArray(b && b.preAuditRTUs) ? b.preAuditRTUs : [];
+    if (!units.length) {
+      return {
+        totalUnits: (b && b.auditStatus === 'scanned') ? 0 : null,
+        tonnageRange: null,
+        unmeasuredCount: 0,
+        n0n1Count: 0,
+        allN0N1: false,
+        hasVerifiableMoney: false,
+        pipelineVal: null,
+        pmVal: null,
+        bestMethod: 'N3',
+        bestStatus: 'suggested',
+        avgConfidence: 0,
+        headlineText: 'Sin medir (proxy)',
+        shortHeadline: 'Sin medir (proxy)'
+      };
+    }
+    let minSum = 0;
+    let maxSum = 0;
+    let measuredCnt = 0;
+    let unmeasuredCount = 0;
+    let n0n1Count = 0;
+    let pipelineSum = 0;
+    let pmSum = 0;
+    let moneyCnt = 0;
+    let confSum = 0;
+    let bestMethod = 'N4';
+    let bestStatus = 'unknown';
+
+    units.forEach(u => {
+      const uc = this.getUnitCapacityInfo(u);
+      confSum += uc.confidence || 0;
+      if (uc.method === 'N0') { bestMethod = 'N0'; bestStatus = 'verified'; }
+      else if (uc.method === 'N1' && bestMethod !== 'N0') { bestMethod = 'N1'; bestStatus = 'corroborated'; }
+      else if (uc.method === 'N2' && !['N0', 'N1'].includes(bestMethod)) { bestMethod = 'N2'; bestStatus = 'estimated'; }
+      if (uc.minTons != null && uc.maxTons != null) {
+        minSum += uc.minTons;
+        maxSum += uc.maxTons;
+        measuredCnt++;
+      }
+      if (uc.allowMoney) {
+        n0n1Count++;
+        if (u.estReplacementCost != null) {
+          pipelineSum += Number(u.estReplacementCost) || 0;
+          pmSum += Number(u.annualPmValue) || 0;
+          moneyCnt++;
+        }
+      } else {
+        unmeasuredCount++;
+      }
+    });
+
+    const minR = measuredCnt > 0 ? Math.round(minSum * 10) / 10 : null;
+    const maxR = measuredCnt > 0 ? Math.round(maxSum * 10) / 10 : null;
+    const allN0N1 = (n0n1Count === units.length && measuredCnt === units.length);
+    const fmt = (v) => (Number.isInteger(v) ? String(v) : String(v));
+    let headlineText = 'Sin medir · pendiente de placa';
+    let shortHeadline = 'Sin medir';
+    if (measuredCnt > 0) {
+      const rng = minR === maxR ? `${fmt(minR)}` : `${fmt(minR)}–${fmt(maxR)}`;
+      if (allN0N1) {
+        headlineText = `${rng} TR (${bestMethod})`;
+        shortHeadline = `${rng} TR`;
+      } else {
+        headlineText = `≥${rng} TR (${unmeasuredCount} pendiente${unmeasuredCount === 1 ? '' : 's'} de placa)`;
+        shortHeadline = `≥${rng} TR · pend. placa`;
+      }
+    }
+    return {
+      totalUnits: units.length,
+      tonnageRange: (minR != null && maxR != null) ? { min: minR, max: maxR } : null,
+      unmeasuredCount,
+      n0n1Count,
+      allN0N1,
+      hasVerifiableMoney: moneyCnt > 0,
+      pipelineVal: moneyCnt > 0 ? Math.round(pipelineSum) : null,
+      pmVal: moneyCnt > 0 ? Math.round(pmSum) : null,
+      bestMethod,
+      bestStatus,
+      avgConfidence: Math.round(confSum / units.length),
+      headlineText,
+      shortHeadline
+    };
+  },
+
+  /**
+   * Renderiza las estadísticas globales en la cabecera (solo reales verificados, excluye demos y proxies)
    */
   renderGlobalStats() {
-    const list = this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE;
+    const list = (this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE).filter(b => !b.demo);
     let totalRTUs = 0;
-    let totalTonnage = 0;
+    let verifiedTonsMin = 0;
+    let verifiedTonsMax = 0;
+    let footprintMin = 0;
+    let footprintMax = 0;
     let totalPipeline = 0;
+    let moneyUnits = 0;
     list.forEach(b => {
       if (b.preAuditRTUs && b.preAuditRTUs.length > 0) {
         totalRTUs += b.preAuditRTUs.length;
-        b.preAuditRTUs.forEach(u => {
-          totalTonnage += u.estimatedTonnage || 0;
-          totalPipeline += u.estReplacementCost || 0;
-        });
-      } else if (b.hvacSummary) {
-        totalRTUs += b.hvacSummary.totalUnits || 0;
-        totalTonnage += b.hvacSummary.totalTonnage || 0;
-        totalPipeline += b.hvacSummary.estimatedPipelineValue || 0;
+        const s = this.summarizeBuildingCapacity(b);
+        if (s.allN0N1 && s.tonnageRange) {
+          verifiedTonsMin += s.tonnageRange.min;
+          verifiedTonsMax += s.tonnageRange.max;
+        } else if (s.tonnageRange) {
+          footprintMin += s.tonnageRange.min;
+          footprintMax += s.tonnageRange.max;
+        }
+        if (s.pipelineVal != null) {
+          totalPipeline += s.pipelineVal;
+          moneyUnits += s.n0n1Count;
+        }
       }
     });
     const statsContainer = document.getElementById("headerStatsBar");
     if (!statsContainer) return;
+
+    const capHdr = moneyUnits > 0
+      ? `${Math.round(verifiedTonsMin)}–${Math.round(verifiedTonsMax)} TR (N0/N1)`
+      : (footprintMax > 0 ? `≥${Math.round(footprintMin)}–${Math.round(footprintMax)} TR (pend. placa)` : 'Pendiente de placa');
+    const pipeHdr = moneyUnits > 0 ? `$${(totalPipeline / 1000).toFixed(0)}k` : 'Pend. placa';
 
     statsContainer.innerHTML = `
       <div class="flex items-center gap-4 text-xs whitespace-nowrap">
@@ -578,11 +733,11 @@ const HVACApp = {
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400">Capacidad:</span>
-          <span class="font-bold text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${Math.round(totalTonnage).toLocaleString()} TR</span>
+          <span class="font-bold text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${capHdr}</span>
         </div>
         <div class="flex items-center gap-1.5 hidden xl:flex">
-          <span class="text-slate-400">Pipeline:</span>
-          <span class="font-bold text-emerald-400 font-mono">$${(totalPipeline / 1000).toFixed(0)}k</span>
+          <span class="text-slate-400">Pipeline (N0/N1):</span>
+          <span class="font-bold text-emerald-400 font-mono">${pipeHdr}</span>
         </div>
       </div>
     `;
@@ -621,10 +776,11 @@ const HVACApp = {
 
       const allRTUs = b.preAuditRTUs || [];
       const confCount = allRTUs.filter(u => !!u.confirmed).length;
-      const unitCount = (allRTUs.length > 0) ? allRTUs.length : (b.hvacSummary ? (b.hvacSummary.totalUnits || 0) : 0);
+      const unitCount = allRTUs.length;
       const isSaved = b.auditStatus === 'saved';
       const isScanned = isSaved || b.auditStatus === 'scanned' || (allRTUs.length > 0 && b.hvacSummary && !b.hvacSummary.pendingCVScan);
-      const tonVal = b.hvacSummary ? (b.hvacSummary.totalTonnage || 0) : 0;
+      const capSum = this.summarizeBuildingCapacity(b);
+      const tonLabel = isScanned ? capSum.shortHeadline : 'Sin medir (proxy)';
       const roofFt = b.buildingMetrics && b.buildingMetrics.roofSqFt ? b.buildingMetrics.roofSqFt.toLocaleString() : 'N/D';
 
       const statusLabel = isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar');
@@ -644,7 +800,7 @@ const HVACApp = {
           </div>
           <div>
             <span class="text-slate-500 block text-[9px] uppercase">Capacidad</span>
-            <span class="font-mono tabular-nums font-bold text-emerald-400">${tonVal} TR</span>
+            <span class="font-mono tabular-nums font-bold text-emerald-400">${tonLabel}</span>
           </div>
           <div>
             <span class="text-slate-500 block text-[9px] uppercase">Estado</span>
@@ -803,7 +959,7 @@ const HVACApp = {
         sources: []
       },
       buildingMetrics: { yearBuilt: 2005, totalSqFt: 25000, roofSqFt: 22000, roofMembrane: "Por delimitar" },
-      hvacSummary: { totalUnits: 0, totalTonnage: 0, estimatedPipelineValue: 0, annualMaintenanceContractEst: 0, pendingCVScan: true },
+      hvacSummary: { totalUnits: null, totalTonnage: null, tonnageRange: null, capacityText: "Sin medir (proxy)", estimatedPipelineValue: null, annualMaintenanceContractEst: null, pendingCVScan: true, capacityMethod: "N3", capacityStatus: "suggested" },
       preAuditRTUs: [],
       trainingMarkers: []
     };
@@ -1063,29 +1219,41 @@ const HVACApp = {
       if (!exists) {
         const nextIdx = building.preAuditRTUs.length + 1;
         const idLbl = nextIdx < 10 ? `RTU-0${nextIdx}` : `RTU-${nextIdx}`;
-        const lFt = it.lengthFt || 10.0;
-        const wFt = it.widthFt || 6.0;
+        const hasDims = Number.isFinite(Number(it.lengthFt)) && Number(it.lengthFt) > 0 && Number.isFinite(Number(it.widthFt)) && Number(it.widthFt) > 0;
+        const lFt = hasDims ? Number(it.lengthFt) : null;
+        const wFt = hasDims ? Number(it.widthFt) : null;
         const capEst = (window.RTUTonnageEngine && window.RTUTonnageEngine.estimateCapacityFromDimensions)
-          ? window.RTUTonnageEngine.estimateCapacityFromDimensions(lFt, wFt, 'ft')
+          ? window.RTUTonnageEngine.estimateCapacityFromDimensions(lFt, wFt, 'ft', { dimensionsSource: hasDims ? 'Z21_footprint' : 'sin_medida' })
           : null;
-        const tons = capEst ? capEst.estimatedTonnage : (lFt * wFt >= 95 ? 20.0 : (lFt * wFt >= 55 ? 12.5 : 7.5));
+        const capMethod = hasDims ? 'N2' : 'N4';
+        const capStatus = hasDims ? 'estimated' : 'unknown';
+        const capConf = capEst ? capEst.confidence : 0;
         const capCands = capEst && capEst.candidateBrands ? capEst.candidateBrands.slice(0, 3) : [];
+        const fmtT = (t) => (Number.isInteger(t) ? String(t) : String(t));
+        const rngTxt = (capEst && capEst.minTons != null)
+          ? `${capEst.minTons === capEst.maxTons ? fmtT(capEst.minTons) : `${fmtT(capEst.minTons)}–${fmtT(capEst.maxTons)}`} TR · por huella · pendiente de placa`
+          : 'Sin medir · pendiente de placa';
         building.preAuditRTUs.push({
           id: idLbl,
           equipmentClass: "rtu_package",
           confirmed: true,
           label: `${idLbl} (Confirmada vía Captcha del Edificio)`,
           brand: capCands.length >= 2 ? `Compatible: ${capCands[0].brand} / ${capCands[1].brand}` : "Confirmada (Por verificar placa)",
-          modelSeries: capCands.length ? `Chasis ~${tons} TR (${capCands[0].series})` : "Chasis comercial",
+          modelSeries: capCands.length ? `Chasis ref. (${capCands[0].series})` : "Chasis comercial",
           topBrandMatches: capCands.map(c => ({ brand: c.brand, series: c.series, similarityPct: c.confidence, reasons: [c.reason] })),
-          estimatedTonnage: tons,
-          capacityRange: `${tons} TR (por huella)`,
-          dimensions: { lengthFt: lFt, widthFt: wFt, heightFt: null, areaSqFt: Math.round(lFt * wFt) },
+          capacityMethod: capMethod,
+          capacityStatus: capStatus,
+          capacityConfidence: capConf,
+          capacityRangeObj: capEst ? { minTons: capEst.minTons, maxTons: capEst.maxTons, method: capMethod, status: capStatus, confidence: capConf, source: hasDims ? 'Z21_footprint' : 'sin_medida' } : null,
+          estimatedTonnage: null,
+          capacityRange: rngTxt,
+          dimensions: { lengthFt: lFt, widthFt: wFt, heightFt: null, areaSqFt: hasDims ? Math.round(lFt * wFt) : null },
           heightSource: "Por medir",
-          circleRadiusFt: Math.max(4.5, Math.min(13.0, Math.hypot(lFt, wFt) * 0.55)),
-          fanCount: it.z21Fans || (capEst ? capEst.probableFans : 2),
+          circleRadiusFt: hasDims ? Math.max(4.5, Math.min(13.0, Math.hypot(lFt, wFt) * 0.55)) : 6.0,
+          fanCount: it.z21Fans || (capEst ? capEst.probableFans : null),
           fansDetectedVisually: it.z21Fans || 0,
-          fanLayout: `${it.z21Fans || (capEst ? capEst.probableFans : 2)} Ventilador(es)`,
+          fanCountSource: it.z21Fans ? "Detectados en Z21" : "Pendiente",
+          fanLayout: (it.z21Fans || (capEst && capEst.probableFans)) ? `${it.z21Fans || capEst.probableFans} Ventilador(es)` : "Pendiente de inspección",
           refrigerant: "Por confirmar en placa",
           ageRangeEst: "Por confirmar en placa",
           ageYears: null,
@@ -1094,10 +1262,10 @@ const HVACApp = {
           visualDefects: ["Validada por usuario ante duda en azotea"],
           coordinates: { lat: it.lat, lon: it.lon },
           _trainedCoords: { lat: it.lat, lon: it.lon },
-          estReplacementCost: capEst ? Math.round((capEst.estimatedCostRange[0] + capEst.estimatedCostRange[1]) / 2) : Math.round(tons * 2250),
-          annualPmValue: capEst ? capEst.annualPmEstimate : Math.round(tons * 90),
+          estReplacementCost: null,
+          annualPmValue: null,
           aiConsensus: "Captcha Edificio ✓",
-          confidence: 99
+          confidence: capConf
         });
       }
     });
@@ -1105,19 +1273,24 @@ const HVACApp = {
     rejectedItems.forEach(it => {
       building.rejectedSpots.push({
         lat: it.lat, lon: it.lon,
-        lengthFt: it.lengthFt || 8.0, widthFt: it.widthFt || 6.0,
+        lengthFt: it.lengthFt || null, widthFt: it.widthFt || null,
         equipmentClass: it.negativeClass || "false_positive"
       });
     });
 
     const allUnits = building.preAuditRTUs;
+    const dubSum = this.summarizeBuildingCapacity(building);
     building.hvacSummary = {
       ...building.hvacSummary,
       pendingCVScan: false,
       totalUnits: allUnits.length,
-      totalTonnage: allUnits.reduce((a, u) => a + (u.estimatedTonnage || 0), 0),
-      estimatedPipelineValue: allUnits.reduce((a, u) => a + (u.estReplacementCost || 0), 0),
-      annualMaintenanceContractEst: allUnits.reduce((a, u) => a + (u.annualPmValue || 0), 0)
+      totalTonnage: (dubSum.allN0N1 && dubSum.tonnageRange) ? dubSum.tonnageRange.min : null,
+      tonnageRange: dubSum.tonnageRange,
+      capacityText: dubSum.headlineText,
+      estimatedPipelineValue: dubSum.pipelineVal,
+      annualMaintenanceContractEst: dubSum.pmVal,
+      capacityMethod: dubSum.bestMethod,
+      capacityStatus: dubSum.bestStatus
     };
     building.doubtfulUnits = [];
 
@@ -1242,17 +1415,12 @@ const HVACApp = {
     this._lastDrawerBuildingId = b.id;
 
     const units = Array.isArray(b.preAuditRTUs) ? b.preAuditRTUs : [];
-    let totalTonnage = 0;
-    let pipelineVal = 0;
-    let pmVal = 0;
+    const capSummary = this.summarizeBuildingCapacity(b);
     let criticalCount = 0;
     let r22Count = 0;
     let r410aCount = 0;
 
     units.forEach(u => {
-      totalTonnage += u.estimatedTonnage || 0;
-      pipelineVal += u.estReplacementCost || 0;
-      pmVal += u.annualPmValue || 0;
       const tierStr = u.conditionTier || '';
       const refStr = u.refrigerant || '';
       if (tierStr.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
@@ -1261,7 +1429,9 @@ const HVACApp = {
     });
 
     const totalSqFt = (b.buildingMetrics && b.buildingMetrics.totalSqFt) || 0;
-    const coolingDensity = (totalSqFt / (totalTonnage || 1)).toFixed(0);
+    const coolingDensity = (capSummary.allN0N1 && capSummary.tonnageRange && capSummary.tonnageRange.min > 0 && totalSqFt > 0)
+      ? Math.round(totalSqFt / capSummary.tonnageRange.min)
+      : null;
     const tel = b.imageTelemetry;
     const cp = b.consensusPhases;
     const ds = cp && cp.doubtSupport;
@@ -1371,19 +1541,19 @@ const HVACApp = {
         </div>
         <div class="stat-grid">
           <div class="stat-box highlight">
-            <div class="stat-label">Valor Reemplazo Estimado</div>
-            <div class="stat-value text-emerald-400">$${Math.round(pipelineVal).toLocaleString()}</div>
-            <div class="stat-sub">BETA · verificación en campo pendiente</div>
+            <div class="stat-label">Valor Reemplazo (Solo N0/N1)</div>
+            <div class="stat-value text-emerald-400 ${capSummary.hasVerifiableMoney ? '' : 'text-sm'}">${capSummary.hasVerifiableMoney ? `$${Math.round(capSummary.pipelineVal).toLocaleString()}` : 'Pendiente de placa'}</div>
+            <div class="stat-sub">${capSummary.hasVerifiableMoney ? 'Capacidad confirmada' : 'Requiere placa o modelo OEM (N0/N1)'}</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Contrato Preventivo Anual</div>
-            <div class="stat-value text-cyan-400">$${Math.round(pmVal).toLocaleString()}<span class="text-xs text-slate-400 font-normal">/año</span></div>
-            <div class="stat-sub">Rango estimado estacional</div>
+            <div class="stat-label">Contrato PM (Solo N0/N1)</div>
+            <div class="stat-value text-cyan-400 ${capSummary.hasVerifiableMoney ? '' : 'text-sm'}">${capSummary.hasVerifiableMoney ? `$${Math.round(capSummary.pmVal).toLocaleString()}<span class="text-xs text-slate-400 font-normal">/año</span>` : 'Pendiente de placa'}</div>
+            <div class="stat-sub">${capSummary.bestMethod} · ${capSummary.bestStatus}</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">Capacidad en Techo</div>
-            <div class="stat-value">${totalTonnage} <span class="text-xs text-slate-400 font-normal">TR</span></div>
-            <div class="stat-sub">1 Ton / ${coolingDensity} sq ft · rango estimado</div>
+            <div class="stat-label">Capacidad en Techo (${capSummary.bestMethod})</div>
+            <div class="stat-value ${capSummary.allN0N1 ? '' : 'text-sm'}">${capSummary.headlineText}</div>
+            <div class="stat-sub">${coolingDensity !== null ? `1 Ton / ${coolingDensity} sq ft · N0/N1` : `Confianza: ${capSummary.avgConfidence}% · ${capSummary.bestStatus}`}</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">Equipos en Riesgo</div>
@@ -1665,7 +1835,8 @@ const HVACApp = {
           </span>
         `).join('')
       : '';
-    const capTxt = u.capacityRange || `${u.estimatedTonnage || 0} TR`;
+    const uc = this.getUnitCapacityInfo(u);
+    const capTxt = uc.text;
     const htTxt = dims.heightFt != null ? ` × ${dims.heightFt}'H` : '';
     const ageBadgeTxt = u.ageRangeEst || (u.ageYears != null ? `~${u.ageYears} años` : 'Confirmar placa');
     const visFinishTxt = u.surfaceFinish || 'Apariencia estándar comercial';
@@ -1680,9 +1851,9 @@ const HVACApp = {
               <span class="font-mono font-bold text-white text-xs">${u.id}</span>
               <span class="text-xs text-slate-200 font-semibold">${u.brand || 'Compatible 6 OEM'}</span>
             </div>
-            <div class="text-[10px] text-slate-400 mt-0.5">${u.modelSeries || 'Clasificación por geometría y vista cenital'}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">${u.modelSeries || 'Clasificación por geometría y vista cenital'} · <span class="font-mono text-cyan-300">${uc.method} (${uc.status} · ${uc.confidence}%)</span></div>
           </div>
-          <span class="font-mono tabular-nums font-extrabold text-xs px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 whitespace-nowrap">${capTxt}</span>
+          <span class="font-mono tabular-nums font-extrabold text-[11px] px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 whitespace-nowrap">${capTxt}</span>
         </div>
 
         ${oemPills ? `<div class="mt-1.5 flex items-center gap-1 flex-wrap">${oemPills}</div>` : ''}
@@ -1704,19 +1875,19 @@ const HVACApp = {
         <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[10px]">
           <div>
             <span class="text-slate-500 block">Dimensiones / Altura:</span>
-            <span class="text-slate-300 font-mono tabular-nums">${dims.lengthFt || 0}'×${dims.widthFt || 0}'${htTxt} (${dims.areaSqFt || 0} ft²)</span>
+            <span class="text-slate-300 font-mono tabular-nums">${(dims.lengthFt != null && dims.widthFt != null) ? `${dims.lengthFt}'×${dims.widthFt}'${htTxt} (${dims.areaSqFt || Math.round(dims.lengthFt * dims.widthFt)} ft²)` : 'Sin medir'}</span>
           </div>
           <div>
             <span class="text-slate-500 block">Ventiladores (Vista Arriba):</span>
-            <span class="text-slate-300">${u.fanLayout || `${u.fanCount || 1} vent.`}</span>
+            <span class="text-slate-300">${u.fanLayout || (u.fanCount != null ? `${u.fanCount} vent.` : 'Pendiente')}</span>
           </div>
           <div>
             <span class="text-slate-500 block">Refrig. / Similitud OEM:</span>
             <span class="text-slate-300">${u.refrigerant || 'Confirmar placa'}${u.externalRefScore ? ` • ${u.externalRefScore}%` : ''}</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Costo Reemplazo Est.:</span>
-            <span class="text-emerald-400 font-bold font-mono tabular-nums">$${(u.estReplacementCost || 0).toLocaleString()}</span>
+            <span class="text-slate-500 block">Costo Reemplazo (Solo N0/N1):</span>
+            <span class="text-emerald-400 font-bold font-mono tabular-nums">${(uc.allowMoney && u.estReplacementCost != null) ? `$${Number(u.estReplacementCost).toLocaleString()}` : 'Pendiente de placa'}</span>
           </div>
         </div>
 
@@ -1743,7 +1914,8 @@ const HVACApp = {
       return;
     }
     HVACMapManager.focusUnitById(pending.id);
-    HVACMapManager._showToast(`🔍 Inspeccionando ${pending.id} (${pending.estimatedTonnage || 0} TR) en Zoom 21.`);
+    const pCap = this.getUnitCapacityInfo(pending);
+    HVACMapManager._showToast(`🔍 Inspeccionando ${pending.id} (${pCap.text}) en Zoom 21.`);
   },
 
   _scheduleBuildingsListRefresh(delayMs = 320) {
@@ -1811,8 +1983,8 @@ const HVACApp = {
       const ok = await this.sendActiveLearningSample(
         u.coordinates.lat,
         u.coordinates.lon,
-        dims.lengthFt || 10.0,
-        dims.widthFt || 6.0,
+        dims.lengthFt || 0,
+        dims.widthFt || 0,
         'rtu',
         'rtu_package',
         {
@@ -1859,8 +2031,8 @@ const HVACApp = {
       const ok = await this.sendActiveLearningSample(
         u.coordinates.lat,
         u.coordinates.lon,
-        dims.lengthFt || 10.0,
-        dims.widthFt || 6.0,
+        dims.lengthFt || 0,
+        dims.widthFt || 0,
         'rtu',
         'rtu_package',
         { priorityGolden: true, aiProviders: u.aiProviders || [], deferStatsRefresh: true }
@@ -1892,8 +2064,8 @@ const HVACApp = {
         b.rejectedSpots = b.rejectedSpots || [];
         b.rejectedSpots.push({
           lat, lon,
-          lengthFt: dims.lengthFt || 8.0,
-          widthFt: dims.widthFt || 6.0,
+          lengthFt: dims.lengthFt || 0,
+          widthFt: dims.widthFt || 0,
           equipmentClass: 'false_positive'
         });
       }
@@ -1904,8 +2076,8 @@ const HVACApp = {
       if (lat !== null && lon !== null) {
         this.sendActiveLearningSample(
           lat, lon,
-          dims.lengthFt || 8.0,
-          dims.widthFt || 6.0,
+          dims.lengthFt || 0,
+          dims.widthFt || 0,
           'false_positive',
           'false_positive',
           { aiProviders: aiProvs, deferStatsRefresh: true }
@@ -1920,15 +2092,17 @@ const HVACApp = {
     const b = targetBuilding || this.currentBuilding;
     if (!b || !Array.isArray(b.preAuditRTUs)) return;
     b.preAuditRTUs = b.preAuditRTUs.filter(u => u.id !== unitId);
-    const totalTonnage = b.preAuditRTUs.reduce((a, u) => a + (u.estimatedTonnage || 0), 0);
-    const totalPipeline = b.preAuditRTUs.reduce((a, u) => a + (u.estReplacementCost || 0), 0);
-    const totalPm = b.preAuditRTUs.reduce((a, u) => a + (u.annualPmValue || 0), 0);
+    const delSum = this.summarizeBuildingCapacity(b);
     b.hvacSummary = {
       ...b.hvacSummary,
       totalUnits: b.preAuditRTUs.length,
-      totalTonnage,
-      estimatedPipelineValue: totalPipeline,
-      annualMaintenanceContractEst: totalPm
+      totalTonnage: (delSum.allN0N1 && delSum.tonnageRange) ? delSum.tonnageRange.min : null,
+      tonnageRange: delSum.tonnageRange,
+      capacityText: delSum.headlineText,
+      estimatedPipelineValue: delSum.pipelineVal,
+      annualMaintenanceContractEst: delSum.pmVal,
+      capacityMethod: delSum.bestMethod,
+      capacityStatus: delSum.bestStatus
     };
     if (HVACMapManager.activeBuilding === b) {
       if (!HVACMapManager.removeUnitLayerInPlace(unitId)) {

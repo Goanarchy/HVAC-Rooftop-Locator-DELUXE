@@ -2586,8 +2586,12 @@ def classify_rtu_by_visual_engineering(
     if not OEM_ENGINEERING_CATALOG:
         cost_avg, cost_rng, pm_est = _lookup_tonnage_cost(10.0)
         return {
-            "estimatedTonnage": 10.0,
+            "estimatedTonnage": None,
+            "capacityMethod": "N2",
+            "capacityStatus": "estimated",
+            "capacityConfidence": 35,
             "capacityRange": "7.5 - 12.5 TR",
+            "capacityRangeObj": {"minTons": 7.5, "maxTons": 12.5, "method": "N2", "status": "estimated", "confidence": 35, "source": "Z21_footprint"},
             "candidateBrand": "Compatible (Catálogo no cargado)",
             "candidateModel": "Requiere inspección",
             "brandConfidenceStatus": "unloaded",
@@ -2597,9 +2601,10 @@ def classify_rtu_by_visual_engineering(
             "fanLayout": f"{f_use} ventilador(es) ({obs_grid})",
             "heightFt": round(float(solar_dsm_height_ft), 1) if has_lidar else 4.2,
             "heightSource": "LiDAR 3D" if has_lidar else "Estándar RTU",
-            "replacementCost": cost_avg,
-            "replacementCostRange": cost_rng,
-            "annualPmEst": pm_est,
+            "replacementCost": None,
+            "replacementCostRange": None,
+            "catalogCostRangeRef": cost_rng,
+            "annualPmEst": None,
             "visualSignature": f"{obs_grid} • {vis_feats['surfaceFinish']}",
             "externalRefScore": 70,
             "visualFeatures": vis_feats,
@@ -2721,7 +2726,7 @@ def classify_rtu_by_visual_engineering(
     def _fmt_ton(tv):
         return str(int(tv)) if float(tv).is_integer() else f"{tv:.1f}"
 
-    cap_range = f"{_fmt_ton(t_min)} TR" if abs(t_max - t_min) < 0.1 else f"{_fmt_ton(t_min)} - {_fmt_ton(t_max)} TR"
+    cap_range = f"~{_fmt_ton(t_min)} TR · por huella · pendiente de placa" if abs(t_max - t_min) < 0.1 else f"{_fmt_ton(t_min)}–{_fmt_ton(t_max)} TR · por huella · pendiente de placa"
 
     # Consenso ponderado de tonelaje nominal comercial
     w_sum = sum(sm["combScore"] ** 2 for sm in near_models) or 1.0
@@ -2748,6 +2753,11 @@ def classify_rtu_by_visual_engineering(
         cand_model = f"{top1['series']} (requiere confirmación en placa)"
         brand_status = "low_certainty_candidate"
 
+    distinct_tons = sorted({round(float(t), 1) for t in tons_near})
+    cap_conf = 72 if len(distinct_tons) <= 1 else (58 if len(distinct_tons) == 2 else max(28, 60 - 10 * (len(distinct_tons) - 2)))
+    if not has_lidar:
+        cap_conf = min(cap_conf, 56 if len(distinct_tons) >= 2 else 66)
+
     cost_avg, cost_rng, pm_est = _lookup_tonnage_cost(est_tonnage)
     ht_ft_out = round(float(solar_dsm_height_ft), 1) if has_lidar else round(top_overall["heightIn"] / 12.0, 1)
     ht_source_out = "LiDAR 3D" if has_lidar else f"Catálogo OEM est. (~{round(top_overall['heightIn'])} in)"
@@ -2756,8 +2766,19 @@ def classify_rtu_by_visual_engineering(
     vis_sig_desc = f"{obs_grid} • {vis_feats['surfaceFinish']}"
 
     return {
-        "estimatedTonnage": float(est_tonnage),
+        "estimatedTonnage": None,
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": int(cap_conf),
         "capacityRange": cap_range,
+        "capacityRangeObj": {
+            "minTons": float(t_min),
+            "maxTons": float(t_max),
+            "method": "N2",
+            "status": "estimated",
+            "confidence": int(cap_conf),
+            "source": "Z21_footprint",
+        },
         "candidateBrand": cand_brand,
         "candidateModel": cand_model,
         "brandConfidenceStatus": brand_status,
@@ -2778,9 +2799,10 @@ def classify_rtu_by_visual_engineering(
         "fanGridObserved": obs_grid,
         "heightFt": ht_ft_out,
         "heightSource": ht_source_out,
-        "replacementCost": int(cost_avg),
-        "replacementCostRange": cost_rng,
-        "annualPmEst": int(pm_est),
+        "replacementCost": None,
+        "replacementCostRange": None,
+        "catalogCostRangeRef": cost_rng,
+        "annualPmEst": None,
         "visualSignature": vis_sig_desc,
         "externalRefScore": int(top1["similarityPct"]),
         "visualFeatures": vis_feats,
@@ -2791,10 +2813,10 @@ def classify_against_reference_atlas(l_ft, w_ft, area_sqft, fan_count):
     """Compatibilidad heredada (tupla de 6 valores) respaldada por el Catálogo Real de 6 Fabricantes OEM."""
     res = classify_rtu_by_visual_engineering(l_ft, w_ft, area_sqft, fan_count)
     return (
-        float(res["estimatedTonnage"]),
+        float(res.get("estimatedTonnage") or 0.0),
         res["candidateBrand"],
         res["candidateModel"],
-        int(res["replacementCost"]),
+        int(res.get("replacementCost") or 0),
         res["fanLayout"],
         int(res["externalRefScore"]),
     )
@@ -7698,11 +7720,16 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             "candidateModel": oem_cls["candidateModel"],
             "brandConfidenceStatus": oem_cls["brandConfidenceStatus"],
             "topBrandMatches": oem_cls["topBrandMatches"],
-            "estimatedTonnage": float(oem_cls["estimatedTonnage"]),
+            "estimatedTonnage": oem_cls.get("estimatedTonnage"),
+            "capacityMethod": oem_cls.get("capacityMethod", "N2"),
+            "capacityStatus": oem_cls.get("capacityStatus", "estimated"),
+            "capacityConfidence": oem_cls.get("capacityConfidence", 45),
+            "capacityRangeObj": oem_cls.get("capacityRangeObj"),
             "capacityRange": oem_cls["capacityRange"],
-            "replacementCost": int(oem_cls["replacementCost"]),
-            "replacementCostRange": oem_cls["replacementCostRange"],
-            "annualPmEst": int(oem_cls["annualPmEst"]),
+            "replacementCost": oem_cls.get("replacementCost"),
+            "replacementCostRange": oem_cls.get("replacementCostRange"),
+            "catalogCostRangeRef": oem_cls.get("catalogCostRangeRef"),
+            "annualPmEst": oem_cls.get("annualPmEst"),
             "externalRefScore": int(oem_cls["externalRefScore"]),
             "visualSignature": oem_cls["visualSignature"],
             "surfaceFinish": vis_feats.get("surfaceFinish"),
@@ -10403,9 +10430,45 @@ def generate_building_pdf_report(payload):
 
     total_units = len(units)
     confirmed_units = sum(1 for u in units if u.get("confirmed"))
-    total_tons = round(sum(float(u.get("estimatedTonnage") or 0) for u in units), 1)
-    total_pipeline = int(round(sum(float(u.get("estReplacementCost") or 0) for u in units)))
-    total_pm = int(round(sum(float(u.get("annualPmValue") or 0) for u in units)))
+
+    def _pdf_unit_cap(u):
+        cr = u.get("capacityRangeObj") or (u.get("capacityRange") if isinstance(u.get("capacityRange"), dict) else None) or {}
+        dims_u = u.get("dimensions") or {}
+        has_dims = bool((dims_u.get("lengthFt") or u.get("lengthFt")) and (dims_u.get("widthFt") or u.get("widthFt")))
+        m = str(u.get("capacityMethod") or cr.get("method") or ("N0" if u.get("nameplateVerified") else ("N2" if has_dims else "N4")))
+        st_u = str(u.get("capacityStatus") or cr.get("status") or ("verified" if m == "N0" else ("corroborated" if m == "N1" else ("estimated" if m == "N2" else ("suggested" if m == "N3" else "unknown")))))
+        allow_m = m in ("N0", "N1")
+        c_val = u.get("capacityConfidence") if u.get("capacityConfidence") is not None else cr.get("confidence", u.get("confidence") if allow_m else 0)
+        mn = cr.get("minTons")
+        mx = cr.get("maxTons")
+        if mn is None and allow_m and u.get("estimatedTonnage") is not None:
+            mn = mx = float(u["estimatedTonnage"])
+        elif mn is None and isinstance(u.get("capacityRange"), str):
+            mm = re.findall(r"[\d.]+", u.get("capacityRange"))
+            if mm:
+                mn = float(mm[0])
+                mx = float(mm[1]) if len(mm) > 1 else mn
+        rng_txt = (f"{mn:g}–{mx:g} TR" if (mn is not None and mx is not None and abs(mx - mn) > 0.05) else (f"{mn:g} TR" if mn is not None else "Sin medir"))
+        return m, st_u, int(c_val or 0), allow_m, mn, mx, rng_txt
+
+    parsed_caps = [_pdf_unit_cap(u) for u in units]
+    measured_caps = [c for c in parsed_caps if c[4] is not None and c[5] is not None]
+    unmeasured_n = sum(1 for c in parsed_caps if not c[3])
+    all_n0_n1 = bool(units) and (unmeasured_n == 0) and (len(measured_caps) == len(units))
+    if not units:
+        pdf_cap_headline = "Sin medir (proxy)"
+    elif not measured_caps:
+        pdf_cap_headline = "Sin medir (pend. placa)"
+    else:
+        s_min = round(sum(float(c[4]) for c in measured_caps), 1)
+        s_max = round(sum(float(c[5]) for c in measured_caps), 1)
+        s_rng = f"{s_min:g} TR" if abs(s_max - s_min) < 0.1 else f"{s_min:g}–{s_max:g} TR"
+        pdf_cap_headline = s_rng if all_n0_n1 else f"≥{s_rng} ({unmeasured_n} pend. placa)"
+
+    money_vals = [float(u.get("estReplacementCost") or u.get("replacementCost")) for u, c in zip(units, parsed_caps) if c[3] and (u.get("estReplacementCost") is not None or u.get("replacementCost") is not None)]
+    pm_vals = [float(u.get("annualPmValue") or u.get("annualPmEst")) for u, c in zip(units, parsed_caps) if c[3] and (u.get("annualPmValue") is not None or u.get("annualPmEst") is not None)]
+    pdf_pipeline_txt = f"${int(round(sum(money_vals))):,}" if money_vals else "Pendiente de placa"
+    pdf_pm_txt = f"${int(round(sum(pm_vals))):,}/año" if pm_vals else "Pendiente de placa"
 
     # Obtener imagen anotada y fotos reales de internet en paralelo con tolerancia a timeout
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
@@ -10484,9 +10547,9 @@ def generate_building_pdf_report(payload):
         [
             Paragraph(f"<b>{total_units} RTUs</b>", ParagraphStyle("KV", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#0F172A"))),
             Paragraph(f"<b>{confirmed_units} / {total_units}</b>", ParagraphStyle("KV2", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#059669"))),
-            Paragraph(f"<b>{total_tons} TR</b>", ParagraphStyle("KV3", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#0284C7"))),
+            Paragraph(f"<b>{xml_escape(pdf_cap_headline)}</b>", ParagraphStyle("KV3", parent=s_body, fontSize=10, alignment=1, textColor=colors.HexColor("#0284C7"))),
             Paragraph(f"<b>{roof_sqft:,} sq ft</b>", ParagraphStyle("KV4", parent=s_body, fontSize=11, alignment=1)),
-            Paragraph(f"<b>${total_pipeline:,}</b>", ParagraphStyle("KV5", parent=s_body, fontSize=11.5, alignment=1, textColor=colors.HexColor("#059669"))),
+            Paragraph(f"<b>{xml_escape(pdf_pipeline_txt)}</b>", ParagraphStyle("KV5", parent=s_body, fontSize=10, alignment=1, textColor=colors.HexColor("#059669"))),
         ]
     ]
     kpi_tbl = Table(kpi_data, colWidths=[1.49 * inch] * 5)
@@ -10564,34 +10627,37 @@ def generate_building_pdf_report(payload):
             Paragraph("# / ID", s_cell_hdr),
             Paragraph("Estado", s_cell_hdr),
             Paragraph("Marca / Serie Ref.", s_cell_hdr),
-            Paragraph("Cap. (TR)", s_cell_hdr),
+            Paragraph("Rango TR / Mét.", s_cell_hdr),
             Paragraph("Huella (ft)", s_cell_hdr),
             Paragraph("Fans", s_cell_hdr),
-            Paragraph("Motor / Consenso", s_cell_hdr),
-            Paragraph("Reemplazo Est.", s_cell_hdr),
+            Paragraph("Estado Cap. / Consenso", s_cell_hdr),
+            Paragraph("Reemplazo (N0/N1)", s_cell_hdr),
         ]]
         for idx, u in enumerate(units):
             dims = u.get("dimensions") or {}
-            l_ft = dims.get("lengthFt", u.get("lengthFt", 10.0))
-            w_ft = dims.get("widthFt", u.get("widthFt", 6.0))
+            l_ft = dims.get("lengthFt", u.get("lengthFt"))
+            w_ft = dims.get("widthFt", u.get("widthFt"))
+            hw_txt = f"{l_ft}×{w_ft}'" if (l_ft and w_ft) else "Sin medir"
             st_lbl = "✓ Confirmada" if u.get("confirmed") else "Detectada CV/IA"
             top_m = u.get("topBrandMatches") or []
             if top_m:
                 brand_txt = " / ".join(f"{m.get('brand')} {m.get('similarityPct')}%" for m in top_m[:2])
             else:
                 brand_txt = f"{u.get('brand') or u.get('candidateBrand') or 'RTU'} {u.get('modelSeries') or u.get('candidateModel') or ''}".strip()
-            cap_txt = u.get("capacityRange") or f"{u.get('estimatedTonnage', 0)} TR"
-            cons_txt = u.get("surfaceFinish") or u.get("aiConsensus") or u.get("engine") or "Zoom-21 + Atlas"
-            cost_val = int(u.get("estReplacementCost") or u.get("replacementCost") or 0)
+            m_u, st_u, conf_u, allow_m_u, _, _, rng_u = parsed_caps[idx]
+            cap_txt = f"{rng_u} ({m_u}·{conf_u}%)"
+            cons_txt = f"{st_u} • {u.get('surfaceFinish') or u.get('aiConsensus') or u.get('engine') or 'Zoom-21'}"
+            raw_c = u.get("estReplacementCost") if u.get("estReplacementCost") is not None else u.get("replacementCost")
+            cost_txt = f"${int(round(float(raw_c))):,}" if (allow_m_u and raw_c is not None) else "Pend. placa"
             rows_tbl.append([
                 Paragraph(f"<b>#{idx + 1}</b> {xml_escape(str(u.get('id', '')))}", s_cell),
                 Paragraph(st_lbl, s_cell),
-                Paragraph(xml_escape(brand_txt[:38]), s_cell),
-                Paragraph(f"<b>{xml_escape(str(cap_txt))}</b>", s_cell),
-                Paragraph(f"{l_ft}×{w_ft}'", s_cell),
-                Paragraph(f"{u.get('fanCount', 0)}", s_cell),
+                Paragraph(xml_escape(brand_txt[:36]), s_cell),
+                Paragraph(f"<b>{xml_escape(cap_txt)}</b>", s_cell),
+                Paragraph(hw_txt, s_cell),
+                Paragraph(f"{u.get('fanCount') if u.get('fanCount') is not None else 'Pend.'}", s_cell),
                 Paragraph(xml_escape(str(cons_txt)[:34]), s_small),
-                Paragraph(f"${cost_val:,}", s_cell),
+                Paragraph(cost_txt, s_cell),
             ])
         eq_tbl = Table(rows_tbl, colWidths=[0.78*inch, 0.88*inch, 1.38*inch, 0.62*inch, 0.68*inch, 0.42*inch, 1.85*inch, 0.84*inch])
         eq_tbl.setStyle(TableStyle([
@@ -10706,9 +10772,9 @@ def generate_building_pdf_report(payload):
     story.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#CBD5E1")))
     story.append(Spacer(1, 4))
     story.append(Paragraph(
-        f"<b>Cumplimiento EPA AIM Act & Contrato Preventivo:</b> Contrato preventivo anual sugerido: <b>${total_pm:,}/año</b>. "
+        f"<b>Cumplimiento EPA AIM Act &amp; Contrato Preventivo:</b> Contrato preventivo anual (N0/N1): <b>{xml_escape(pdf_pm_txt)}</b>. "
         "Las unidades con R-22 o R-410A mayores a 12 años son candidatas prioritarias a modernización hacia refrigerantes A2L (R-454B / R-32). "
-        f"Generado automáticamente por HVAC Somerset Locator (Memoria persistente: {PERSISTENT_VAULT_DIR}).",
+        f"Generado automáticamente por HVAC Somerset Locator (Memoria: {xml_escape(os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or 'vault')}).",
         s_small
     ))
 
@@ -11786,23 +11852,40 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     area_sqft = float(ob.get("area_sqft") or 0.0)
                     if aud:
                         aud_rec = _lazy_backfill_audit_record(aud)
-                        u_cnt = len(aud_rec.get("confirmedUnits") or aud_rec.get("units") or [])
-                        rtu_range = f"{max(0, u_cnt - 1)}-{u_cnt + 1} RTUs" if u_cnt > 0 else "0-1 RTUs"
+                        aud_units = list(aud_rec.get("confirmedUnits") or aud_rec.get("units") or [])
+                        u_cnt = len(aud_units)
+                        n0_n1_cnt = sum(1 for u in aud_units if str((u or {}).get("capacityMethod") or ("N0" if (u or {}).get("nameplateVerified") else "")).upper() in ("N0", "N1"))
+                        if u_cnt > 0 and n0_n1_cnt == u_cnt:
+                            cap_method_b = "N0/N1"
+                            cap_boost = 22.0
+                            cap_pen = 0.0
+                            rtu_range = f"{u_cnt} RTUs ({cap_method_b} verificado)"
+                        elif u_cnt > 0:
+                            cap_method_b = "N2"
+                            cap_boost = 0.0
+                            cap_pen = 10.0
+                            rtu_range = f"{u_cnt} RTUs (pend. placa)"
+                        else:
+                            cap_method_b = "N3"
+                            cap_boost = 0.0
+                            cap_pen = 15.0
+                            rtu_range = "Sin medir (proxy)"
                         cv = aud_rec.get("contactVerification") or {}
-                        conf_score = min(1.0, max(0.15, float(cv.get("scorePct") or 30) / 100.0 + (0.25 if u_cnt > 0 else 0.0)))
+                        conf_score = min(1.0, max(0.15, float(cv.get("scorePct") or 30) / 100.0 + (0.20 if n0_n1_cnt > 0 else 0.0)))
                         ts_aud = float(aud_rec.get("updatedAt") or aud_rec.get("savedAt") or now_s)
                         age_days = max(0.0, (now_s - ts_aud) / 86400.0)
                         fresh_score = max(0.3, min(1.0, 1.0 - (age_days / 90.0)))
                         conflicts_cnt = len(aud_rec.get("conflictSources") or [])
                     else:
-                        est_low = max(1, int(round(area_sqft / 6500.0))) if area_sqft > 0 else 1
-                        est_high = max(est_low + 1, int(round(area_sqft / 3200.0))) if area_sqft > 0 else 3
-                        rtu_range = f"{est_low}-{est_high} RTUs (est. BETA)"
+                        cap_method_b = "N3"
+                        cap_boost = 0.0
+                        cap_pen = 18.0
+                        rtu_range = "Sin medir (proxy)"
                         conf_score = 0.25 + (0.15 if ob.get("phone") or ob.get("website") else 0.0)
                         fresh_score = 0.4
                         conflicts_cnt = 0
                     conflict_pen = min(0.45, conflicts_cnt * 0.12)
-                    opp_score = round(max(0.0, (conf_score * fresh_score * 100.0) + min(40.0, area_sqft / 2500.0) - (conflict_pen * 100.0)), 1)
+                    opp_score = round(max(0.0, (conf_score * fresh_score * 100.0) + cap_boost - cap_pen - (conflict_pen * 100.0)), 1)
                     ranked.append({
                         "osm_id": oid,
                         "name": ob.get("name") or f"Inmueble #{oid}",
@@ -11812,6 +11895,8 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         "distanceMiles": round(d_ft / 5280.0, 2),
                         "areaSqFt": round(area_sqft),
                         "rtuRange": rtu_range,
+                        "capacityMethod": cap_method_b,
+                        "capacityPenalty": cap_pen,
                         "confidenceScore": round(conf_score, 2),
                         "freshnessScore": round(fresh_score, 2),
                         "conflictPenalty": round(conflict_pen, 2),

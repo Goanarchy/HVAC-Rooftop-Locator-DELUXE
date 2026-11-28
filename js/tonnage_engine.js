@@ -134,16 +134,40 @@ const RTUTonnageEngine = {
   ],
 
   /**
-   * Estima el tonelaje a partir de dimensiones físicas medidas en pies o metros
-   * @param {number} length Medida de longitud
-   * @param {number} width Medida de ancho
+   * Estima el rango de tonelaje N2 a partir de dimensiones físicas medidas (sin inventar TR puntual)
+   * @param {number|null} length Medida de longitud
+   * @param {number|null} width Medida de ancho
    * @param {string} unit 'ft' o 'm'
+   * @param {object} opts { dimensionsSource, measuredAtIso }
    */
-  estimateCapacityFromDimensions(length, width, unit = 'ft') {
-    let l_ft = unit === 'm' ? length * 3.28084 : length;
-    let w_ft = unit === 'm' ? width * 3.28084 : width;
+  estimateCapacityFromDimensions(length, width, unit = 'ft', opts = {}) {
+    const measuredAtIso = opts.measuredAtIso || new Date().toISOString();
+    const dimensionsSource = opts.dimensionsSource || 'Z21_footprint';
+    if (!Number.isFinite(Number(length)) || !Number.isFinite(Number(width)) || Number(length) <= 0 || Number(width) <= 0) {
+      return {
+        minTons: null,
+        maxTons: null,
+        estimatedTonnage: null,
+        method: 'unknown',
+        capacityTier: 'N4',
+        status: 'unknown',
+        bracketOverlap: 0,
+        confidence: 0,
+        dimensionsSource: 'sin_medida',
+        measuredAtIso,
+        rangeText: 'Sin medir',
+        btuRating: null,
+        measuredFootprint: null,
+        probableFans: null,
+        candidateBrands: [],
+        estimatedCostRange: null,
+        annualPmEstimate: null
+      };
+    }
 
-    // Asegurar que longitud sea la mayor dimensión
+    let l_ft = unit === 'm' ? Number(length) * 3.28084 : Number(length);
+    let w_ft = unit === 'm' ? Number(width) * 3.28084 : Number(width);
+
     if (w_ft > l_ft) {
       const temp = l_ft;
       l_ft = w_ft;
@@ -154,25 +178,56 @@ const RTUTonnageEngine = {
     const areaM2 = areaSqFt * 0.092903;
     const aspectRatio = l_ft / (w_ft || 1);
 
-    // Buscar el corchete de tonelaje más cercano por área
-    let bestMatch = this.TONNAGE_BRACKETS[0];
-    let minDiff = 999999;
-
-    for (const b of this.TONNAGE_BRACKETS) {
-      const avgSqFt = (b.minSqFt + b.maxSqFt) / 2;
-      const diff = Math.abs(areaSqFt - avgSqFt);
-      if (diff < minDiff) {
-        minDiff = diff;
-        bestMatch = b;
+    // Unión de TODOS los corchetes donde cae el área medida (nunca punto medio único)
+    let overlapping = this.TONNAGE_BRACKETS.filter(b => areaSqFt >= b.minSqFt && areaSqFt <= b.maxSqFt);
+    if (!overlapping.length) {
+      let bestMatch = this.TONNAGE_BRACKETS[0];
+      let minDiff = 999999;
+      for (const b of this.TONNAGE_BRACKETS) {
+        const avgSqFt = (b.minSqFt + b.maxSqFt) / 2;
+        const diff = Math.abs(areaSqFt - avgSqFt);
+        if (diff < minDiff) {
+          minDiff = diff;
+          bestMatch = b;
+        }
       }
+      overlapping = [bestMatch];
     }
 
-    // Identificar marcas candidatas según aspect ratio y dimensiones
-    const candidateBrands = this._inferCandidateBrands(l_ft, w_ft, bestMatch.tonnage);
+    const minTons = Math.min(...overlapping.map(b => b.tonnage));
+    const maxTons = Math.max(...overlapping.map(b => b.tonnage));
+    const bracketOverlap = overlapping.length;
+    const midTons = (minTons + maxTons) / 2;
+    const baseConf = dimensionsSource === 'manual_circle' ? 42 : 70;
+    let derivedConf = baseConf - (bracketOverlap >= 2 ? 16 : 0) - (bracketOverlap >= 3 ? 12 : 0);
+    if (areaSqFt < this.TONNAGE_BRACKETS[0].minSqFt || areaSqFt > this.TONNAGE_BRACKETS[this.TONNAGE_BRACKETS.length - 1].maxSqFt) {
+      derivedConf = Math.min(derivedConf, 38);
+    }
+    if (bracketOverlap >= 2) {
+      derivedConf = Math.min(60, derivedConf);
+    }
+    derivedConf = Math.max(15, Math.min(78, Math.round(derivedConf)));
+
+    const fmtT = (t) => (Number.isInteger(t) ? String(t) : String(t));
+    const rangeStr = minTons === maxTons ? `${fmtT(minTons)} TR` : `${fmtT(minTons)}–${fmtT(maxTons)} TR`;
+    const candidateBrands = this._inferCandidateBrands(l_ft, w_ft, midTons);
+    const repBracket = overlapping[Math.floor(overlapping.length / 2)];
+    const costMin = Math.min(...overlapping.map(b => b.costRangeInstalled[0]));
+    const costMax = Math.max(...overlapping.map(b => b.costRangeInstalled[1]));
 
     return {
-      estimatedTonnage: bestMatch.tonnage,
-      btuRating: bestMatch.btu,
+      minTons,
+      maxTons,
+      estimatedTonnage: null,
+      method: 'footprint_bracket',
+      capacityTier: 'N2',
+      status: 'estimated',
+      bracketOverlap,
+      confidence: derivedConf,
+      dimensionsSource,
+      measuredAtIso,
+      rangeText: `${rangeStr} · por huella · pendiente de placa`,
+      btuRating: repBracket.btu,
       measuredFootprint: {
         lengthFt: parseFloat(l_ft.toFixed(1)),
         widthFt: parseFloat(w_ft.toFixed(1)),
@@ -182,10 +237,12 @@ const RTUTonnageEngine = {
         areaM2: parseFloat(areaM2.toFixed(1)),
         aspectRatio: parseFloat(aspectRatio.toFixed(2))
       },
-      probableFans: bestMatch.fans,
+      probableFans: repBracket.fans,
       candidateBrands: candidateBrands,
-      estimatedCostRange: bestMatch.costRangeInstalled,
-      annualPmEstimate: bestMatch.annualPmCost
+      catalogCostRef: [costMin, costMax],
+      annualPmCatalogRef: repBracket.annualPmCost,
+      estimatedCostRange: [costMin, costMax],
+      annualPmEstimate: repBracket.annualPmCost
     };
   },
 
@@ -319,9 +376,9 @@ const RTUTonnageEngine = {
     const R = 6371000; // Radio de la Tierra en metros
     const dLat = (lat2 - lat1) * (Math.PI / 180);
     const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a = 
+    const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) * 
+      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
       Math.sin(dLon / 2) * Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     const distanceMeters = R * c;
@@ -391,9 +448,9 @@ const RTUTonnageEngine = {
     const bracket = this.TONNAGE_BRACKETS.find(b => b.tonnage === tonnage) || this.TONNAGE_BRACKETS[4];
     const avgInstalledCost = (bracket.costRangeInstalled[0] + bracket.costRangeInstalled[1]) / 2;
 
-    // Deducción fiscal inmediata IRS Sección 179 (valor fiscal recuperado en el año 1 al 21% corp tax)
-    const taxDeductionYear1 = avgInstalledCost * 0.21;
-    const netInvestment = avgInstalledCost - taxDeductionYear1;
+    // Referencia ilustrativa de ingeniería (no constituye asesoría fiscal ni garantía de retorno)
+    const taxDeductionYear1Ref = avgInstalledCost * 0.21;
+    const netInvestment = avgInstalledCost - taxDeductionYear1Ref;
     const simplePaybackYears = annualDollarSavings > 0 ? (netInvestment / annualDollarSavings) : 8.0;
 
     return {
@@ -403,9 +460,10 @@ const RTUTonnageEngine = {
       annualDollarSavings: Math.round(annualDollarSavings),
       fiveYearSavings: Math.round(annualDollarSavings * 5),
       installedCostAvg: Math.round(avgInstalledCost),
-      taxDeductionYear1: Math.round(taxDeductionYear1),
+      taxDeductionYear1: Math.round(taxDeductionYear1Ref),
       netInvestment: Math.round(netInvestment),
-      simplePaybackYears: parseFloat(simplePaybackYears.toFixed(1))
+      simplePaybackYears: parseFloat(simplePaybackYears.toFixed(1)),
+      disclaimer: "Referencia ilustrativa pendiente de placa y consumo real; no es asesoría fiscal."
     };
   }
 };

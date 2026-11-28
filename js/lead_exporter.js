@@ -269,20 +269,20 @@ const HVACLeadExporter = {
         <!-- Métricas Clave de Negocio -->
         <div class="stat-banner">
           <div class="stat-item">
-            <div class="stat-num">${stats.totalUnits}</div>
+            <div class="stat-num">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'}</div>
             <div class="stat-desc">RTUs en Azotea</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num">${stats.totalTonnage} TR</div>
-            <div class="stat-desc">Capacidad Total</div>
+            <div class="stat-num">${stats.tonnageHeadline}</div>
+            <div class="stat-desc">Capacidad (${stats.capacityMethod} · ${stats.capacityStatus})</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="color: #059669;">$${stats.pipelineValueFormatted}</div>
-            <div class="stat-desc">Valor Reemplazo Llave en Mano</div>
+            <div class="stat-num" style="color: #059669;">${stats.pipelineValueFormatted}</div>
+            <div class="stat-desc">Valor Reemplazo (Solo N0/N1)</div>
           </div>
           <div class="stat-item">
-            <div class="stat-num" style="color: #2563eb;">$${stats.annualPmFormatted}/año</div>
-            <div class="stat-desc">Contrato Mantenimiento PM</div>
+            <div class="stat-num" style="color: #2563eb;">${stats.annualPmFormatted}</div>
+            <div class="stat-desc">Contrato PM (Solo N0/N1)</div>
           </div>
         </div>
 
@@ -325,7 +325,8 @@ const HVACLeadExporter = {
               <th>ID</th>
               <th>Zona / Servicio</th>
               <th>Marca y Serie</th>
-              <th>Capacidad</th>
+              <th>Capacidad / Rango TR</th>
+              <th>Método / Estado</th>
               <th>Ventiladores</th>
               <th>Refrigerante</th>
               <th>Edad / Estado</th>
@@ -333,31 +334,34 @@ const HVACLeadExporter = {
             </tr>
           </thead>
           <tbody>
-            ${b.preAuditRTUs.map(u => `
+            ${b.preAuditRTUs.map(u => {
+              const uc = this._unitCapInfo(u);
+              return `
               <tr>
                 <td><strong>${u.id}</strong></td>
                 <td>${u.label}</td>
                 <td>${u.brand} ${u.modelSeries}</td>
-                <td><strong>${u.capacityRange || `${u.estimatedTonnage} TR`}</strong></td>
-                <td>${u.fanCount} (${u.fanLayout})</td>
+                <td><strong>${uc.rango}</strong></td>
+                <td>${uc.method} • ${uc.status} (${uc.confidence}%)</td>
+                <td>${u.fanCount != null ? u.fanCount : 'Pendiente'} (${u.fanLayout || 'Confirmar'})</td>
                 <td>${u.refrigerant}</td>
                 <td>
                   <span class="badge ${(u.conditionTier || '').includes('Tier 4') ? 'badge-critical' : ((u.conditionTier || '').includes('Tier 3') ? 'badge-aged' : 'badge-ok')}">
                     ${u.ageRangeEst || (u.ageYears != null ? `${u.ageYears} años` : 'Est. pendiente')} • ${(u.conditionTier || '').split(':')[0]}
                   </span>
                 </td>
-                <td>$${(u.estReplacementCost || 0).toLocaleString()}</td>
+                <td>${(uc.allowMoney && u.estReplacementCost != null) ? `$${Number(u.estReplacementCost).toLocaleString()}` : 'Pendiente de placa'}</td>
               </tr>
-            `).join('')}
+            `;
+            }).join('')}
           </tbody>
         </table>
 
-        <!-- Argumentario de Venta Ganador -->
+        <!-- Nota Técnica y Condiciones -->
         <div class="pitch-box">
-          <div style="font-weight: 700; color: #166534; font-size: 12px; margin-bottom: 6px;">💡 Argumentario Estratégico de Oferta para ${b.contact.propertyManager}:</div>
+          <div style="font-weight: 700; color: #166534; font-size: 12px; margin-bottom: 6px;">💡 Resumen de Inspección (BETA) para ${b.contact.propertyManager}:</div>
           <p style="margin: 0; color: #14532d; font-size: 11.5px;">
-            "Estimado ${b.contact.propertyManager}, a través de nuestra auditoría fotogramétrica de azoteas hemos identificado que ${stats.criticalCount} de sus unidades han superado los 15 años de servicio con signos visibles de corrosión y parches asfálticos en los bordillos. 
-            Nuestra propuesta de sustitución modular llave en mano permite instalar unidades de alta eficiencia estacional directamente sobre sus bordillos existentes en fin de semana (sin interrumpir operaciones), permitiendo un <strong>ahorro energético estimado de más de $18,000 USD anuales</strong> y una <strong>deducción fiscal inmediata del 100% bajo la Sección 179 del IRS</strong> en el año en curso."
+            Esta inspección aérea BETA identifica ${stats.totalUnits} unidad(es) en azotea (${stats.tonnageHeadline}; ${stats.criticalCount} marcadas como prioridad de inspección). Las capacidades por huella requieren confirmación física de placa modelo/serie para emitir cotización definitiva.
           </p>
         </div>
 
@@ -387,7 +391,7 @@ const HVACLeadExporter = {
   exportBuildingsToCSV(buildingsList) {
     if (!buildingsList || buildingsList.length === 0) return;
 
-    let csv = "\uFEFF" + "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias,Verificacion_Tier,Fuente_Telefono,Fecha_Fuente,Conflicto,Estado_Evidencia\n";
+    let csv = "\uFEFF" + "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias,Verificacion_Tier,Fuente_Telefono,Fecha_Fuente,Conflicto,Estado_Evidencia,Metodo_Capacidad,Rango_TR,Confianza_Capacidad,Estado_Capacidad\n";
 
     buildingsList.forEach(b => {
       const stats = this._calculateBuildingSummary(b);
@@ -427,11 +431,11 @@ const HVACLeadExporter = {
         this._safeCsvCell(c.decisionMakerTitle),
         b.buildingMetrics ? b.buildingMetrics.totalSqFt : 0,
         b.buildingMetrics ? b.buildingMetrics.roofSqFt : 0,
-        stats.totalUnits,
-        stats.totalTonnage,
+        stats.totalUnits !== null ? stats.totalUnits : '',
+        this._safeCsvCell(stats.totalTonnageExact !== null ? stats.totalTonnageExact : stats.tonnageHeadline),
         stats.criticalCount,
-        stats.pipelineValue,
-        stats.annualPm,
+        this._safeCsvCell(stats.pipelineValue !== null ? stats.pipelineValue : 'Pendiente de placa'),
+        this._safeCsvCell(stats.annualPm !== null ? stats.annualPm : 'Pendiente de placa'),
         this._safeCsvCell(pin),
         this._safeCsvCell(verif),
         this._safeCsvCell(licMatrix),
@@ -439,7 +443,11 @@ const HVACLeadExporter = {
         this._safeCsvCell(srcPhone),
         this._safeCsvCell(fechaFuente),
         this._safeCsvCell(conflictoStr),
-        this._safeCsvCell(estadoEvidencia)
+        this._safeCsvCell(estadoEvidencia),
+        this._safeCsvCell(stats.capacityMethod),
+        this._safeCsvCell(stats.tonnageHeadline),
+        stats.capacityConfidence,
+        this._safeCsvCell(stats.capacityStatus)
       ];
       csv += row.join(",") + "\n";
     });
@@ -454,22 +462,83 @@ const HVACLeadExporter = {
     document.body.removeChild(link);
   },
 
+  _unitCapInfo(u) {
+    const cr = (typeof u.capacityRange === 'object' && u.capacityRange) ? u.capacityRange : (u.capacityRangeObj || null);
+    const method = u.capacityMethod || (cr && cr.method) || (u.nameplateVerified ? 'N0' : ((u.dimensions && u.dimensions.lengthFt > 0 && u.dimensions.widthFt > 0) ? 'N2' : 'N4'));
+    const status = u.capacityStatus || (cr && cr.status) || (method === 'N0' ? 'verified' : (method === 'N1' ? 'corroborated' : (method === 'N2' ? 'estimated' : (method === 'N3' ? 'suggested' : 'unknown'))));
+    const allowMoney = (method === 'N0' || method === 'N1');
+    const confidence = Number.isFinite(Number(u.capacityConfidence)) ? Number(u.capacityConfidence) : (cr && Number.isFinite(Number(cr.confidence)) ? Number(cr.confidence) : (Number.isFinite(Number(u.confidence)) && allowMoney ? Number(u.confidence) : 0));
+    let minT = cr && cr.minTons != null ? Number(cr.minTons) : null;
+    let maxT = cr && cr.maxTons != null ? Number(cr.maxTons) : null;
+    if ((minT === null || maxT === null) && allowMoney && u.estimatedTonnage != null) {
+      minT = maxT = Number(u.estimatedTonnage);
+    } else if ((minT === null || maxT === null) && typeof u.capacityRange === 'string') {
+      const m = u.capacityRange.match(/([\d.]+)(?:\s*[-–]\s*([\d.]+))?/);
+      if (m) {
+        minT = parseFloat(m[1]);
+        maxT = m[2] ? parseFloat(m[2]) : minT;
+      }
+    }
+    const rango = (minT != null && maxT != null)
+      ? (minT === maxT ? `${minT} TR (${method})` : `${minT}–${maxT} TR (${method} · pend. placa)`)
+      : (method === 'N3' ? 'Sin medir (proxy)' : 'Sin medir');
+    return { method, status, allowMoney, confidence, minTons: minT, maxTons: maxT, rango };
+  },
+
   /**
-   * Helper de resumen estadístico de un inmueble
+   * Helper de resumen estadístico trazable (solo dinero para N0/N1)
    */
   _calculateBuildingSummary(b) {
-    let totalUnits = b.preAuditRTUs.length;
-    let totalTonnage = 0;
+    const units = Array.isArray(b.preAuditRTUs) ? b.preAuditRTUs : [];
+    if (!units.length) {
+      return {
+        totalUnits: null,
+        totalTonnageExact: null,
+        totalTonnage: 'Sin medir (proxy)',
+        tonnageHeadline: 'Sin medir (proxy)',
+        capacityMethod: 'N3',
+        capacityStatus: 'suggested',
+        capacityConfidence: 0,
+        pipelineValue: null,
+        pipelineValueFormatted: 'Pendiente de placa',
+        annualPm: null,
+        annualPmFormatted: 'Pendiente de placa',
+        criticalCount: 0,
+        r22Count: 0,
+        r410aCount: 0
+      };
+    }
+    let minSum = 0;
+    let maxSum = 0;
+    let measuredCnt = 0;
+    let unmeasuredCnt = 0;
     let pipelineValue = 0;
     let annualPm = 0;
+    let moneyCnt = 0;
     let criticalCount = 0;
     let r22Count = 0;
     let r410aCount = 0;
+    let bestMethod = 'N4';
+    let bestStatus = 'unknown';
+    let confSum = 0;
 
-    b.preAuditRTUs.forEach(u => {
-      totalTonnage += (u.estimatedTonnage || 0);
-      pipelineValue += (u.estReplacementCost || 0);
-      annualPm += (u.annualPmValue || 0);
+    units.forEach(u => {
+      const uc = this._unitCapInfo(u);
+      confSum += uc.confidence || 0;
+      if (uc.method === 'N0') { bestMethod = 'N0'; bestStatus = 'verified'; }
+      else if (uc.method === 'N1' && bestMethod !== 'N0') { bestMethod = 'N1'; bestStatus = 'corroborated'; }
+      else if (uc.method === 'N2' && !['N0', 'N1'].includes(bestMethod)) { bestMethod = 'N2'; bestStatus = 'estimated'; }
+      if (uc.minTons != null && uc.maxTons != null) {
+        minSum += uc.minTons;
+        maxSum += uc.maxTons;
+        measuredCnt++;
+      }
+      if (!uc.allowMoney) unmeasuredCnt++;
+      if (uc.allowMoney && u.estReplacementCost != null) {
+        pipelineValue += Number(u.estReplacementCost) || 0;
+        annualPm += Number(u.annualPmValue) || 0;
+        moneyCnt++;
+      }
       const tier = String(u.conditionTier || "");
       const refg = String(u.refrigerant || "");
       if (tier.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
@@ -477,13 +546,25 @@ const HVACLeadExporter = {
       if (refg.includes("R-410A")) r410aCount++;
     });
 
+    const allN0N1 = unmeasuredCnt === 0 && measuredCnt === units.length;
+    const tonnageHeadline = measuredCnt === 0
+      ? 'Sin medir · pendiente de placa'
+      : (allN0N1
+        ? (minSum === maxSum ? `${Math.round(minSum * 10) / 10} TR` : `${Math.round(minSum * 10) / 10}–${Math.round(maxSum * 10) / 10} TR`)
+        : `≥${Math.round(minSum * 10) / 10}–${Math.round(maxSum * 10) / 10} TR (${unmeasuredCnt} pend. placa)`);
+
     return {
-      totalUnits,
-      totalTonnage: Math.round(totalTonnage),
-      pipelineValue: Math.round(pipelineValue),
-      pipelineValueFormatted: Math.round(pipelineValue).toLocaleString(),
-      annualPm: Math.round(annualPm),
-      annualPmFormatted: Math.round(annualPm).toLocaleString(),
+      totalUnits: units.length,
+      totalTonnageExact: allN0N1 ? Math.round(minSum * 10) / 10 : null,
+      totalTonnage: tonnageHeadline,
+      tonnageHeadline,
+      capacityMethod: bestMethod,
+      capacityStatus: bestStatus,
+      capacityConfidence: Math.round(confSum / units.length),
+      pipelineValue: moneyCnt > 0 ? Math.round(pipelineValue) : null,
+      pipelineValueFormatted: moneyCnt > 0 ? `$${Math.round(pipelineValue).toLocaleString()}` : 'Pendiente de placa',
+      annualPm: moneyCnt > 0 ? Math.round(annualPm) : null,
+      annualPmFormatted: moneyCnt > 0 ? `$${Math.round(annualPm).toLocaleString()}/año` : 'Pendiente de placa',
       criticalCount,
       r22Count,
       r410aCount

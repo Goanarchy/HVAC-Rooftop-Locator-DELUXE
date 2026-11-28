@@ -6,6 +6,7 @@
 const SOMERSET_BUILDINGS_DATABASE = [
   {
     id: "somerset-davidson-300",
+    demo: true,
     name: "Davidson Corporate Center (Campus 300)",
     industry: "Sede Corporativa / Farmacéutica / IT",
     category: "office",
@@ -39,17 +40,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 58200,
       roofMembrane: "TPO Blanco Reflectante (60 mil)",
       stories: 4,
-      coolingLoadRuleOfThumb: "1 Ton por cada 350 sq ft",
-      targetTotalTonnage: 165
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 6,
-      totalTonnage: 120,
+      totalTonnage: null,
       averageAgeYears: 14.5,
       criticalUnitsCount: 2,
       legacyRefrigerantCount: 5,
-      estimatedPipelineValue: 260000,
-      annualMaintenanceContractEst: 11500
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -164,6 +165,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-doubletree-atrium",
+    demo: true,
     name: "DoubleTree by Hilton & Somerset Convention Center",
     industry: "Hotelería y Centro de Convenciones",
     category: "hospitality",
@@ -197,17 +199,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 62000,
       roofMembrane: "EPDM Negro con balasto en secciones perimetrales",
       stories: 5,
-      coolingLoadRuleOfThumb: "1 Ton por cada 280 sq ft (alta densidad de eventos)",
-      targetTotalTonnage: 210
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 5,
-      totalTonnage: 125,
+      totalTonnage: null,
       averageAgeYears: 16.5,
       criticalUnitsCount: 3,
       legacyRefrigerantCount: 5,
-      estimatedPipelineValue: 275000,
-      annualMaintenanceContractEst: 11000
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -304,6 +306,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-pierce-270",
+    demo: true,
     name: "Pierce Street Life Sciences & R&D Center",
     industry: "Biotecnología / Laboratorios R&D Farmacéuticos",
     category: "medical",
@@ -338,17 +341,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 46000,
       roofMembrane: "TPO Blanco Reflectivo Reforzado",
       stories: 2,
-      coolingLoadRuleOfThumb: "1 Ton por cada 220 sq ft (Laboratorios 100% aire exterior)",
-      targetTotalTonnage: 230
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 4,
-      totalTonnage: 140,
+      totalTonnage: null,
       averageAgeYears: 10.5,
       criticalUnitsCount: 1,
       legacyRefrigerantCount: 4,
-      estimatedPipelineValue: 317000,
-      annualMaintenanceContractEst: 13200
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -427,6 +430,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-centennial-100",
+    demo: true,
     name: "Centennial Industrial Logistics Park (Building 1)",
     industry: "Logística / Distribución y Manufactura Ligera",
     category: "industrial",
@@ -461,17 +465,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 195000,
       roofMembrane: "EPDM Negro Monocapa con costuras selladas",
       stories: 1,
-      coolingLoadRuleOfThumb: "1 Ton por cada 800 sq ft en nave + 1 Ton por 300 sq ft en oficinas",
-      targetTotalTonnage: 190
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 4,
-      totalTonnage: 60,
+      totalTonnage: null,
       averageAgeYears: 17.5,
       criticalUnitsCount: 2,
       legacyRefrigerantCount: 4,
-      estimatedPipelineValue: 129500,
-      annualMaintenanceContractEst: 5250
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -550,6 +554,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-rutgers-plaza-940",
+    demo: true,
     name: "Rutgers Plaza Shopping Center (Stop & Shop)",
     industry: "Comercio Minorista / Supermercado & Strip Mall",
     category: "retail",
@@ -584,17 +589,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 92000,
       roofMembrane: "Asfalto Modificado SBS con gravilla reflectante",
       stories: 1,
-      coolingLoadRuleOfThumb: "1 Ton por cada 260 sq ft (Supermercado / Locales Comerciales)",
-      targetTotalTonnage: 260
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 4,
-      totalTonnage: 62.5,
+      totalTonnage: null,
       averageAgeYears: 16.2,
       criticalUnitsCount: 1,
       legacyRefrigerantCount: 4,
-      estimatedPipelineValue: 136500,
-      annualMaintenanceContractEst: 5480
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -673,6 +678,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-cottontail-55",
+    demo: true,
     name: "Cottontail Pharma Cold Storage & Distribution",
     industry: "Almacenamiento Farmacéutico / Cadena de Frío",
     category: "industrial",
@@ -707,17 +713,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 145000,
       roofMembrane: "TPO Blanco de Alto Rendimiento Térmico",
       stories: 1,
-      coolingLoadRuleOfThumb: "1 Ton por cada 180 sq ft en cámaras frías controladas",
-      targetTotalTonnage: 340
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 3,
-      totalTonnage: 100,
+      totalTonnage: null,
       averageAgeYears: 14.0,
       criticalUnitsCount: 1,
       legacyRefrigerantCount: 3,
-      estimatedPipelineValue: 228000,
-      annualMaintenanceContractEst: 9300
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -778,6 +784,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-medical-easton-1200",
+    demo: true,
     name: "Somerset Professional Medical Arts Pavilion",
     industry: "Atención Médica Ambulatoria & Cirugía Menor",
     category: "medical",
@@ -812,17 +819,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 34000,
       roofMembrane: "TPO Blanco con deflectores de sonido acústico",
       stories: 2,
-      coolingLoadRuleOfThumb: "1 Ton por cada 240 sq ft (MERV 14 / presión positiva)",
-      targetTotalTonnage: 140
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 3,
-      totalTonnage: 60,
+      totalTonnage: null,
       averageAgeYears: 14.3,
       criticalUnitsCount: 1,
       legacyRefrigerantCount: 3,
-      estimatedPipelineValue: 134000,
-      annualMaintenanceContractEst: 5450
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -883,6 +890,7 @@ const SOMERSET_BUILDINGS_DATABASE = [
   },
   {
     id: "somerset-franklin-municipal-475",
+    demo: true,
     name: "Franklin Township Municipal Complex",
     industry: "Gobierno Municipal / Complejo Cívico de Somerset",
     category: "municipal",
@@ -917,17 +925,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
       roofSqFt: 29000,
       roofMembrane: "Asfalto Modificado SBS con balasto de grava",
       stories: 2,
-      coolingLoadRuleOfThumb: "1 Ton por cada 320 sq ft (Oficinas y juzgado)",
-      targetTotalTonnage: 95
+      coolingLoadRuleOfThumb: "Pendiente de placa (demo)",
+      targetTotalTonnage: null
     },
     hvacSummary: {
       totalUnits: 3,
-      totalTonnage: 60,
+      totalTonnage: null,
       averageAgeYears: 19.3,
       criticalUnitsCount: 2,
       legacyRefrigerantCount: 3,
-      estimatedPipelineValue: 132500,
-      annualMaintenanceContractEst: 5350
+      estimatedPipelineValue: null,
+      annualMaintenanceContractEst: null
     },
     preAuditRTUs: [
       {
@@ -989,37 +997,17 @@ const SOMERSET_BUILDINGS_DATABASE = [
 ];
 
 function getSomersetOverviewStats() {
-  const totalBuildings = SOMERSET_BUILDINGS_DATABASE.length;
-  let totalRTUs = 0;
-  let totalTonnage = 0;
-  let totalPipelineValue = 0;
-  let totalAnnualPm = 0;
-  let criticalCount = 0;
-  let r22Count = 0;
-  let r410aCount = 0;
-
-  SOMERSET_BUILDINGS_DATABASE.forEach(b => {
-    totalRTUs += b.preAuditRTUs.length;
-    b.preAuditRTUs.forEach(u => {
-      totalTonnage += u.estimatedTonnage;
-      totalPipelineValue += u.estReplacementCost;
-      totalAnnualPm += u.annualPmValue;
-      if (u.conditionTier.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
-      if (u.refrigerant.includes("R-22")) r22Count++;
-      if (u.refrigerant.includes("R-410A")) r410aCount++;
-    });
-  });
-
+  const realBuildings = SOMERSET_BUILDINGS_DATABASE.filter(b => !b.demo);
   return {
-    totalBuildings,
-    totalRTUs,
-    totalTonnage: Math.round(totalTonnage),
-    totalPipelineValue: Math.round(totalPipelineValue),
-    totalAnnualPm: Math.round(totalAnnualPm),
-    criticalCount,
-    r22Count,
-    r410aCount,
-    complianceRiskPct: Math.round(((r22Count + r410aCount) / totalRTUs) * 100)
+    totalBuildings: realBuildings.length,
+    totalRTUs: null,
+    totalTonnage: null,
+    totalPipelineValue: null,
+    totalAnnualPm: null,
+    criticalCount: 0,
+    r22Count: 0,
+    r410aCount: 0,
+    complianceRiskPct: null
   };
 }
 
