@@ -29,6 +29,7 @@ import os
 import io
 import base64
 import time
+import traceback
 import re
 import property_intel
 import threading
@@ -1319,9 +1320,25 @@ def find_multipart_building_group(primary_b):
     return parts, parts_polys, merged_inners, total_area, [round(u_lat, 6), round(u_lon, 6)]
 
 
+def _safe_int(val, default=0):
+    if val is None or isinstance(val, bool):
+        return default
+    try:
+        return int(round(float(val)))
+    except Exception:
+        m = re.search(r"-?\d+", str(val))
+        return int(m.group(0)) if m else default
+
+
 def fetch_roof_mosaic(polygon, inner_polygons=None, zoom=20, extra_polygons=None):
-    all_outers = [polygon] + [ep for ep in (extra_polygons or []) if ep and len(ep) >= 3]
+    all_outers = [poly for poly in ([polygon] + list(extra_polygons or [])) if poly and len(poly) >= 3]
     all_pts = [pt for poly in all_outers for pt in poly]
+    if not all_pts:
+        empty = np.zeros((256, 256, 3), dtype=np.uint8)
+        empty_px = np.zeros((0, 2), dtype=np.int32)
+        if extra_polygons is not None:
+            return empty, empty_px, [], [], [], [], 0, 0, zoom
+        return empty, empty_px, [], [], [], 0, 0, zoom
     lats = [p[0] for p in all_pts]
     lons = [p[1] for p in all_pts]
     min_lat, max_lat = min(lats), max(lats)
@@ -2083,7 +2100,10 @@ def fallback_cv_roof_polygon(lat, lon, zoom=20):
     cy_target = (fy_c - y0) * 256.0
 
     # Si USGS 3DEP LiDAR está disponible, aislar primero masa elevada (> suelo + 2.2m) centrada en el clic
-    dsm_fb = fetch_solar_dsm_for_roof(lat, lon, "")
+    try:
+        dsm_fb = fetch_solar_dsm_for_roof(lat, lon, "")
+    except Exception:
+        dsm_fb = None
     if dsm_fb is not None and dsm_fb.get("crs") == "3857":
         try:
             grid = dsm_fb["grid"]
@@ -2342,8 +2362,9 @@ def extract_rtu_topview_features(crop_bgr, length_ft, width_ft, solar_dsm_height
     if albedo < 0.36 and metallic_pct < 10.0:
         defects.append("Oscurecimiento/suciedad acumulada en cubierta superior")
 
+    py_yr = _safe_int(parcel_yr_built, 0)
     cur_yr = time.gmtime().tm_year
-    bldg_max_age = (cur_yr - int(parcel_yr_built)) if (parcel_yr_built and 1940 <= int(parcel_yr_built) <= cur_yr) else None
+    bldg_max_age = (cur_yr - py_yr) if (1940 <= py_yr <= cur_yr) else None
 
     if not clarity_ok:
         health_tier = "TIER_UNVERIFIED_BLUR"
@@ -3589,18 +3610,18 @@ def _get_al_matrices_and_meta():
         return (
             _AL_CACHE["pos_mat"],
             _AL_CACHE["neg_mat"],
-            _AL_CACHE["neg_meta"],
+            list(_AL_CACHE["neg_meta"] or []),
             _AL_CACHE["spot_lats"],
             _AL_CACHE["spot_lons"],
-            _AL_CACHE["spot_classes"],
-            _AL_CACHE["aw"],
-            _AL_CACHE["pos_count"],
+            list(_AL_CACHE["spot_classes"] or []),
+            dict(_AL_CACHE["aw"] or {}),
+            int(_AL_CACHE["pos_count"] or 0),
             _AL_CACHE["ml_w"],
-            _AL_CACHE["ml_b"],
-            _AL_CACHE["platt_a"],
-            _AL_CACHE["platt_b"],
-            _AL_CACHE["ml_area_med"],
-            _AL_CACHE["ml_area_iqr"],
+            float(_AL_CACHE["ml_b"] or 0.0),
+            float(_AL_CACHE["platt_a"] or 1.0),
+            float(_AL_CACHE["platt_b"] or 0.0),
+            float(_AL_CACHE["ml_area_med"] or 68.0),
+            float(_AL_CACHE["ml_area_iqr"] or 32.0),
         )
 
 
@@ -5495,7 +5516,7 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                 batch_decisions[i] = {"keep": False, "doubtful": True, "doubtReason": "Sin voto unificado", "aiPreVotes": {}, "aiPreSummary": "Sin respuesta"}
                 continue
             dec = str(comp.get("decision") or "").lower()
-            comp_fans = int(comp.get("final_fan_count") or 0)
+            comp_fans = _safe_int(comp.get("final_fan_count"), 0)
             fused_fans = max(z21_fans, comp_fans) if comp_fans > 0 else z21_fans
             phys_sane = not (cand["areaSqFt"] > 110.0 and fused_fans == 0 and cand.get("extShadowDrop", 0) < 28.0 and al_delta < 12.0)
             if z21_fans == 0 and ml_prob_pct < 32.0 and al_delta < 0.0:
@@ -5507,7 +5528,7 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
                 unanimous_cnt += 1
                 batch_decisions[i] = {
                     "keep": True, "fans": fused_fans,
-                    "confidence": min(93, max(78, int(comp.get("confidence") or 88))),
+                    "confidence": min(93, max(78, _safe_int(comp.get("confidence"), 88))),
                     "badge": f"Unificado 4x ({sp.title()})",
                     "providers": [sp.title()],
                     "accessoryVariant": str(comp.get("accessory_variant") or "Gabinete Estándar"),
@@ -5792,11 +5813,11 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
         comp = compiler_decisions.get(i)
 
         roles_short = sorted({v["provider"] for v in yes_v})
-        ai_fans = [v["fan_count"] for v in yes_v if v["fan_count"] > 0]
-        if comp and int(comp.get("final_fan_count") or 0) > 0:
-            ai_fans.append(int(comp["final_fan_count"]))
-        if i in tiebreak_info and int(tiebreak_info[i].get("fans") or 0) > 0:
-            ai_fans.append(int(tiebreak_info[i]["fans"]))
+        ai_fans = [_safe_int(v.get("fan_count"), 0) for v in yes_v if _safe_int(v.get("fan_count"), 0) > 0]
+        if comp and _safe_int(comp.get("final_fan_count"), 0) > 0:
+            ai_fans.append(_safe_int(comp.get("final_fan_count"), 0))
+        if i in tiebreak_info and _safe_int(tiebreak_info[i].get("fans"), 0) > 0:
+            ai_fans.append(_safe_int(tiebreak_info[i].get("fans"), 0))
         fused_fans = max(z21_fans, int(round(float(np.median(ai_fans))))) if ai_fans else z21_fans
 
         ml_prob_pct = float(cand.get("_ml_prob", 50.0))
@@ -5810,7 +5831,7 @@ def _run_consensus_batch(candidates, batch_idxs, ai_keys, plan, learned_area, le
 
         if comp is not None:
             dec = str(comp.get("decision") or "").lower()
-            comp_conf = max(50, min(99, int(comp.get("confidence") or 88)))
+            comp_conf = max(50, min(99, _safe_int(comp.get("confidence"), 88)))
             if is_single_prov:
                 comp_conf = min(92, comp_conf)
             if dec == "approve" and phys_sane:
@@ -7146,7 +7167,10 @@ def run_rooftop_cv_detection(lat, lon, zoom=20, osm_id=None, gemini_key=None, ai
             cv2.drawContours(c_roi, [c], -1, 255, -1, offset=(-bx, -by))
             sm_roi = smooth[by:by + bh_c, bx:bx + bw_c]
             bg_roi = local_bg[by:by + bh_c, bx:bx + bw_c]
-            bg_local_c = float(np.median(bg_roi[c_roi > 0]))
+            bg_pts = bg_roi[c_roi > 0]
+            if bg_pts.size == 0:
+                continue
+            bg_local_c = float(np.median(bg_pts))
             lit_core = (c_roi > 0) & (sm_roi.astype(np.int16) >= int(bg_local_c - 26))
             ys_l, xs_l = np.where(lit_core)
             if len(ys_l) >= max(12, int(area_px * 0.28)) and (len(ys_l) * sq_per_px) >= 18.0:
@@ -10865,6 +10889,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self.end_headers()
                 self._write_safe(pdf_bytes)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -10915,6 +10940,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 items = generate_captcha_round(focus_mode, round_size, ai_keys=ai_keys, use_ai_precheck=use_pre)
                 self._send_json(200, {"status": "success", "items": items})
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -10933,6 +10959,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 results = test_ai_providers(ai_keys)
                 self._send_json(200, {"status": "success", "results": results})
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -10958,6 +10985,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 )
                 self._send_json(200, res_osm)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11082,6 +11110,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 save_holdout_census()
                 self._send_json(200, {"status": "success", **summary})
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11104,6 +11133,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     }
                 self._send_json(200, payload_chk)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11115,6 +11145,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 )
                 self._send_json(200 if res_yolo.get("status") == "success" else 400, res_yolo)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11126,6 +11157,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 )
                 self._send_json(200 if res_rf.get("status") == "success" else 400, res_rf)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11141,6 +11173,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "providerConfigs": prov_cfgs,
                 })
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11154,6 +11187,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
                 self._send_json(200, result)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11291,6 +11325,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         "parcelInfo": None,
                     })
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11503,6 +11538,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 result = run_rooftop_cv_detection(lat, lon, zoom, osm_id=osm_id, ai_keys=ai_keys)
                 self._send_json(200, result)
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
@@ -11517,6 +11553,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 info = lookup_business_complete(lat, lon, osm_id=osm_id, name_hint=name_hint, ai_keys=ai_bundle, maps_key=maps_key)
                 self._send_json(200, {"status": "success", "info": info})
             except Exception as e:
+                traceback.print_exc()
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 

@@ -616,12 +616,27 @@ const HVACMapManager = {
           ? `✨ Consenso Multi-IA rápido (${activeCount} motores) + Z21 analizando azotea...`
           : (activeCount === 1 ? "✨ Analizando azotea con Visión IA + Barrido Z21..." : "🤖 Delimitando azotea y filtrando RTUs con memoria aprendida...")
       );
-      const response = await fetch(`/api/detect-rtus?lat=${lat}&lon=${lon}&zoom=${zoom}${osmParam}`, {
+      const reqUrl = `/api/detect-rtus?lat=${lat}&lon=${lon}&zoom=${zoom}${osmParam}`;
+      let response = await fetch(reqUrl, {
         headers,
         signal: controller.signal
       });
+      if (response.status >= 500 && response.status <= 504 && !controller.signal.aborted) {
+        await new Promise(r => setTimeout(r, 650));
+        if (!controller.signal.aborted) {
+          response = await fetch(reqUrl, {
+            headers,
+            signal: controller.signal
+          });
+        }
+      }
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        let errDetail = '';
+        try {
+          const errJson = await response.json();
+          if (errJson && errJson.message) errDetail = `: ${errJson.message}`;
+        } catch (_) { }
+        throw new Error(`HTTP ${response.status}${errDetail}`);
       }
       const data = await response.json();
 
