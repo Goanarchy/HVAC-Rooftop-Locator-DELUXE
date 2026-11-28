@@ -236,12 +236,14 @@ const HVACApp = {
     const ho = rm.holdout || {};
     const hoCnt = Number(ho.count || 0);
     const hoBm = ho.lastBenchmark || null;
+    const hoIsQa = Boolean(hoBm && Array.isArray(hoBm.perBuilding) && hoBm.perBuilding.some(pb => String(pb.buildingId || '').startsWith('qa-')));
+    const hoIsValid = Boolean(hoCnt > 0 && hoBm && hoBm.evaluatedBuildings > 0 && hoBm.isValid !== false && !hoIsQa);
     const hoRow = `
       <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between gap-1.5 flex-wrap text-[9.5px]">
         <span class="font-mono text-slate-300">
-          ${hoBm && hoBm.evaluatedBuildings > 0
+          ${hoIsValid
             ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
-            : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong> (fuera de entrenamiento)`}
+            : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong>${(hoBm && hoBm.evaluatedBuildings > 0) ? ' <span class="text-slate-500">(prueba interna QA, no válida)</span>' : ' (fuera de entrenamiento)'}`}
         </span>
         ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
       </div>
@@ -810,13 +812,44 @@ const HVACApp = {
     this.selectBuilding(customId, false);
   },
 
+  async awaitPendingLookup(b, timeoutMs = 9000) {
+    if (!b || !b._lookupPromise) return null;
+    try {
+      let timedOut = false;
+      const timerP = new Promise(resolve => setTimeout(() => { timedOut = true; resolve('__timeout__'); }, timeoutMs));
+      const res = await Promise.race([b._lookupPromise, timerP]);
+      if (timedOut) {
+        b.contact = b.contact || {};
+        b.contact.fieldProvenance = b.contact.fieldProvenance || {};
+        b.contact.fieldProvenance._lookupTimeout = {
+          status: 'timeout',
+          source: 'Lookup Async',
+          fetchedAtIso: new Date().toISOString(),
+          attempts: [{ source: 'lookup-business', url: '/api/lookup-business', reason: `timeout > ${timeoutMs}ms`, at: new Date().toISOString() }]
+        };
+      }
+      return res === '__timeout__' ? null : res;
+    } catch (_) {
+      return null;
+    }
+  },
+
   _applyLookupInfoToBuilding(b, bizRes) {
     if (!b) return;
     b._isLookingUpContact = false;
     if (bizRes && bizRes.status === 'success' && bizRes.info) {
       const info = bizRes.info;
+      const fp = info.fieldProvenance || {};
+      const notFoundTxt = (fk) => {
+        const e = fp[fk];
+        if (e && e.lastReason) return e.lastReason;
+        if (e && Array.isArray(e.attempts) && e.attempts.length) {
+          return `No encontrado tras ${e.attempts.length} fuentes`;
+        }
+        return "No listado públicamente";
+      };
       const isGenericName = !b.name || b.name.startsWith("Edificio") || b.name.startsWith("Área Seleccionada") || b.name.startsWith("Inmueble");
-      if (info.name && isGenericName) b.name = info.name;
+      if (info.name && isGenericName && !info.multiTenantNeedsReview) b.name = info.name;
       if (info.address && (!b.address || b.address.startsWith("Somerset Corridor") || b.address.startsWith("Coordenadas"))) {
         b.address = info.address;
       }
@@ -824,18 +857,18 @@ const HVACApp = {
       if (info.zip) b.zip = info.zip;
 
       b.contact = b.contact || {};
-      const isPlaceholderPhone = !b.contact.phone || b.contact.phone.includes("Pendiente") || b.contact.phone.includes("Buscando") || b.contact.phone.includes("Directorio Somerset") || b.contact.phone.includes("Consultar");
-      const isPlaceholderEmail = !b.contact.email || b.contact.email.includes("Pendiente") || b.contact.email.includes("Buscando") || b.contact.email.includes("somerset-commercial.org") || b.contact.email.includes("audit-prospect");
+      const isPlaceholderPhone = !b.contact.phone || b.contact.phone.includes("Pendiente") || b.contact.phone.includes("Buscando") || b.contact.phone.includes("Directorio Somerset") || b.contact.phone.includes("Consultar") || b.contact.phone.includes("No listado") || b.contact.phone.includes("No encontrado");
+      const isPlaceholderEmail = !b.contact.email || b.contact.email.includes("Pendiente") || b.contact.email.includes("Buscando") || b.contact.email.includes("somerset-commercial.org") || b.contact.email.includes("audit-prospect") || b.contact.email.includes("No listado") || b.contact.email.includes("No encontrado");
       const isPlaceholderWeb = !b.contact.website || b.contact.website.includes("franklintwpnj.org");
 
       if (info.phone && (isPlaceholderPhone || String(info.phone).startsWith('+'))) b.contact.phone = info.phone;
-      else if (isPlaceholderPhone && !info.phone) b.contact.phone = "No listado públicamente";
+      else if (isPlaceholderPhone && !info.phone) b.contact.phone = notFoundTxt('phone');
       if (info.altPhone) b.contact.altPhone = info.altPhone;
 
       if (info.email && isPlaceholderEmail) b.contact.email = info.email;
-      else if (isPlaceholderEmail && !info.email) b.contact.email = "No listado públicamente";
+      else if (isPlaceholderEmail && !info.email) b.contact.email = notFoundTxt('email');
 
-      if (info.website && isPlaceholderWeb) b.contact.website = info.website;
+      if (info.website && (isPlaceholderWeb || info.multiTenantNeedsReview)) b.contact.website = info.website;
       if (info.operator) b.contact.leasingCompany = info.operator;
       if (info.ownerName) b.contact.propertyManager = info.ownerName;
       b.contact.primaryTenant = (info.primaryTenant !== undefined ? info.primaryTenant : null);
@@ -927,7 +960,7 @@ const HVACApp = {
       const osmParam = (b && b.osm_id) ? `&osm_id=${encodeURIComponent(b.osm_id)}` : '';
       const nameParam = (b && b.name) ? `&name=${encodeURIComponent(b.name)}` : '';
 
-      // Búsqueda de contacto no bloqueante: actualiza el drawer apenas resuelva
+      // Búsqueda de contacto no bloqueante: actualiza el drawer apenas resuelva y permite esperar al guardar/PDF
       const lookupPromise = fetch(`/api/lookup-business?lat=${scanLat}&lon=${scanLon}${osmParam}${nameParam}`, {
         headers: lookupHeaders,
         signal: controller.signal
@@ -936,13 +969,16 @@ const HVACApp = {
         .catch(() => null)
         .then(bizRes => {
           lookupFinished = true;
-          if (scanSeq !== this._scanSeq || controller.signal.aborted) return;
+          if (scanSeq !== this._scanSeq || controller.signal.aborted) return null;
           if (!b) {
             pendingBizRes = bizRes;
-            return;
+            return bizRes;
           }
           this._applyLookupInfoToBuilding(b, bizRes);
+          return bizRes;
         });
+      if (b) b._lookupPromise = lookupPromise;
+      this._lastLookupPromise = lookupPromise;
       void lookupPromise;
 
       // Escaneo visual de azotea: renderiza círculos RTU inmediatamente sin esperar al lookup
@@ -1124,7 +1160,8 @@ const HVACApp = {
     const allUnits = b.preAuditRTUs || [];
     const confirmedUnits = allUnits.filter(u => !!u.confirmed);
     const pendingUnits = allUnits.filter(u => !u.confirmed);
-    HVACMapManager._showToast("💾 Guardando auditoría y entrenando IA con las muestras de esta azotea...");
+    HVACMapManager._showToast("💾 Esperando datos de contacto y guardando auditoría...");
+    await this.awaitPendingLookup(b, 9000);
 
     try {
       const resp = await fetch('/api/save-building-audit', {
@@ -1141,6 +1178,10 @@ const HVACApp = {
           roofPartsPolygons: b.roofPartsPolygons || null,
           innerPolygons: b.innerPolygons || [],
           contact: b.contact,
+          contactVerification: (b.contact && b.contact.contactVerification) || null,
+          fieldProvenance: (b.contact && b.contact.fieldProvenance) || {},
+          conflictSources: (b.contact && b.contact.conflictSources) || [],
+          licenseMatrix: (b.contact && b.contact.licenseMatrix) || (b.evidenceSnapshot && b.evidenceSnapshot.licenseMatrix) || [],
           buildingMetrics: b.buildingMetrics,
           hvacSummary: b.hvacSummary,
           imageTelemetry: b.imageTelemetry || null,
@@ -1388,11 +1429,16 @@ const HVACApp = {
               : `<span class="text-slate-400 italic">${(b.contact && b.contact.email) || 'No listado públicamente'}</span>`}
           </div>
 
-          <div class="flex items-center justify-between text-slate-300">
+          <div class="flex items-center justify-between text-slate-300 gap-2">
             <span class="text-slate-500">Sitio Web:</span>
             ${(b.contact && b.contact.website && String(b.contact.website).startsWith('http'))
-              ? `<a href="${b.contact.website}" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:underline truncate max-w-[200px]">${String(b.contact.website).replace(/^https?:\/\//, '')}</a>`
-              : `<span class="text-slate-400 italic">No listado públicamente</span>`}
+              ? (() => {
+                  const wp = b.contact.fieldProvenance && b.contact.fieldProvenance.website;
+                  const cvfW = b.contact.contactVerification || {};
+                  const suspW = Boolean(b.contact.multiTenantNeedsReview || cvfW.websiteSuspiciousDomain || (wp && wp.status === 'needs_review'));
+                  return `<span class="flex items-center gap-1 flex-wrap justify-end"><a href="${b.contact.website}" target="_blank" rel="noopener noreferrer" class="${suspW ? 'text-amber-300' : 'text-blue-400'} hover:underline truncate max-w-[180px]">${String(b.contact.website).replace(/^https?:\/\//, '')}</a>${suspW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Revisar inquilino</span>' : ''}</span>`;
+                })()
+              : `<span class="text-slate-400 italic">${(b.contact && b.contact.fieldProvenance && b.contact.fieldProvenance.website && b.contact.fieldProvenance.website.lastReason) || 'No listado públicamente'}</span>`}
           </div>
 
           ${(b.contact && b.contact.tenants && b.contact.tenants.length > 0)

@@ -25,7 +25,7 @@ _GROUNDING_CACHE = OrderedDict()
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v4_poi_tenant_gate"
+_SCHEMA_VER_LOOKUP = "v5_d1b_prov"
 _SCHEMA_VER_GROUND = "v2_ground_ttl"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
@@ -990,9 +990,38 @@ def _normalize_field_cmp(field, val):
     return _normalize_company_cmp(s)
 
 
-def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, source_name):
-    """Aplica regla explícita de jerarquía: nunca degrada una fuente oficial con LLM y registra conflictSources si discrepan."""
+_SOURCE_URLS = {
+    "NJOGIS Catastro MOD-IV": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+    "NJParcels Clerk/Tax": "https://njparcels.com/property/",
+    "SEC EDGAR": "https://efts.sec.gov/LATEST/search-index",
+    "US Census": "https://geocoding.geo.census.gov/geocoder/geographies/coordinates",
+    "Somerset County CAD": "https://maps.co.somerset.nj.us/arcgis/rest/services/",
+    "Web Oficial JSON-LD": "https://schema.org/LocalBusiness",
+    "Web Oficial": "https://schema.org/WebSite",
+    "RDAP Dominio": "https://rdap.org/",
+    "OSM Building": "https://www.openstreetmap.org/",
+    "Overpass POIs": "https://overpass-api.de/api/interpreter",
+    "Nominatim": "https://nominatim.openstreetmap.org/reverse",
+    "Photon": "https://photon.komoot.io/reverse",
+    "Visión Rótulos Calle": "https://api.kartaview.org/",
+    "Gemini Google Search": "https://generativelanguage.googleapis.com/",
+    "Wikidata": "https://www.wikidata.org/w/api.php",
+}
+
+def _source_license_for(source_name):
+    m = _SOURCE_LICENSE_MATRIX.get(source_name)
+    return (m or {}).get("license") or "Fuente Pública / Web Ref."
+
+def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, source_name, attempts=None):
+    """Aplica regla explícita de jerarquía con contrato completo fieldProvenance y registro de conflictSources."""
     val = str(raw_val or "").strip()
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    src_url = _SOURCE_URLS.get(source_name, "")
+    lic = _source_license_for(source_name)
+    if field == "website" and val.startswith("http"):
+        src_url = val
+    att_list = list(attempts or [])
+
     if not val or _is_placeholder_val(val):
         return False
     if field in ("phone", "altPhone"):
@@ -1008,6 +1037,7 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
             return False
         if any(bad in val.lower() for bad in ("franklintwpnj.org", "example.com")):
             return False
+        src_url = val
     elif field == "email":
         low = val.lower()
         if "@" not in low or any(b in low for b in ("somerset-commercial.org", "audit-prospect", "example.com")):
@@ -1017,12 +1047,34 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
     rank = _AUTHORITY_RANK.get(source_name, 30)
     cur_val = str(out.get(field) or "").strip()
     cur_info = field_prov.get(field) or {}
-    cur_rank = int(cur_info.get("rank") or (0 if _is_placeholder_val(cur_val) else 50))
+    cur_rank = int(cur_info.get("authorityRank") or cur_info.get("rank") or (0 if _is_placeholder_val(cur_val) else 50))
     cur_src = cur_info.get("source") or "Base"
+    prev_atts = list(cur_info.get("attempts") or [])
+    for a in att_list:
+        if a not in prev_atts:
+            prev_atts.append(a)
+    if not prev_atts:
+        prev_atts.append({"source": source_name, "url": src_url, "reason": "ok", "at": now_iso})
+
+    def _mk_prov(v_str, s_str, r_num, all_s, status_str="suggested"):
+        u_str = v_str if (field == "website" and str(v_str).startswith("http")) else _SOURCE_URLS.get(s_str, src_url)
+        return {
+            "value": v_str,
+            "source": s_str,
+            "url": u_str,
+            "fetchedAtIso": now_iso,
+            "license": _source_license_for(s_str),
+            "authorityRank": r_num,
+            "rank": r_num,
+            "status": status_str,
+            "allSources": all_s,
+            "attempts": prev_atts[-12:],
+        }
 
     if not cur_val or _is_placeholder_val(cur_val):
         out[field] = val
-        field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": [source_name]}
+        st_init = "review_llm" if "Gemini" in source_name else "suggested"
+        field_prov[field] = _mk_prov(val, source_name, rank, [source_name], st_init)
         return True
 
     norm_new = _normalize_field_cmp(field, val)
@@ -1031,11 +1083,20 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
         all_srcs = list(cur_info.get("allSources") or [cur_src])
         if source_name not in all_srcs:
             all_srcs.append(source_name)
+        fams = {_SOURCE_FAMILY_MAP.get(s, s) for s in all_srcs}
+        st_corr = "corroborated" if len(fams) >= 2 else ("review_llm" if "Gemini" in source_name else "suggested")
         if rank > cur_rank:
             out[field] = val
-            field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": all_srcs}
+            field_prov[field] = _mk_prov(val, source_name, rank, all_srcs, st_corr)
         else:
             cur_info["allSources"] = all_srcs
+            cur_info["attempts"] = prev_atts[-12:]
+            cur_info["status"] = st_corr
+            cur_info.setdefault("value", cur_val)
+            cur_info.setdefault("url", _SOURCE_URLS.get(cur_src, ""))
+            cur_info.setdefault("fetchedAtIso", now_iso)
+            cur_info.setdefault("license", _source_license_for(cur_src))
+            cur_info.setdefault("authorityRank", cur_rank)
             field_prov[field] = cur_info
         return False
 
@@ -1050,7 +1111,9 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
             "alternative": {"value": cur_val, "source": cur_src, "rank": cur_rank},
         })
         out[field] = val
-        field_prov[field] = {"source": source_name, "rank": rank, "value": val, "allSources": [source_name]}
+        all_s2 = [source_name]
+        st_win = "review_llm" if "Gemini" in source_name else "suggested"
+        field_prov[field] = _mk_prov(val, source_name, rank, all_s2, st_win)
         with _INTEL_LOCK:
             _INTEL_METRICS["conflictsDetected"] += 1
         return True
@@ -1061,6 +1124,8 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
             "winner": {"value": cur_val, "source": cur_src, "rank": cur_rank},
             "alternative": {"value": val, "source": source_name, "rank": rank},
         })
+        cur_info["attempts"] = prev_atts[-12:]
+        field_prov[field] = cur_info
         with _INTEL_LOCK:
             _INTEL_METRICS["conflictsDetected"] += 1
     return False
@@ -1346,10 +1411,29 @@ def verify_contact_evidence(out, field_prov):
         needs_human_review = True
         warnings.append(f"2+ inquilinos plausibles ({', '.join(tenants_list[:4])}): sin selección automática de primaryTenant")
 
+    # Verificar coherencia de dominio website frente al nombre esperado del edificio
+    website_suspicious = False
+    if site_host and out.get("name"):
+        exp_clean = _normalize_company_cmp(re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(out.get("name") or "")))
+        exp_toks = [t for t in exp_clean.split() if len(t) >= 4]
+        host_base = site_host.split(".")[0]
+        if exp_toks and not any(t in site_host or (len(host_base) >= 4 and host_base in t) for t in exp_toks):
+            website_suspicious = True
+            warnings.append(f"Dominio web sospechoso ({site_host}) frente a nombre '{out.get('name')}'")
+            wp_info = prov.get("website") or {}
+            w_src_label = wp_info.get("source") or "OSM Building"
+            c_list = out.get("conflictSources") if isinstance(out.get("conflictSources"), list) else None
+            if c_list is not None and not any(c.get("field") == "website" for c in c_list):
+                c_list.append({
+                    "field": "website",
+                    "winner": {"value": out.get("website"), "source": f"{w_src_label} (Revisar inquilino)", "rank": int(wp_info.get("authorityRank") or 40)},
+                    "alternative": {"value": f"No coincide con '{out.get('name')}'", "source": "Gate Nombre/Dominio", "rank": 75},
+                })
+
     if multi_tenant_review:
         tier = "needs_review"
         badge = f"⚠️ Revisar Inquilinos ({len(tenants_list)} POIs)"
-    elif corroborated and not email_is_personal and not needs_human_review:
+    elif corroborated and not email_is_personal and not needs_human_review and not website_suspicious:
         tier = "verified"
         badge = "✅ Verificado (2+ fuentes / Dominio+MX)" if (email_domain_match and mx_verified) else "✅ Verificado (2+ fuentes)"
     elif corroborated or (has_any_contact and score >= 35):
@@ -1362,11 +1446,41 @@ def verify_contact_evidence(out, field_prov):
         tier = "unverified"
         badge = "⚪ Sin datos de contacto"
 
+    # Actualizar status final coherente de cada campo en fieldProvenance (D1b)
+    osm_poi_srcs = {"OSM Building", "Overpass POIs", "Nominatim", "Photon", "Visión Rótulos Calle"}
+    for fk in ("address", "pamsPin", "phone", "email", "website", "ownerName", "operator", "decisionMakers"):
+        fp = prov.get(fk)
+        if not fp or not fp.get("value"):
+            continue
+        f_src_s = str(fp.get("source") or "")
+        fams_k = _fams(fk)
+        is_llm_k = (fams_k == ["GEMINI_LLM"])
+        is_osm_k = (f_src_s in osm_poi_srcs)
+        if fk == "website" and (website_suspicious or (multi_tenant_review and is_osm_k)):
+            fp["status"] = "needs_review"
+        elif multi_tenant_review and fk in ("phone", "email", "website", "ownerName", "operator") and is_osm_k:
+            fp["status"] = "needs_review"
+        elif is_llm_k:
+            fp["status"] = "review_llm"
+        elif fk == "email" and (email_is_personal or not mx_verified):
+            fp["status"] = "suggested"
+        elif len(fams_k) >= 2 and not is_osm_k:
+            fp["status"] = "verified" if tier == "verified" else "corroborated"
+        elif len(fams_k) >= 2:
+            fp["status"] = "corroborated"
+        elif int(fp.get("authorityRank") or fp.get("rank") or 0) >= 90:
+            fp["status"] = "verified"
+        else:
+            fp["status"] = fp.get("status") or "suggested"
+        if not fp.get("attempts"):
+            fp["attempts"] = [{"source": f_src_s or "Local", "url": fp.get("url") or _SOURCE_URLS.get(f_src_s, ""), "reason": "resolved", "at": fp.get("fetchedAtIso") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}]
+
     return {
         "tier": tier,
         "scorePct": score,
         "badgeLabel": badge,
         "multiTenantNeedsReview": multi_tenant_review,
+        "websiteSuspiciousDomain": website_suspicious,
         "primaryTenant": out.get("primaryTenant"),
         "tenants": tenants_list,
         "independentSourcesCount": len(all_indep),
@@ -1553,15 +1667,24 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     field_prov = out["fieldProvenance"]
     conflicts = out["conflictSources"]
 
+    _now_iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    stage_attempts = []
+    if base_result.get("name") or base_result.get("address"):
+        stage_attempts.append({"source": "OSM Building", "url": _SOURCE_URLS["OSM Building"], "reason": "tags base", "at": _now_iso})
+    stage_attempts.append({"source": "US Census", "url": _SOURCE_URLS["US Census"], "reason": "ok" if cen.get("canonicalAddress") else "sin_direccion_census", "at": _now_iso})
+    stage_attempts.append({"source": "Photon", "url": _SOURCE_URLS["Photon"], "reason": "ok" if (pho.get("address") or pho.get("name")) else "sin_datos_photon", "at": _now_iso})
+
     # Paso 1: Datos base de OSM / Overpass / Nominatim / Signage conservando rango de procedencia
     base_fs = base_result.get("fieldSources") or {}
     for fk in ("address", "name", "phone", "email", "website", "operator", "ownerName"):
         bval = base_result.get(fk)
         if bval:
-            _apply_authoritative_field(out, field_prov, conflicts, fk, bval, base_fs.get(fk) or "Overpass POIs")
+            bsrc = base_fs.get(fk) or "Overpass POIs"
+            _apply_authoritative_field(out, field_prov, conflicts, fk, bval, bsrc, attempts=[{"source": bsrc, "url": _SOURCE_URLS.get(bsrc, ""), "reason": "valor_base", "at": _now_iso}])
 
     # Paso 2: Oficial MOD-IV + US Census (Máxima autoridad territorial)
     if parcel_info:
+        stage_attempts.append({"source": "NJOGIS Catastro MOD-IV", "url": _SOURCE_URLS["NJOGIS Catastro MOD-IV"], "reason": "parcela_resuelta", "at": _now_iso})
         out["parcel"] = {
             "pamsPin": parcel_info.get("pamsPin", ""),
             "pclMun": parcel_info.get("pclMun", ""),
@@ -1585,12 +1708,16 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
             "mailAddress": " ".join(x for x in [parcel_info.get("mailStreet"), parcel_info.get("mailCityState"), parcel_info.get("mailZip")] if x).strip(),
         }
         out["sources"].append("NJOGIS Catastro MOD-IV")
+        if parcel_info.get("pamsPin"):
+            _apply_authoritative_field(out, field_prov, conflicts, "pamsPin", parcel_info["pamsPin"], "NJOGIS Catastro MOD-IV", attempts=stage_attempts[-1:])
         if parcel_info.get("propLoc"):
-            _apply_authoritative_field(out, field_prov, conflicts, "address", parcel_info["propLoc"].title(), "NJOGIS Catastro MOD-IV")
+            _apply_authoritative_field(out, field_prov, conflicts, "address", parcel_info["propLoc"].title(), "NJOGIS Catastro MOD-IV", attempts=stage_attempts[-1:])
         if parcel_info.get("ownerName"):
-            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", parcel_info["ownerName"], "NJOGIS Catastro MOD-IV")
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", parcel_info["ownerName"], "NJOGIS Catastro MOD-IV", attempts=stage_attempts[-1:])
         if parcel_info.get("facName"):
-            _apply_authoritative_field(out, field_prov, conflicts, "name", parcel_info["facName"].title(), "NJOGIS Catastro MOD-IV")
+            _apply_authoritative_field(out, field_prov, conflicts, "name", parcel_info["facName"].title(), "NJOGIS Catastro MOD-IV", attempts=stage_attempts[-1:])
+    else:
+        stage_attempts.append({"source": "NJOGIS Catastro MOD-IV", "url": _SOURCE_URLS["NJOGIS Catastro MOD-IV"], "reason": "sin_parcela_en_coordenada", "at": _now_iso})
 
     if cen.get("canonicalAddress"):
         _apply_authoritative_field(out, field_prov, conflicts, "address", cen["canonicalAddress"], "US Census")
@@ -1726,6 +1853,75 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
                         _apply_authoritative_field(out, field_prov, conflicts, "ownerName", d2["registrantOrg"], "RDAP Dominio")
                 except Exception:
                     pass
+
+    stage_attempts.append({"source": "Web Oficial", "url": out.get("website") or _SOURCE_URLS["Web Oficial"], "reason": "ok" if web else ("sin_website_para_scrape" if not out.get("website") else "sin_datos_scrape"), "at": _now_iso})
+    stage_attempts.append({"source": "RDAP Dominio", "url": _SOURCE_URLS["RDAP Dominio"], "reason": "ok" if dns_r else ("sin_website" if not out.get("website") else "sin_rdap"), "at": _now_iso})
+    stage_attempts.append({"source": "SEC EDGAR", "url": _SOURCE_URLS["SEC EDGAR"], "reason": "ok" if sec_r else "sin_match_edgar", "at": _now_iso})
+    stage_attempts.append({"source": "NJParcels Clerk/Tax", "url": _SOURCE_URLS["NJParcels Clerk/Tax"], "reason": "ok" if nj_ext else "sin_datos_njparcels", "at": _now_iso})
+    if need_grounding:
+        stage_attempts.append({"source": "Gemini Google Search", "url": _SOURCE_URLS["Gemini Google Search"], "reason": "ok" if (locals().get("g_res")) else "sin_resultado_o_cooldown", "at": _now_iso})
+    else:
+        stage_attempts.append({"source": "Gemini Google Search", "url": _SOURCE_URLS["Gemini Google Search"], "reason": "no_requerido_o_sin_key", "at": _now_iso})
+
+    # Garantizar contrato completo de fieldProvenance para TODOS los campos (incluyendo no encontrados tras N fuentes)
+    for req_f in ("pamsPin", "address", "phone", "email", "website", "ownerName", "operator", "decisionMakers"):
+        if req_f == "pamsPin" and not out.get("pamsPin") and (out.get("parcel") or {}).get("pamsPin"):
+            p_pin_v = (out.get("parcel") or {}).get("pamsPin", "")
+            field_prov["pamsPin"] = {
+                "value": p_pin_v,
+                "source": "NJOGIS Catastro MOD-IV",
+                "url": _SOURCE_URLS["NJOGIS Catastro MOD-IV"],
+                "fetchedAtIso": _now_iso,
+                "license": _source_license_for("NJOGIS Catastro MOD-IV"),
+                "authorityRank": 100,
+                "rank": 100,
+                "status": "verified",
+                "allSources": ["NJOGIS Catastro MOD-IV"],
+                "attempts": [a for a in stage_attempts if "NJOGIS" in a["source"]] or list(stage_attempts[-2:]),
+            }
+        elif req_f == "decisionMakers" and out.get("decisionMakers"):
+            dm0 = out["decisionMakers"][0]
+            dm_src = dm0.get("source") or "Web Oficial JSON-LD"
+            field_prov["decisionMakers"] = {
+                "value": f"{len(out['decisionMakers'])} contacto(s): {dm0.get('name', '')}",
+                "source": dm_src,
+                "url": out.get("website") or _SOURCE_URLS.get(dm_src, ""),
+                "fetchedAtIso": _now_iso,
+                "license": _source_license_for(dm_src),
+                "authorityRank": _AUTHORITY_RANK.get(dm_src, 55),
+                "rank": _AUTHORITY_RANK.get(dm_src, 55),
+                "status": "review_llm" if "gemini" in str(dm_src).lower() else "suggested",
+                "allSources": [dm_src],
+                "attempts": list(stage_attempts[-8:]),
+            }
+        elif req_f not in field_prov or not str(field_prov[req_f].get("value") or "").strip():
+            # Campo no resuelto tras N fuentes: registrar último motivo y lista completa de attempts
+            atts_for_field = list(stage_attempts[-8:])
+            last_reason = atts_for_field[-1]["reason"] if atts_for_field else "sin_fuentes"
+            field_prov[req_f] = {
+                "value": "",
+                "source": "",
+                "url": "",
+                "fetchedAtIso": _now_iso,
+                "license": "",
+                "authorityRank": 0,
+                "rank": 0,
+                "status": "not_found_after_sources",
+                "lastReason": f"No encontrado tras {len(atts_for_field)} fuentes ({last_reason})",
+                "allSources": [],
+                "attempts": atts_for_field,
+            }
+        else:
+            fp_cur = field_prov[req_f]
+            cur_atts = list(fp_cur.get("attempts") or [])
+            for sa in stage_attempts:
+                if not any(ca.get("source") == sa.get("source") for ca in cur_atts):
+                    cur_atts.append(sa)
+            fp_cur["attempts"] = cur_atts[-10:]
+            fp_cur.setdefault("fetchedAtIso", _now_iso)
+            fp_cur.setdefault("authorityRank", int(fp_cur.get("rank") or 30))
+            fp_cur.setdefault("license", _source_license_for(fp_cur.get("source")))
+            fp_cur.setdefault("url", _SOURCE_URLS.get(fp_cur.get("source"), ""))
 
     out["decisionMakers"] = out["decisionMakers"][:6]
     out["buildingPhotos"] = out["buildingPhotos"][:6]

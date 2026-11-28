@@ -12,7 +12,10 @@ const HVACLeadExporter = {
   async exportFullPdfReport(building) {
     if (!building) return;
     if (window.HVACMapManager) {
-      window.HVACMapManager._showToast(`📑 Generando Informe Completo PDF de ${building.name} (imagen azotea + fotos internet)...`);
+      window.HVACMapManager._showToast(`📑 Esperando datos de contacto y generando Informe PDF de ${building.name}...`);
+    }
+    if (window.HVACApp && typeof window.HVACApp.awaitPendingLookup === 'function') {
+      await window.HVACApp.awaitPendingLookup(building, 9000);
     }
     try {
       const payload = {

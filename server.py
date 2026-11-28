@@ -10558,7 +10558,7 @@ def generate_building_pdf_report(payload):
         ],
         [
             Paragraph(f"<b>Huella Techo / LiDAR 3D:</b> Hash {xml_escape(str(ev_snap.get('roofPolygonHash') or 'N/A'))} · {xml_escape(str(ev_snap.get('roofSource') or 'OSM/CAD'))} · {xml_escape(str(ev_snap.get('dsmSource') or roof_tel.get('dsmSource') or 'CV 2D'))}", s_cell),
-            Paragraph(f"<b>Verificación Contacto:</b> {xml_escape(str(c_verif.get('badgeLabel') or 'Verificado'))} ({int(c_verif.get('scorePct') or 0)}/100)", s_cell),
+            Paragraph(f"<b>Verificación Contacto:</b> {xml_escape(str(c_verif.get('badgeLabel') or 'Sin verificar'))} ({int(c_verif.get('scorePct') or 0)}/100)", s_cell),
         ],
     ]
     if ev_snap.get("providersVoted"):
@@ -10704,6 +10704,62 @@ def _get_zones_bytes():
     return raw_bytes, gz_bytes
 
 
+def _lazy_backfill_audit_record(rec):
+    """Rellena en memoria (lazy migration sin tocar JSON en disco) los 5 campos de evidencia en auditorías legadas."""
+    if not isinstance(rec, dict):
+        return rec
+    out = copy.deepcopy(rec)
+    c = dict(out.get("contact") or {})
+    ts = int(out.get("updatedAt") or time.time())
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
+    srcs = list(c.get("sources") or ["OSM Building"])
+    c_verif = out.get("contactVerification") or c.get("contactVerification") or {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "⚪ Sin verificar (Auditoría previa)",
+        "needsHumanReview": False,
+        "multiTenantNeedsReview": bool(c.get("multiTenantNeedsReview")),
+        "warnings": [],
+    }
+    f_prov = out.get("fieldProvenance") or c.get("fieldProvenance") or {}
+    if not f_prov:
+        for fk in ("pamsPin", "address", "phone", "email", "website", "ownerName", "operator"):
+            raw_v = ((c.get("parcel") or {}).get("pamsPin") if fk == "pamsPin" else (out.get("address") if fk == "address" else c.get(fk))) or ""
+            f_prov[fk] = {
+                "value": str(raw_v),
+                "source": "Base / Auditoría Previa" if raw_v else "",
+                "url": "",
+                "fetchedAtIso": iso,
+                "license": "Registro histórico",
+                "authorityRank": 40 if raw_v else 0,
+                "rank": 40 if raw_v else 0,
+                "status": "suggested" if raw_v else "not_found_after_sources",
+                "attempts": [{"source": "Backfill Auditoría", "url": "", "reason": "ok" if raw_v else "sin_registro_previo", "at": iso}],
+            }
+    c_conf = out.get("conflictSources") if isinstance(out.get("conflictSources"), list) else (c.get("conflictSources") or [])
+    l_mat = out.get("licenseMatrix") or c.get("licenseMatrix") or property_intel.build_license_matrix(srcs, fetched_at=ts)
+    ev_snap = out.get("evidenceSnapshot") or {
+        "tileSource": "Google Satellite Z20/Z21",
+        "scannedAt": ts,
+        "scannedAtIso": iso,
+        "roofSource": "osm_archive",
+        "pamsPin": (c.get("parcel") or {}).get("pamsPin") or "",
+        "licenseMatrix": l_mat,
+        "backfilled": True,
+    }
+    c["contactVerification"] = c_verif
+    c["fieldProvenance"] = f_prov
+    c["conflictSources"] = c_conf
+    c["licenseMatrix"] = l_mat
+    out["contact"] = c
+    out["contactVerification"] = c_verif
+    out["fieldProvenance"] = f_prov
+    out["conflictSources"] = c_conf
+    out["licenseMatrix"] = l_mat
+    out["evidenceSnapshot"] = ev_snap
+    return out
+
+
 def _get_saved_audits_bytes():
     cache_k = ("saved_audits",)
     with _API_CACHE_LOCK:
@@ -10711,8 +10767,9 @@ def _get_saved_audits_bytes():
         if hit is not None:
             return hit
     with _MEMORY_LOCK:
+        audits_view = {bid: _lazy_backfill_audit_record(rec) for bid, rec in SAVED_AUDITS.items()}
         raw_bytes = json.dumps(
-            {"status": "success", "count": len(SAVED_AUDITS), "audits": SAVED_AUDITS},
+            {"status": "success", "count": len(audits_view), "audits": audits_view},
             cls=NumpyEncoder, separators=(",", ":")
         ).encode("utf-8")
     gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
@@ -10996,6 +11053,17 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
 
                 ai_hits = sum(1 for u in confirmed_units if "manual" not in str((u or {}).get("engine") or "").lower())
                 manual_added = sum(1 for u in confirmed_units if "manual" in str((u or {}).get("engine") or "").lower())
+                c_body = dict(body.get("contact") or {})
+                c_verif = body.get("contactVerification") or c_body.get("contactVerification") or None
+                f_prov = body.get("fieldProvenance") or c_body.get("fieldProvenance") or {}
+                c_conf = body.get("conflictSources") if isinstance(body.get("conflictSources"), list) else (c_body.get("conflictSources") or [])
+                l_mat = body.get("licenseMatrix") or c_body.get("licenseMatrix") or property_intel.build_license_matrix(c_body.get("sources") or ["OSM Building"])
+                if c_verif is None:
+                    c_verif = {"tier": "unverified", "scorePct": 0, "badgeLabel": "⚪ Sin verificar", "needsHumanReview": False, "warnings": []}
+                c_body["contactVerification"] = c_verif
+                c_body["fieldProvenance"] = f_prov
+                c_body["conflictSources"] = c_conf
+                c_body["licenseMatrix"] = l_mat
                 audit_record = {
                     "buildingId": building_id,
                     "osm_id": body.get("osm_id"),
@@ -11006,7 +11074,11 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "roofPolygon": body.get("roofPolygon"),
                     "roofPartsPolygons": body.get("roofPartsPolygons"),
                     "innerPolygons": body.get("innerPolygons", []),
-                    "contact": body.get("contact"),
+                    "contact": c_body,
+                    "contactVerification": c_verif,
+                    "fieldProvenance": f_prov,
+                    "conflictSources": c_conf,
+                    "licenseMatrix": l_mat,
                     "buildingMetrics": body.get("buildingMetrics"),
                     "hvacSummary": body.get("hvacSummary"),
                     "imageTelemetry": body.get("imageTelemetry"),
@@ -11510,6 +11582,118 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 meta_out = dict(OSM_META)
                 meta_out["totalBuildings"] = len(OSM_BUILDINGS)
             self._send_json(200, {"status": "success", **meta_out})
+            return
+
+        if parsed.path == "/api/intel/coverage":
+            # [Bloque D1b - Punto 7] Telemetría de cobertura en solo lectura sin mutar cachés ni archivos
+            now_s = time.time()
+            fields_order = ("PIN", "address", "phone", "email", "website", "ownerName", "operator", "decisionMakers", "photo", "license")
+            field_stats = {
+                fk: {"total": 0, "resolved": 0, "pct": 0.0, "sources": {}, "failures": 0, "ageSumSec": 0.0, "ageCnt": 0, "lastAttemptIso": ""}
+                for fk in fields_order
+            }
+            records = []
+            with _LOOKUP_CACHE_LOCK:
+                for _, (ts_c, val_c) in _LOOKUP_CACHE.items():
+                    if isinstance(val_c, dict):
+                        records.append((ts_c, val_c))
+            with _MEMORY_LOCK:
+                audits_list = [dict(v) for v in SAVED_AUDITS.values()]
+            for a_rec in audits_list:
+                c_rec = a_rec.get("contact") or {}
+                ts_a = float(a_rec.get("updatedAt") or now_s)
+                records.append((ts_a, {
+                    "address": a_rec.get("address") or "",
+                    "parcel": c_rec.get("parcel") or {},
+                    "phone": c_rec.get("phone") or "",
+                    "email": c_rec.get("email") or "",
+                    "website": c_rec.get("website") or "",
+                    "ownerName": c_rec.get("propertyManager") or "",
+                    "operator": c_rec.get("leasingCompany") or "",
+                    "decisionMakers": c_rec.get("decisionMakers") or [],
+                    "buildingPhotos": c_rec.get("buildingPhotos") or [],
+                    "licenseMatrix": a_rec.get("licenseMatrix") or c_rec.get("licenseMatrix") or [],
+                    "fieldProvenance": a_rec.get("fieldProvenance") or c_rec.get("fieldProvenance") or {},
+                    "sources": c_rec.get("sources") or [],
+                }))
+            # Complementar con registros disco lookup_deep_* (solo lectura)
+            try:
+                for fn in os.listdir(TILE_CACHE_DIR):
+                    if fn.startswith("lookup_deep_") and fn.endswith(".json"):
+                        fp = os.path.join(TILE_CACHE_DIR, fn)
+                        try:
+                            with open(fp, "r", encoding="utf-8") as df:
+                                raw_d = json.load(df)
+                            if not raw_d.get("negative") and isinstance(raw_d.get("payload"), dict):
+                                records.append((float(raw_d.get("ts") or os.path.getmtime(fp)), raw_d["payload"]))
+                        except Exception:
+                            continue
+            except Exception:
+                pass
+
+            attempts_total = 0
+            for ts_r, rec in records:
+                fprov = rec.get("fieldProvenance") or {}
+                pin_v = (rec.get("parcel") or {}).get("pamsPin") or rec.get("parcelPin") or ""
+                vals_map = {
+                    "PIN": pin_v,
+                    "address": rec.get("address") or "",
+                    "phone": rec.get("phone") or "",
+                    "email": rec.get("email") or "",
+                    "website": rec.get("website") or "",
+                    "ownerName": rec.get("ownerName") or "",
+                    "operator": rec.get("operator") or "",
+                    "decisionMakers": rec.get("decisionMakers") or [],
+                    "photo": rec.get("buildingPhotos") or rec.get("streetPreviewUrls") or [],
+                    "license": rec.get("licenseMatrix") or rec.get("sources") or [],
+                }
+                for fk in fields_order:
+                    st_f = field_stats[fk]
+                    st_f["total"] += 1
+                    v = vals_map.get(fk)
+                    has_v = bool(v) if not isinstance(v, str) else (bool(v.strip()) and not property_intel._is_placeholder_val(v))
+                    fp_key = "pamsPin" if fk == "PIN" else fk
+                    fp_entry = fprov.get(fp_key) or {}
+                    atts = fp_entry.get("attempts") or []
+                    attempts_total += len(atts)
+                    if fp_entry.get("fetchedAtIso") and fp_entry["fetchedAtIso"] > st_f["lastAttemptIso"]:
+                        st_f["lastAttemptIso"] = fp_entry["fetchedAtIso"]
+                    elif atts and atts[-1].get("at", "") > st_f["lastAttemptIso"]:
+                        st_f["lastAttemptIso"] = atts[-1].get("at", "")
+                    if has_v:
+                        st_f["resolved"] += 1
+                        st_f["ageSumSec"] += max(0.0, now_s - ts_r)
+                        st_f["ageCnt"] += 1
+                        s_name = fp_entry.get("source") or ("NJOGIS" if fk == "PIN" else "Cache/OSM")
+                        st_f["sources"][s_name] = st_f["sources"].get(s_name, 0) + 1
+                    else:
+                        if fp_entry.get("status") in ("not_found_after_sources", "timeout") or atts:
+                            st_f["failures"] += 1
+
+            fields_out = {}
+            for fk, d in field_stats.items():
+                tot = max(1, d["total"])
+                fields_out[fk] = {
+                    "total": d["total"],
+                    "resolved": d["resolved"],
+                    "pct": round(100.0 * d["resolved"] / tot, 1) if d["total"] else 0.0,
+                    "sources": d["sources"],
+                    "avgFreshnessHours": round((d["ageSumSec"] / d["ageCnt"]) / 3600.0, 2) if d["ageCnt"] else None,
+                    "failures": d["failures"],
+                    "lastAttemptIso": d["lastAttemptIso"] or None,
+                }
+            intel_snap = property_intel.get_intel_perf_snapshot()
+            self._send_json(200, {
+                "status": "success",
+                "recordsEvaluated": len(records),
+                "osmCatalogCount": len(OSM_BUILDINGS),
+                "savedAuditsCount": len(audits_list),
+                "attemptsTotal": attempts_total,
+                "estimatedCostUsd": 0,
+                "fields": fields_out,
+                "quotaHeadroom": intel_snap.get("quotas") or {},
+                "intelPerf": intel_snap,
+            })
             return
 
         if parsed.path == "/api/holdout/status":
