@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.1.0-base"
+APP_VERSION = "1.2.0-field-readiness"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1143,7 +1143,7 @@ def save_active_bank():
 
 def save_saved_audits():
     with _MEMORY_LOCK:
-        _invalidate_api_cache("saved_audits", "buildings")
+        _invalidate_api_cache("saved_audits", "buildings", "opportunity_zones", "opportunity_radius")
         for target_path in (AUDITS_FILE, VAULT_AUDITS_FILE):
             try:
                 _atomic_write_json(target_path, SAVED_AUDITS, indent=2)
@@ -11357,6 +11357,103 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(400, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path == "/api/confirm-building-count":
+            try:
+                building_id = str(body.get("buildingId") or "").strip()
+                if not building_id:
+                    self._send_json(400, {"status": "error", "message": "buildingId es obligatorio"})
+                    return
+                raw_count = body.get("confirmedCount", "__missing__")
+                undo = raw_count is None or (isinstance(raw_count, str) and raw_count.strip().lower() in ("null", "none", ""))
+                confirmed_count = None
+                note_txt = str(body.get("note") or "")[:400]
+                if not undo:
+                    if isinstance(raw_count, bool):
+                        raise ValueError("confirmedCount debe ser un número entero")
+                    try:
+                        confirmed_count = int(raw_count)
+                    except (TypeError, ValueError):
+                        raise ValueError("confirmedCount debe ser un número entero")
+                    if confirmed_count < 0 or confirmed_count > 500:
+                        raise ValueError("confirmedCount debe estar entre 0 y 500")
+                    if confirmed_count == 0 and not note_txt.strip():
+                        raise ValueError("Para confirmar 0 equipos añade una nota explícita")
+                coords_b = body.get("coordinates") or {}
+                lat_b = coords_b.get("lat") if isinstance(coords_b, dict) else None
+                lon_b = coords_b.get("lon") if isinstance(coords_b, dict) else None
+                is_holdout_b = bool(body.get("isHoldout")) or _is_holdout_building(building_id, lat_b, lon_b)
+
+                not_found = False
+                action = "confirmed"
+                count_confirmed_at = None
+                with _MEMORY_LOCK:
+                    prev = SAVED_AUDITS.get(building_id)
+                    if undo:
+                        if not prev:
+                            not_found = True
+                        else:
+                            if prev.get("_countOnly"):
+                                SAVED_AUDITS.pop(building_id, None)
+                            else:
+                                prev["countConfirmed"] = False
+                                prev["countConfirmedAt"] = None
+                                prev["confirmedCount"] = None
+                                prev["countEvidence"] = None
+                                prev["countNote"] = None
+                                prev["updatedAt"] = int(time.time())
+                            action = "removed"
+                    else:
+                        if isinstance(prev, dict):
+                            rec = dict(prev)
+                        else:
+                            rec = {
+                                "buildingId": building_id,
+                                "osm_id": body.get("osm_id"),
+                                "name": body.get("name", ""),
+                                "address": body.get("address", ""),
+                                "coordinates": coords_b,
+                                "confirmedUnits": [],
+                                "pendingUnits": [],
+                                "contact": {},
+                                "contactVerification": {"tier": "unverified", "scorePct": 0, "badgeLabel": "⚪ Sin verificar", "needsHumanReview": False, "warnings": []},
+                                "conflictSources": [],
+                                "licenseMatrix": [],
+                                "isHoldout": is_holdout_b,
+                                "auditStatus": "count_confirmed",
+                                "_countOnly": True,
+                            }
+                        count_confirmed_at = int(time.time())
+                        rec["countConfirmed"] = True
+                        rec["countConfirmedAt"] = count_confirmed_at
+                        rec["confirmedCount"] = confirmed_count
+                        rec["countEvidence"] = "field_manual"
+                        rec["countNote"] = note_txt
+                        rec["updatedAt"] = count_confirmed_at
+                        SAVED_AUDITS[building_id] = rec
+                    aud_c = len(SAVED_AUDITS)
+                if not_found:
+                    self._send_json(404, {"status": "error", "message": "No hay conteo confirmado para este edificio"})
+                    return
+                save_saved_audits()
+                with _MEMORY_LOCK:
+                    pos_c = len(ACTIVE_BANK.get("positive_samples", []))
+                    neg_c = len(ACTIVE_BANK.get("negative_samples", []))
+                self._send_json(200, {
+                    "status": "success",
+                    "action": action,
+                    "buildingId": building_id,
+                    "confirmedCount": confirmed_count,
+                    "countConfirmed": action == "confirmed",
+                    "countConfirmedAt": count_confirmed_at,
+                    "savedAuditsCount": aud_c,
+                    "positiveCount": pos_c,
+                    "negativeCount": neg_c,
+                    "estimatedCostUsd": 0,
+                })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/save-building-audit":
             try:
                 building_id = str(body.get("buildingId") or f"custom-{int(time.time())}")
@@ -11512,6 +11609,11 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "updatedAt": int(time.time())
                 }
                 with _MEMORY_LOCK:
+                    prev_for_counts = SAVED_AUDITS.get(building_id) or {}
+                    if isinstance(prev_for_counts, dict):
+                        for k_count in ("countConfirmed", "countConfirmedAt", "confirmedCount", "countEvidence", "countNote"):
+                            if prev_for_counts.get(k_count) is not None:
+                                audit_record[k_count] = prev_for_counts[k_count]
                     SAVED_AUDITS[building_id] = audit_record
                 save_saved_audits()
 
@@ -12290,6 +12392,195 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "rankingBasis": "proxy_BETA",
                     "opportunities": ranked[:50],
                 })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/opportunity-zones":
+            try:
+                lat = float(params.get("lat", [40.535462])[0])
+                lon = float(params.get("lon", [-74.540955])[0])
+                miles = max(0.5, min(25.0, float(params.get("miles", [5.0])[0])))
+                cell_miles = max(0.1, min(1.0, float(params.get("cellMiles", [0.25])[0])))
+                cat_filter = str(params.get("category", params.get("class", [""]))[0] or "").strip().lower()
+                min_area = max(0.0, float(params.get("minRoofSqFt", [0])[0]))
+                only_unconfirmed = str(params.get("onlyUnconfirmed", ["false"])[0]).strip().lower() in ("1", "true", "yes")
+                try:
+                    limit = int(params.get("limit", ["12"])[0])
+                except (TypeError, ValueError):
+                    limit = 12
+                limit = max(1, min(30, limit))
+
+                cache_key = (
+                    "opportunity_zones", round(lat, 4), round(lon, 4), round(miles, 2),
+                    round(cell_miles, 2), cat_filter, int(min_area), only_unconfirmed, limit,
+                )
+                with _API_CACHE_LOCK:
+                    cached = _API_CACHE.get(cache_key)
+                if cached is not None:
+                    self._send_pre_serialized(200, cached[0], cached[1])
+                    return
+
+                max_ft = miles * 5280.0
+                lat_step = cell_miles / 69.0
+                lon_step = cell_miles / (69.0 * max(0.2, math.cos(math.radians(lat))))
+                now_s = time.time()
+                with _MEMORY_LOCK:
+                    audits_snap = dict(SAVED_AUDITS)
+                cells = {}
+
+                for ob in OSM_BUILDINGS:
+                    c = ob.get("center") or []
+                    if len(c) < 2:
+                        continue
+                    try:
+                        b_lat = float(c[0])
+                        b_lon = float(c[1])
+                    except (TypeError, ValueError):
+                        continue
+                    if _coord_distance_ft(lat, lon, b_lat, b_lon) > max_ft:
+                        continue
+                    cat_s = str(ob.get("category") or ob.get("building_tag") or "commercial").lower()
+                    if cat_filter and cat_filter not in cat_s and cat_filter not in str(ob.get("name") or "").lower():
+                        continue
+                    try:
+                        area_sqft = float(ob.get("area_sqft") or 0.0)
+                    except (TypeError, ValueError):
+                        area_sqft = 0.0
+                    if area_sqft < min_area:
+                        continue
+
+                    oid = str(ob.get("osm_id") or "")
+                    aud_raw = audits_snap.get(f"osm-{oid}") or audits_snap.get(oid) or None
+                    aud_rec = _lazy_backfill_audit_record(aud_raw) if isinstance(aud_raw, dict) else {}
+                    confirmed_units = list(aud_rec.get("confirmedUnits") or [])
+                    n0n1_cnt = sum(1 for u in confirmed_units if str((u or {}).get("capacityMethod") or ("N0" if (u or {}).get("nameplateVerified") else "")).upper() in ("N0", "N1"))
+                    counted = bool(aud_rec.get("countConfirmed")) and aud_rec.get("confirmedCount") is not None
+                    if counted:
+                        try:
+                            confirmed_count = max(0, int(aud_rec.get("confirmedCount")))
+                        except (TypeError, ValueError):
+                            confirmed_count = n0n1_cnt
+                    else:
+                        confirmed_count = n0n1_cnt
+                    if only_unconfirmed and counted:
+                        continue
+
+                    contact_signal = bool(
+                        ob.get("phone") or ob.get("website") or ob.get("email")
+                        or (aud_rec.get("contact") or {})
+                    )
+                    conflicts_cnt = len(aud_rec.get("conflictSources") or [])
+                    ts_raw = aud_rec.get("countConfirmedAt") or aud_rec.get("updatedAt") or 0
+                    try:
+                        ts_aud = float(ts_raw)
+                    except (TypeError, ValueError):
+                        ts_aud = 0.0
+                    fresh = 0.4 if ts_aud <= 0 else max(0.3, min(1.0, 1.0 - (max(0.0, now_s - ts_aud) / 86400.0) / 90.0))
+
+                    lo_r = max(1, min(40, int(round(area_sqft / 4000.0))))
+                    hi_r = max(lo_r, min(40, int(round(area_sqft / 2500.0))))
+                    ci = math.floor(b_lat / lat_step)
+                    cj = math.floor(b_lon / lon_step)
+                    ck = (ci, cj)
+                    cell = cells.get(ck)
+                    if cell is None:
+                        cell = {
+                            "center": [round((ci + 0.5) * lat_step, 6), round((cj + 0.5) * lon_step, 6)],
+                            "buildingCount": 0,
+                            "potentialMin": 0,
+                            "potentialMax": 0,
+                            "verifiedCount": 0,
+                            "countedBuildings": 0,
+                            "auditedBuildings": 0,
+                            "contactCount": 0,
+                            "conflictCount": 0,
+                            "_freshSum": 0.0,
+                            "_cats": {},
+                            "_samples": [],
+                        }
+                        cells[ck] = cell
+
+                    cell["buildingCount"] += 1
+                    cell["potentialMin"] += lo_r
+                    cell["potentialMax"] += hi_r
+                    cell["verifiedCount"] += confirmed_count
+                    cell["countedBuildings"] += 1 if counted else 0
+                    cell["auditedBuildings"] += 1 if aud_rec else 0
+                    cell["contactCount"] += 1 if contact_signal else 0
+                    cell["conflictCount"] += conflicts_cnt
+                    cell["_freshSum"] += fresh
+                    cell["_cats"][cat_s] = cell["_cats"].get(cat_s, 0) + 1
+                    cell["_samples"].append({
+                        "buildingId": str(aud_rec.get("buildingId") or f"osm-{oid}"),
+                        "name": str(ob.get("name") or f"Inmueble #{oid}"),
+                        "counted": counted,
+                        "confirmedCount": confirmed_count,
+                        "contactSignal": contact_signal,
+                        "areaSqFt": area_sqft,
+                    })
+
+                zones = []
+                for cell in cells.values():
+                    bc = cell["buildingCount"]
+                    avg_fresh = round(cell.pop("_freshSum") / max(1, bc), 2)
+                    cats = cell.pop("_cats")
+                    samples = cell.pop("_samples")
+                    samples.sort(key=lambda x: (x["counted"], x["confirmedCount"], x["contactSignal"], x["areaSqFt"]), reverse=True)
+                    dominant = max(cats.items(), key=lambda kv: kv[1])[0] if cats else "commercial"
+                    contact_ratio = cell["contactCount"] / max(1, bc)
+                    verified_ratio = min(1.0, cell["verifiedCount"] / max(1, cell["potentialMax"]))
+                    density = min(1.0, cell["potentialMax"] / 60.0)
+                    score = 100.0 * (
+                        0.45 * density
+                        + 0.20 * avg_fresh
+                        + 0.15 * contact_ratio
+                        + 0.20 * verified_ratio
+                    ) - min(15.0, cell["conflictCount"] * 2.0)
+                    zones.append({
+                        "name": f"Zona · {dominant}",
+                        "center": cell["center"],
+                        "distanceMiles": round(_coord_distance_ft(lat, lon, cell["center"][0], cell["center"][1]) / 5280.0, 2),
+                        "radiusMiles": round(cell_miles * 0.75, 3),
+                        "buildingCount": bc,
+                        "potentialMin": cell["potentialMin"],
+                        "potentialMax": cell["potentialMax"],
+                        "rtuRange": f'{cell["potentialMin"]}–{cell["potentialMax"]} RTUs potenciales',
+                        "verifiedCount": cell["verifiedCount"],
+                        "countedBuildings": cell["countedBuildings"],
+                        "auditedBuildings": cell["auditedBuildings"],
+                        "contactCount": cell["contactCount"],
+                        "conflictCount": cell["conflictCount"],
+                        "avgFreshness": avg_fresh,
+                        "dominantCategory": dominant,
+                        "sampleBuildingIds": [s["buildingId"] for s in samples[:3]],
+                        "sampleNames": [s["name"] for s in samples[:3]],
+                        "opportunityScore": round(max(0.0, score), 1),
+                        "capacityMethod": "N3",
+                        "estimatedCostUsd": 0,
+                    })
+
+                zones.sort(key=lambda z: (-z["opportunityScore"], z["distanceMiles"]))
+                payload = {
+                    "status": "success",
+                    "center": [lat, lon],
+                    "radiusMiles": miles,
+                    "cellMiles": cell_miles,
+                    "categoryFilter": cat_filter or "all",
+                    "onlyUnconfirmed": only_unconfirmed,
+                    "totalZones": len(zones),
+                    "zones": zones[:limit],
+                    "rankingBasis": "proxy_BETA",
+                    "estimatedCostUsd": 0,
+                    "betaNotice": "rango estimado por huella · verificación en campo pendiente",
+                }
+                raw_bytes = json.dumps(payload, cls=NumpyEncoder, separators=(",", ":")).encode("utf-8")
+                gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+                with _API_CACHE_LOCK:
+                    if len(_API_CACHE) > 64:
+                        _API_CACHE.clear()
+                    _API_CACHE[cache_key] = (raw_bytes, gz_bytes)
+                self._send_pre_serialized(200, raw_bytes, gz_bytes)
             except Exception as e:
                 self._send_json(400, {"status": "error", "message": str(e)})
             return
