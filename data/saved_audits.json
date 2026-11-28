@@ -61772,7 +61772,12 @@
           "fetchedAt": 1795908263,
           "fetchedAtIso": "2026-11-28T23:24:23Z"
         }
-      ]
+      ],
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "394 Elizabeth Avenue",
+      "notes": ""
     },
     "contactVerification": {
       "tier": "unverified",
@@ -63074,6 +63079,38 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795908433
+    "updatedAt": 1795908453,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795908453,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.537648,-74.537858&layer=c&cbll=40.537648,-74.537858"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 7 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-28T23:24:40Z \u00b7 Capacidad: \u226575\u201385 TR (7 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795908453
+    }
   }
 }
