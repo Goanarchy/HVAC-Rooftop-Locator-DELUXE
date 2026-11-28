@@ -172,6 +172,17 @@ const HVACMapManager = {
    */
   renderBuildingsOverlay(buildings) {
     if (!this.buildingsOverlayLayerGroup) return;
+    // v1.5.0 · Si el conjunto y la geometría no cambiaron, no reconstruimos
+    // 1.654 polígonos de Leaflet en cada tecla del buscador ni en cada check.
+    // categoryColors y los círculos de RTU quedan intactos.
+    const sig = buildings.map(b => [
+      b.id, b.category || '', b.name || '', b.badge || '',
+      (b.buildingMetrics && b.buildingMetrics.roofSqFt) || b.roofSqFt || '',
+      (b.roofPolygon || []).length,
+      b.roofPolygon && b.roofPolygon[0] ? b.roofPolygon[0].join(',') : ''
+    ].join('~')).join('|');
+    if (sig === this._lastBuildingsOverlaySignature && this.buildingsOverlayLayerGroup.getLayers().length) return;
+    this._lastBuildingsOverlaySignature = sig;
     this.buildingsOverlayLayerGroup.clearLayers();
 
     const categoryColors = {

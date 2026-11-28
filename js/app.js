@@ -910,17 +910,14 @@ const HVACApp = {
       return;
     }
 
-    const frag = document.createDocumentFragment();
+    // v1.5.0: una sola cadena HTML + delegación de clics. Antes se creaban
+    // 150 elementos con innerHTML individual (~51 ms en móvil).
     const limit = this.showAllBuildings ? this.filteredBuildings.length : 150;
     const visibleSlice = this.filteredBuildings.slice(0, limit);
     const activeId = this.currentBuilding ? this.currentBuilding.id : null;
     this.activeCardId = activeId;
 
-    visibleSlice.forEach(b => {
-      const card = document.createElement("div");
-      card.className = `building-card ${activeId === b.id ? 'active' : ''}`;
-      card.id = `card-${b.id}`;
-
+    const cardsHtml = visibleSlice.map((b, idx) => {
       const allRTUs = b.preAuditRTUs || [];
       const confCount = allRTUs.filter(u => !!u.confirmed).length;
       const unitCount = allRTUs.length;
@@ -941,47 +938,47 @@ const HVACApp = {
           : (isCounted ? `✅ Conteo listo (${readyCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar'))));
       const statusCls = b.processed ? 'text-emerald-300' : (b.workflowStatus === 'in_progress' ? 'text-amber-300' : (isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400'))));
 
-      card.innerHTML = `
-        <div class="flex items-start justify-between gap-2">
-          <h4 class="font-bold text-sm text-white leading-tight">${b.name || 'Inmueble'}</h4>
-          <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">${b.badge || 'Comercial'}</span>
-        </div>
-        <p class="text-xs text-slate-400 mt-1">${b.address || 'Somerset Corridor'}, Somerset NJ</p>
-        <div class="text-[10px] text-cyan-300/90 mt-0.5 font-mono">⚡ ${potential.min}–${potential.max} RTUs · ${potential.basis}${potential.basis === 'proxy N3' ? ' (no medido)' : ''}</div>
-        
-        <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-800/80 text-[11px]">
-          <div>
-            <span class="text-slate-500 block text-[9px] uppercase">${isCounted ? 'Conteo campo' : (isScanned ? 'Auditadas CV' : 'Techo (sq ft)')}</span>
-            <span class="font-mono tabular-nums font-bold text-slate-200">${isCounted ? `${readyCount} RTUs` : (isScanned ? `${unitCount} RTUs` : roofFt)}</span>
+      return `
+        <div class="building-card ${activeId === b.id ? 'active' : ''}" id="card-${b.id}" data-idx="${idx}">
+          <div class="flex items-start justify-between gap-2">
+            <h4 class="font-bold text-sm text-white leading-tight">${b.name || 'Inmueble'}</h4>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">${b.badge || 'Comercial'}</span>
           </div>
-          <div>
-            <span class="text-slate-500 block text-[9px] uppercase">Capacidad</span>
-            <span class="font-mono tabular-nums font-bold text-emerald-400">${tonLabel}</span>
+          <p class="text-xs text-slate-400 mt-1">${b.address || 'Somerset Corridor'}, Somerset NJ</p>
+          <div class="text-[10px] text-cyan-300/90 mt-0.5 font-mono">⚡ ${potential.min}–${potential.max} RTUs · ${potential.basis}${potential.basis === 'proxy N3' ? ' (no medido)' : ''}</div>
+          
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-800/80 text-[11px]">
+            <div>
+              <span class="text-slate-500 block text-[9px] uppercase">${isCounted ? 'Conteo campo' : (isScanned ? 'Auditadas CV' : 'Techo (sq ft)')}</span>
+              <span class="font-mono tabular-nums font-bold text-slate-200">${isCounted ? `${readyCount} RTUs` : (isScanned ? `${unitCount} RTUs` : roofFt)}</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block text-[9px] uppercase">Capacidad</span>
+              <span class="font-mono tabular-nums font-bold text-emerald-400">${tonLabel}</span>
+            </div>
+            <div>
+              <span class="text-slate-500 block text-[9px] uppercase">Estado</span>
+              <span class="font-mono tabular-nums font-bold ${statusCls}">${statusLabel}</span>
+            </div>
           </div>
-          <div>
-            <span class="text-slate-500 block text-[9px] uppercase">Estado</span>
-            <span class="font-mono tabular-nums font-bold ${statusCls}">${statusLabel}</span>
-          </div>
-        </div>
-      `;
+        </div>`;
+    }).join('');
 
-      card.onclick = () => this.selectBuilding(b.id);
-      frag.appendChild(card);
-    });
-
-    if (!this.showAllBuildings && this.filteredBuildings.length > limit) {
-      const moreBtn = document.createElement("button");
-      moreBtn.className = "w-full mt-2 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-slate-700 transition-colors";
-      moreBtn.textContent = `Mostrar todos los edificios (${this.filteredBuildings.length})`;
-      moreBtn.onclick = () => {
+    const moreHtml = (!this.showAllBuildings && this.filteredBuildings.length > limit)
+      ? `<button data-show-all="1" class="w-full mt-2 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-slate-700 transition-colors">Mostrar todos los edificios (${this.filteredBuildings.length})</button>`
+      : '';
+    listEl.innerHTML = cardsHtml + moreHtml;
+    listEl.onclick = e => {
+      if (e.target.closest('[data-show-all]')) {
         this.showAllBuildings = true;
         this.renderBuildingsList();
-      };
-      frag.appendChild(moreBtn);
-    }
-
-    listEl.innerHTML = "";
-    listEl.appendChild(frag);
+        return;
+      }
+      const card = e.target.closest('.building-card[data-idx]');
+      if (!card) return;
+      const b = this.filteredBuildings[Number(card.dataset.idx)];
+      if (b) this.selectBuilding(b.id);
+    };
     listEl.scrollTop = prevScrollTop;
   },
 
@@ -2504,6 +2501,15 @@ const HVACApp = {
     const sortSel = document.getElementById("buildingSortSelect");
     const sortMode = (sortSel && sortSel.value) || this.activeSort || 'potential';
     this.activeSort = sortMode;
+    // v1.5.0: calcular el potencial una sola vez por edificio. Antes el comparador
+    // lo recomputaba ~18 veces por edificio (~29k llamadas en 1.654 inmuebles).
+    const potCache = new Map();
+    const potOf = b => {
+      let p = potCache.get(b);
+      if (!p) { p = this._potentialUnits(b); potCache.set(b, p); }
+      return p;
+    };
+    this.filteredBuildings.forEach(potOf);
     this.filteredBuildings.sort((a, b) => {
       if (!!a.demo !== !!b.demo) return a.demo ? 1 : -1;
       if (sortMode === 'recent') {
@@ -2514,8 +2520,8 @@ const HVACApp = {
         const cmp = String(a.name || '').localeCompare(String(b.name || ''));
         if (cmp !== 0) return cmp;
       } else {
-        const pa = this._potentialUnits(a);
-        const pb = this._potentialUnits(b);
+        const pa = potOf(a);
+        const pb = potOf(b);
         if (pb.mid !== pa.mid) return pb.mid - pa.mid;
         if (pb.max !== pa.max) return pb.max - pa.max;
       }
