@@ -1550,9 +1550,9 @@ const HVACMapManager = {
         state: "NJ",
         zip: "08873",
         coordinates: { lat, lon },
-        contact: { phone: "Consultar", altPhone: "N/D", email: "facilities@somerset.org", website: "https://www.franklintwpnj.org", propertyManager: "Facilities", decisionMakerTitle: "Operaciones", leasingCompany: "Propietario" },
-        buildingMetrics: { totalSqFt: 25000, roofSqFt: 22000, roofMembrane: "Cubierta Identificada" },
-        hvacSummary: { totalUnits: 0, totalTonnage: 0, estimatedPipelineValue: 0, annualMaintenanceContractEst: 0 },
+        contact: { phone: "", altPhone: "", email: "", website: "", propertyManager: "", decisionMakerTitle: "", leasingCompany: "" },
+        buildingMetrics: { totalSqFt: null, roofSqFt: null, roofMembrane: null },
+        hvacSummary: { totalUnits: 0, totalTonnage: null, tonnageRange: null, capacityText: "Sin medir (proxy)", estimatedPipelineValue: null, annualMaintenanceContractEst: null, pendingCVScan: true, capacityMethod: "N3", capacityStatus: "suggested" },
         preAuditRTUs: [],
         trainingMarkers: []
       };

@@ -12239,7 +12239,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         else:
                             cap_method_b = "N3"
                             cap_boost = 0.0
-                            cap_pen = 15.0
+                            cap_pen = 6.0
                             rtu_range = "Sin medir (proxy)"
                         cv = aud_rec.get("contactVerification") or {}
                         conf_score = min(1.0, max(0.15, float(cv.get("scorePct") or 30) / 100.0 + (0.20 if n0_n1_cnt > 0 else 0.0)))
@@ -12250,7 +12250,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     else:
                         cap_method_b = "N3"
                         cap_boost = 0.0
-                        cap_pen = 18.0
+                        cap_pen = 8.0
                         rtu_range = "Sin medir (proxy)"
                         conf_score = 0.25 + (0.15 if ob.get("phone") or ob.get("website") else 0.0)
                         fresh_score = 0.4
@@ -12283,6 +12283,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "totalCandidates": len(ranked),
                     "estimatedCostUsd": 0,
                     "betaNotice": "rango estimado · verificación en campo pendiente",
+                    "rankingBasis": "proxy_BETA",
                     "opportunities": ranked[:50],
                 })
             except Exception as e:

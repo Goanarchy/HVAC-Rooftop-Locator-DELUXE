@@ -293,9 +293,9 @@ const HVACLeadExporter = {
             <div class="info-row"><span class="info-label">Edificio:</span><span class="info-val">${b.name}</span></div>
             <div class="info-row"><span class="info-label">Dirección:</span><span class="info-val">${b.address}, ${b.city}, ${b.state} ${b.zip}</span></div>
             <div class="info-row"><span class="info-label">Giro / Actividad:</span><span class="info-val">${b.industry}</span></div>
-            <div class="info-row"><span class="info-label">Superficie Total:</span><span class="info-val">${b.buildingMetrics.totalSqFt.toLocaleString()} sq ft</span></div>
-            <div class="info-row"><span class="info-label">Superficie Techo:</span><span class="info-val">${b.buildingMetrics.roofSqFt.toLocaleString()} sq ft</span></div>
-            <div class="info-row"><span class="info-label">Membrana Cubierta:</span><span class="info-val">${b.buildingMetrics.roofMembrane}</span></div>
+            <div class="info-row"><span class="info-label">Superficie Total:</span><span class="info-val">${b.buildingMetrics.totalSqFt != null ? Number(b.buildingMetrics.totalSqFt).toLocaleString() + " sq ft" : "Sin medir"}</span></div>
+            <div class="info-row"><span class="info-label">Superficie Techo:</span><span class="info-val">${b.buildingMetrics.roofSqFt != null ? Number(b.buildingMetrics.roofSqFt).toLocaleString() + " sq ft" : "Sin medir"}</span></div>
+            <div class="info-row"><span class="info-label">Membrana Cubierta:</span><span class="info-val">${b.buildingMetrics.roofMembrane || "Sin medir"}</span></div>
           </div>
 
           <div class="card">
