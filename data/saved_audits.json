@@ -28116,8 +28116,8 @@
     "evidenceSnapshot": {
       "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
       "tileZoom": 21,
-      "scannedAt": 1795831534,
-      "scannedAtIso": "2026-11-28T02:05:34Z",
+      "scannedAt": 1795831721,
+      "scannedAtIso": "2026-11-28T02:08:41Z",
       "roofSource": "osm_pip",
       "roofPolygonHash": "2f6fa080fab4",
       "roofAreaSqFt": 131285,
@@ -28129,10 +28129,12 @@
       "overexpPct": 28.9,
       "blurScore": 731.0,
       "providersVoted": {
-        "Rol A (Sombras)": 3,
-        "super-consenso (1 IAs)": 3
+        "Compilador:Gemini": 4,
+        "super-consenso (2 IAs)": 1,
+        "Rol A (Sombras)": 1
       },
       "juryProviders": [
+        "Gemini",
         "Rol A (Sombras)"
       ],
       "doubtSupport": {
@@ -28146,51 +28148,13 @@
         "rejected": 0,
         "escalatedToCaptcha": 0
       },
-      "isHoldout": false
+      "isHoldout": true
     },
-    "isHoldout": true,
+    "isHoldout": false,
     "confirmedUnits": [
       {
         "id": "RTU-01",
-        "engine": "super-consenso (1 IAs)",
-        "equipmentClass": "rtu_package",
-        "confirmed": false,
-        "lat": 40.5355004,
-        "lon": -74.5414119,
-        "lengthFt": 18.4,
-        "widthFt": 13.2,
-        "areaSqFt": 242.6,
-        "circleRadiusFt": 12.5,
-        "aspectRatio": 1.39,
-        "fanCount": 13,
-        "fansDetectedVisually": 13,
-        "fanLayout": "Unidad de gran porte blanca/crema con bateria 2x2, 2x3 o 2x4 ventiladores de alta presion",
-        "candidateBrand": "AAON",
-        "candidateModel": "RN Series",
-        "estimatedTonnage": 40.0,
-        "replacementCost": 92000,
-        "externalRefScore": 96,
-        "esriPersistence": true,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [
-          "Rol A (Sombras)"
-        ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": true,
-        "axisAlignErr": 17.0,
-        "shadowVecMatch": false,
-        "solarDsmHeightFt": 0.0,
-        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
-        "multiDateScore": 1.0,
-        "rowCollinear": false,
-        "multiSrcCount": 2,
-        "mlProbPct": 75.9,
-        "imageCondition": "Sobreexpuesta (Recuperada)",
-        "confidence": 91
-      },
-      {
-        "id": "RTU-02",
-        "engine": "super-consenso (1 IAs)",
+        "engine": "super-consenso (2 IAs)",
         "equipmentClass": "rtu_package",
         "confirmed": false,
         "lat": 40.5353195,
@@ -28209,12 +28173,12 @@
         "replacementCost": 48000,
         "externalRefScore": 80,
         "esriPersistence": true,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
         "aiProviders": [
-          "Rol A (Sombras)"
+          "Compilador:Gemini"
         ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": true,
+        "accessoryVariant": "Standard Cabinet",
+        "shadowFiltered": false,
         "axisAlignErr": 17.0,
         "shadowVecMatch": false,
         "solarDsmHeightFt": 0.1,
@@ -28222,13 +28186,51 @@
         "multiDateScore": 1.0,
         "rowCollinear": false,
         "multiSrcCount": 2,
-        "mlProbPct": 76.3,
+        "mlProbPct": 76.2,
+        "imageCondition": "N\u00edtida HD",
+        "confidence": 92
+      },
+      {
+        "id": "RTU-02",
+        "engine": "super-consenso (2 IAs)",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "lat": 40.535501,
+        "lon": -74.541405,
+        "lengthFt": 10.3,
+        "widthFt": 7.4,
+        "areaSqFt": 76.0,
+        "circleRadiusFt": 7.0,
+        "aspectRatio": 1.4,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanLayout": "Gabinete beige-gris rectangular largo con 2 a 4 ventiladores axiales y sombra 3D pronunciada",
+        "candidateBrand": "Carrier",
+        "candidateModel": "WeatherMaster 48HC",
+        "estimatedTonnage": 15.0,
+        "replacementCost": 33000,
+        "externalRefScore": 92,
+        "esriPersistence": true,
+        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
+        "aiProviders": [
+          "Compilador:Gemini"
+        ],
+        "accessoryVariant": "Large Commercial Cabinet",
+        "shadowFiltered": false,
+        "axisAlignErr": 17.0,
+        "shadowVecMatch": false,
+        "solarDsmHeightFt": 0.1,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "multiDateScore": 1.0,
+        "rowCollinear": false,
+        "multiSrcCount": 1,
+        "mlProbPct": 68.2,
         "imageCondition": "N\u00edtida HD",
         "confidence": 90
       },
       {
         "id": "RTU-03",
-        "engine": "super-consenso (1 IAs)",
+        "engine": "super-consenso (2 IAs)",
         "equipmentClass": "rtu_package",
         "confirmed": false,
         "lat": 40.535561,
@@ -28247,9 +28249,11 @@
         "replacementCost": 33000,
         "externalRefScore": 91,
         "esriPersistence": true,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
+        "aiProviders": [
+          "Compilador:Gemini"
+        ],
+        "accessoryVariant": "Standard Cabinet",
         "shadowFiltered": false,
         "axisAlignErr": 5.1,
         "shadowVecMatch": false,
@@ -28258,13 +28262,13 @@
         "multiDateScore": 1.0,
         "rowCollinear": false,
         "multiSrcCount": 2,
-        "mlProbPct": 71.1,
+        "mlProbPct": 71.0,
         "imageCondition": "N\u00edtida HD",
-        "confidence": 82
+        "confidence": 88
       },
       {
         "id": "RTU-04",
-        "engine": "super-consenso (1 IAs)",
+        "engine": "super-consenso (2 IAs)",
         "equipmentClass": "rtu_package",
         "confirmed": false,
         "lat": 40.535445,
@@ -28283,12 +28287,12 @@
         "replacementCost": 19500,
         "externalRefScore": 86,
         "esriPersistence": true,
-        "aiConsensus": "Evaluaci\u00f3n \u00danica",
+        "aiConsensus": "Evaluaci\u00f3n \u00danica (Gemini)",
         "aiProviders": [
-          "Rol A (Sombras)"
+          "Compilador:Gemini"
         ],
-        "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": true,
+        "accessoryVariant": "Compact Unit",
+        "shadowFiltered": false,
         "axisAlignErr": 17.0,
         "shadowVecMatch": false,
         "solarDsmHeightFt": null,
@@ -28298,11 +28302,11 @@
         "multiSrcCount": 1,
         "mlProbPct": 73.5,
         "imageCondition": "N\u00edtida HD",
-        "confidence": 82
+        "confidence": 85
       },
       {
         "id": "RTU-05",
-        "engine": "super-consenso (1 IAs)",
+        "engine": "super-consenso (2 IAs)",
         "equipmentClass": "rtu_package",
         "confirmed": false,
         "lat": 40.5354108,
@@ -28332,13 +28336,13 @@
         "multiDateScore": 1.0,
         "rowCollinear": false,
         "multiSrcCount": 2,
-        "mlProbPct": 70.1,
+        "mlProbPct": 70.0,
         "imageCondition": "N\u00edtida HD",
         "confidence": 82
       },
       {
         "id": "RTU-06",
-        "engine": "super-consenso (1 IAs)",
+        "engine": "super-consenso (2 IAs)",
         "equipmentClass": "rtu_package",
         "confirmed": false,
         "lat": 40.53514,
@@ -28358,9 +28362,11 @@
         "externalRefScore": 90,
         "esriPersistence": true,
         "aiConsensus": "Evaluaci\u00f3n \u00danica",
-        "aiProviders": [],
+        "aiProviders": [
+          "Rol A (Sombras)"
+        ],
         "accessoryVariant": "Gabinete Est\u00e1ndar",
-        "shadowFiltered": false,
+        "shadowFiltered": true,
         "axisAlignErr": 17.0,
         "shadowVecMatch": false,
         "solarDsmHeightFt": 1.0,
@@ -28368,7 +28374,7 @@
         "multiDateScore": 1.0,
         "rowCollinear": false,
         "multiSrcCount": 1,
-        "mlProbPct": 50.2,
+        "mlProbPct": 50.6,
         "imageCondition": "N\u00edtida HD",
         "confidence": 82
       }
@@ -28380,6 +28386,6 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795831535
+    "updatedAt": 1795831722
   }
 }
