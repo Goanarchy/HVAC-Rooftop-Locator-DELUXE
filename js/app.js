@@ -1479,7 +1479,7 @@ const HVACApp = {
                 <div class="font-bold text-indigo-300">👔 Directivos / Encargados Detectados:</div>
                 ${b.contact.decisionMakers.map(dm => `
                   <div class="flex items-center justify-between gap-2 text-slate-300">
-                    <span>${dm.verified ? '✅' : '👁️'} <strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span>${dm.needsHumanReview ? ' <span class="text-[8.5px] text-amber-300">(Revisar)</span>' : ''}</span>
+                    <span>${dm.verified ? '✅' : '👁️'} <strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span>${dm.needsHumanReview ? ' <span class="text-[8.5px] text-amber-300">(Pendiente de confirmar en placa/sitio)</span>' : ''}</span>
                     ${dm.profileUrl ? `<a href="${dm.profileUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline shrink-0">LinkedIn →</a>` : ''}
                   </div>
                 `).join('')}

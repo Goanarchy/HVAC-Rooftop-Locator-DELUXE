@@ -25,13 +25,14 @@ _GROUNDING_CACHE = OrderedDict()
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v5_d1b_prov"
-_SCHEMA_VER_GROUND = "v2_ground_ttl"
+_SCHEMA_VER_LOOKUP = "v6_d2_wikidata"
+_SCHEMA_VER_GROUND = "v3_d2_ground_neg7"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
 _TTL_CONTACTS_SEC = 86400           # 24 horas: directorio / web / contactos
 _TTL_LLM_GROUND_SEC = 7 * 86400     # 7 días: resultados Gemini Google Search Grounding
-_TTL_NEGATIVE_SEC = 6 * 3600        # 6 horas: caché negativa cuando no hubo coincidencia
+_TTL_NEGATIVE_SEC = 6 * 3600        # 6 horas: caché negativa rápida (parcelas)
+_TTL_NEG_LOOKUP_SEC = 7 * 86400     # 7 días: caché negativa para lookups vacíos y Gemini grounding
 
 # [Bloque A - Punto 6] Circuit breaker, cuota diaria y métricas de llamadas/coste por servicio
 _CB_STATE = {}  # service -> {"fails": int, "openUntil": float, "lastErr": str}
@@ -42,6 +43,7 @@ _DAILY_QUOTA_LIMITS = {
     "njparcels": 600,
     "census": 1200,
     "overpass": 800,
+    "wikidata": 1000,
     "gemini_ground": 250,
 }
 _INTEL_METRICS = {
@@ -49,8 +51,10 @@ _INTEL_METRICS = {
     "parcelNegativeHits": 0,
     "footprintCacheHits": 0,
     "lookupCacheHits": 0,
+    "lookupNegativeHits": 0,
     "groundCacheHits": 0,
     "groundNegativeHits": 0,
+    "wikidataCacheHits": 0,
     "circuitSkips": 0,
     "quotaSkips": 0,
     "conflictsDetected": 0,
@@ -116,6 +120,13 @@ def _quota_and_cb_allow(service):
             _INTEL_METRICS["circuitSkips"] += 1
             return False, "Circuit breaker activo"
         return True, ""
+
+
+def record_lookup_cache_hit(is_neg=False):
+    with _INTEL_LOCK:
+        _INTEL_METRICS["lookupCacheHits"] += 1
+        if is_neg:
+            _INTEL_METRICS["lookupNegativeHits"] += 1
 
 
 def get_intel_perf_snapshot():
@@ -664,23 +675,168 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
     }
 
 
-def _scrape_website_deep(website_url):
-    """Analiza portada + contacto + equipo/liderazgo para extraer correos, teléfonos, redes, fotos y directivos."""
+_WEB_SCRAPE_CACHE = OrderedDict()
+_SCHEMA_VER_WEBSCRAPE = "v2_d2_scrape"
+_SCHEMA_VER_WIKIDATA = "v1_wd"
+
+
+def _http_get_text_meta(url, timeout=4.5, limit_bytes=160_000, ua="Mozilla/5.0 (compatible; HVAC-Locator/6.0)", etag="", last_modified=""):
+    headers = {"User-Agent": ua}
+    if etag:
+        headers["If-None-Match"] = etag
+    if last_modified:
+        headers["If-Modified-Since"] = last_modified
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if ctype and ("text/html" not in ctype and "text/plain" not in ctype and "json" not in ctype and "xml" not in ctype):
+                return 200, "", "", ""
+            return (
+                int(getattr(resp, "status", 200) or 200),
+                resp.read(limit_bytes).decode("utf-8", errors="ignore"),
+                str(resp.headers.get("ETag") or "").strip(),
+                str(resp.headers.get("Last-Modified") or "").strip(),
+            )
+    except urllib.error.HTTPError as he:
+        if he.code == 304:
+            return 304, "", etag, last_modified
+        return int(he.code), "", "", ""
+    except Exception:
+        return 0, "", "", ""
+
+
+def _parse_robots_disallow(robots_txt):
+    disallow = []
+    active = False
+    for raw_ln in (robots_txt or "").splitlines():
+        ln = raw_ln.split("#", 1)[0].strip()
+        if not ln:
+            continue
+        low = ln.lower()
+        if low.startswith("user-agent:"):
+            ua = ln.split(":", 1)[1].strip().lower()
+            active = (ua == "*" or "hvac" in ua)
+        elif active and low.startswith("disallow:"):
+            p = ln.split(":", 1)[1].strip()
+            if p:
+                disallow.append(p)
+    return disallow
+
+
+def _is_path_allowed_robots(url, disallow_rules):
+    if not disallow_rules:
+        return True
+    p = urllib.parse.urlparse(url).path or "/"
+    for rule in disallow_rules:
+        if rule == "/" or p.startswith(rule):
+            return False
+    return True
+
+
+def _scrape_website_deep(website_url, cache_dir=None):
+    """Analiza hasta 3 páginas/dominio con robots.txt, sitemap, ETag/Last-Modified y TTL 30d; JSON-LD primero."""
     out = {
         "email": "", "phone": "", "title": "", "owner": "", "company": "",
         "linkedinCompanyUrl": "", "decisionMakers": [], "logoUrl": "", "ogImage": "",
     }
     if not website_url or not website_url.startswith(("http://", "https://")):
         return out
+
+    parsed = urllib.parse.urlparse(website_url)
+    host = parsed.netloc.lower()
+    if not host:
+        return out
+    origin = f"{parsed.scheme}://{parsed.netloc}"
+    wkey = hashlib.md5(website_url.lower().rstrip("/").encode()).hexdigest()[:14]
+    now = time.time()
+
+    with _INTEL_LOCK:
+        if wkey in _WEB_SCRAPE_CACHE:
+            ent = _WEB_SCRAPE_CACHE[wkey]
+            lim = _TTL_NEG_LOOKUP_SEC if ent.get("_neg") else _TTL_PARCEL_SEC
+            if (now - float(ent.get("_ts") or 0.0)) < lim:
+                _WEB_SCRAPE_CACHE.move_to_end(wkey)
+                return dict(ent.get("payload") or out)
+
+    disk_w = os.path.join(cache_dir, f"scrape_{wkey}.json") if cache_dir else None
+    prev_etag = ""
+    prev_lm = ""
+    prev_payload = None
+    if disk_w and os.path.exists(disk_w):
+        try:
+            raw_c = json.loads(open(disk_w, "r", encoding="utf-8").read())
+            if isinstance(raw_c, dict) and raw_c.get("_ver") == _SCHEMA_VER_WEBSCRAPE:
+                age = now - float(raw_c.get("_ts") or 0.0)
+                lim = _TTL_NEG_LOOKUP_SEC if raw_c.get("_neg") else _TTL_PARCEL_SEC
+                prev_etag = str(raw_c.get("_etag") or "")
+                prev_lm = str(raw_c.get("_lm") or "")
+                prev_payload = raw_c.get("payload")
+                if age < lim and isinstance(prev_payload, dict):
+                    with _INTEL_LOCK:
+                        _WEB_SCRAPE_CACHE[wkey] = {"_ts": now, "_neg": bool(raw_c.get("_neg")), "payload": prev_payload}
+                    return dict(prev_payload)
+        except Exception:
+            pass
+
+    # Respeto de cortesía: robots.txt (max 2.0s) + detección de Sitemap
+    _, robots_txt, _, _ = _http_get_text_meta(f"{origin}/robots.txt", timeout=2.0, limit_bytes=24_000)
+    disallow_rules = _parse_robots_disallow(robots_txt)
+    sitemap_urls = []
+    if disallow_rules != ["/"]:
+        sm_cand = []
+        for m_sm in re.findall(r"(?im)^Sitemap:\s*(\S+)", robots_txt or ""):
+            if urllib.parse.urlparse(m_sm).netloc.lower() == host:
+                sm_cand.append(m_sm.strip())
+        if not sm_cand:
+            sm_cand.append(f"{origin}/sitemap.xml")
+        _, sm_xml, _, _ = _http_get_text_meta(sm_cand[0], timeout=2.2, limit_bytes=80_000)
+        for loc_u in re.findall(r"<loc>\s*(https?://[^<\s]+)\s*</loc>", sm_xml or "", re.I):
+            if urllib.parse.urlparse(loc_u).netloc.lower() == host:
+                low_u = loc_u.lower()
+                if any(k in low_u for k in ("contact", "location", "store", "about", "team", "leadership")):
+                    if _is_path_allowed_robots(loc_u, disallow_rules):
+                        sitemap_urls.append(loc_u)
+            if len(sitemap_urls) >= 3:
+                break
+
     base_u = website_url.rstrip("/")
-    try_urls = [
-        website_url,
+    fallback_paths = [
         base_u + "/contact", base_u + "/contact-us",
-        base_u + "/about", base_u + "/about-us",
-        base_u + "/team", base_u + "/leadership", base_u + "/management",
+        base_u + "/locations", base_u + "/stores",
+        base_u + "/about", base_u + "/team",
     ]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        pages = list(pool.map(lambda u: _http_get_text(u, timeout=4.0), try_urls))
+    candidates = []
+    if _is_path_allowed_robots(website_url, disallow_rules):
+        candidates.append(website_url)
+    for u in sitemap_urls + fallback_paths:
+        if u not in candidates and urllib.parse.urlparse(u).netloc.lower() == host and _is_path_allowed_robots(u, disallow_rules):
+            candidates.append(u)
+        if len(candidates) >= 3:
+            break
+
+    if not candidates:
+        return out
+
+    # Validar homepage con ETag/Last-Modified si hubo caché expirada
+    st0, raw0, new_etag, new_lm = _http_get_text_meta(candidates[0], timeout=4.0, etag=prev_etag, last_modified=prev_lm)
+    if st0 == 304 and isinstance(prev_payload, dict):
+        if disk_w:
+            try:
+                with open(disk_w, "w", encoding="utf-8") as f:
+                    json.dump({"_ver": _SCHEMA_VER_WEBSCRAPE, "_ts": int(now), "_neg": False, "_etag": new_etag, "_lm": new_lm, "payload": prev_payload}, f)
+            except Exception:
+                pass
+        with _INTEL_LOCK:
+            _WEB_SCRAPE_CACHE[wkey] = {"_ts": now, "_neg": False, "payload": prev_payload}
+        return dict(prev_payload)
+
+    pages = [raw0] if raw0 else []
+    if len(candidates) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            for _, rtxt, _, _ in pool.map(lambda u: _http_get_text_meta(u, timeout=3.8), candidates[1:3]):
+                if rtxt:
+                    pages.append(rtxt)
 
     seen_dm = set()
     title_kw = (
@@ -689,6 +845,7 @@ def _scrape_website_deep(website_url):
         r"VP Operations|Operations Manager|General Manager|Director of Operations)"
     )
 
+    # 1) Primero extraer JSON-LD (LocalBusiness / Place / Organization / @graph) en todas las páginas
     for raw in pages:
         if not raw:
             continue
@@ -708,7 +865,13 @@ def _scrape_website_deep(website_url):
         for ld_m in re.findall(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', raw, re.I | re.S):
             try:
                 ld_obj = json.loads(ld_m.strip())
-                objs = ld_obj if isinstance(ld_obj, list) else [ld_obj]
+                raw_objs = ld_obj if isinstance(ld_obj, list) else [ld_obj]
+                objs = []
+                for o in raw_objs:
+                    if isinstance(o, dict):
+                        objs.append(o)
+                        if isinstance(o.get("@graph"), list):
+                            objs.extend([g for g in o["@graph"] if isinstance(g, dict)])
                 for obj in objs:
                     if not isinstance(obj, dict):
                         continue
@@ -746,19 +909,23 @@ def _scrape_website_deep(website_url):
             except Exception:
                 pass
 
-        # Extraer menciones "Nombre, Cargo Directivo/Facilities" de texto limpio
+    # 2) Fallback regex HTML limpio después de JSON-LD
+    for raw in pages:
+        if not raw:
+            continue
         plain = re.sub(r"<[^>]+>", " | ", raw[:90_000])
         plain = re.sub(r"\s+", " ", plain)
-        for dm_m in re.finditer(rf"([A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+[A-Z][a-z]{{2,}})\s*[,\-–|]\s*({title_kw})", plain):
-            nm = dm_m.group(1).strip()
-            tt = dm_m.group(2).strip()
-            if nm.lower() not in seen_dm and len(nm) <= 42:
-                seen_dm.add(nm.lower())
-                out["decisionMakers"].append({"name": nm, "title": tt, "source": "Web Oficial"})
-                if not out["owner"]:
-                    out["owner"] = f"{nm} ({tt})"
-            if len(out["decisionMakers"]) >= 4:
-                break
+        if len(out["decisionMakers"]) < 4:
+            for dm_m in re.finditer(rf"([A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+[A-Z][a-z]{{2,}})\s*[,\-–|]\s*({title_kw})", plain):
+                nm = dm_m.group(1).strip()
+                tt = dm_m.group(2).strip()
+                if nm.lower() not in seen_dm and len(nm) <= 42:
+                    seen_dm.add(nm.lower())
+                    out["decisionMakers"].append({"name": nm, "title": tt, "source": "Web Oficial"})
+                    if not out["owner"]:
+                        out["owner"] = f"{nm} ({tt})"
+                if len(out["decisionMakers"]) >= 4:
+                    break
 
         if not out["email"]:
             for cand in re.findall(r"(?:mailto:)?([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})", raw, re.I):
@@ -775,6 +942,19 @@ def _scrape_website_deep(website_url):
                 us_m = re.findall(r"(\(?\b[2-9]\d{2}\)?[-.\s]\d{3}[-.\s]\d{4}\b)", raw)
                 if us_m:
                     out["phone"] = us_m[0].strip()
+
+    is_neg = not (out["email"] or out["phone"] or out["owner"] or out["company"] or out["decisionMakers"])
+    if disk_w:
+        try:
+            os.makedirs(os.path.dirname(disk_w), exist_ok=True)
+            with open(disk_w, "w", encoding="utf-8") as f:
+                json.dump({"_ver": _SCHEMA_VER_WEBSCRAPE, "_ts": int(now), "_neg": is_neg, "_etag": new_etag, "_lm": new_lm, "payload": out}, f)
+        except Exception:
+            pass
+    with _INTEL_LOCK:
+        _WEB_SCRAPE_CACHE[wkey] = {"_ts": now, "_neg": is_neg, "payload": out}
+        if len(_WEB_SCRAPE_CACHE) > 256:
+            _WEB_SCRAPE_CACHE.popitem(last=False)
     return out
 
 
@@ -844,6 +1024,124 @@ def _sec_edgar_lookup(company_or_owner):
             "corporateAddress": " ".join(x for x in [addr_b.get("street1"), addr_b.get("city"), addr_b.get("stateOrCountry"), addr_b.get("zipCode")] if x),
         }
     except Exception:
+        return {}
+
+
+def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
+    """Consulta gratuita Wikidata (CC0) para obtener sitio oficial P856, dueño P127 y entidad P31/P159/P131."""
+    raw_q = re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(company_name or "")).strip()
+    if len(raw_q) < 3 or _is_placeholder_val(raw_q):
+        return {}
+    clean_q = re.sub(r"\([^)]*\)", " ", raw_q).strip()[:70]
+    wkey = hashlib.md5(f"{clean_q.lower()}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
+    disk_wd = os.path.join(cache_dir, f"wikidata_{wkey}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, _TTL_PARCEL_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit:
+        with _INTEL_LOCK:
+            _INTEL_METRICS["wikidataCacheHits"] += 1
+        return dict(payload or {}) if not is_neg else {}
+
+    allow, _ = _quota_and_cb_allow("wikidata")
+    if not allow:
+        return {}
+
+    try:
+        s_url = (
+            "https://www.wikidata.org/w/api.php?action=wbsearchentities"
+            f"&search={urllib.parse.quote(clean_q)}&language=en&format=json&limit=5"
+        )
+        sd = _http_get_json(s_url, timeout=3.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        _intel_record_call("wikidata", ok=True)
+        hits = sd.get("search") or []
+        best_qid = ""
+        best_lbl = ""
+        best_desc = ""
+        cmp_q = _normalize_company_cmp(clean_q)
+        for h in hits:
+            desc = str(h.get("description") or "").lower()
+            lbl = str(h.get("label") or "").strip()
+            if any(bad in desc for bad in ("disambiguation", "wikimedia", "taxon", "asteroid", "album", "song", "film", "episode", "surname", "given name")):
+                continue
+            cmp_l = _normalize_company_cmp(lbl)
+            if not cmp_l:
+                continue
+            # Coincidencia fuerte de tokens o contexto de organización/empresa/iglesia/escuela/banco
+            q_toks = set(cmp_q.split())
+            l_toks = set(cmp_l.split())
+            overlap = len(q_toks & l_toks)
+            is_org_desc = any(k in desc for k in ("company", "corporation", "bank", "retail", "chain", "supermarket", "school", "church", "university", "college", "hospital", "hotel", "inc", "business", "enterprise", "new jersey", "american", "organization"))
+            if overlap >= 1 and (cmp_q in cmp_l or cmp_l in cmp_q or (overlap >= min(2, len(q_toks)) and is_org_desc)):
+                best_qid = str(h.get("id") or "")
+                best_lbl = lbl
+                best_desc = str(h.get("description") or "")
+                break
+        if not best_qid:
+            _write_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, {}, is_neg=True)
+            return {}
+
+        e_url = f"https://www.wikidata.org/w/api.php?action=wbgetentities&ids={urllib.parse.quote(best_qid)}&props=claims|labels&languages=en&format=json"
+        ed = _http_get_json(e_url, timeout=3.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        ent = ((ed.get("entities") or {}).get(best_qid)) or {}
+        claims = ent.get("claims") or {}
+
+        def _claim_str(prop):
+            for st in (claims.get(prop) or []):
+                dv = ((st.get("mainsnak") or {}).get("datavalue") or {})
+                v = dv.get("value")
+                if isinstance(v, str) and v.strip():
+                    return v.strip()
+            return ""
+
+        def _claim_qid(prop):
+            for st in (claims.get(prop) or []):
+                dv = ((st.get("mainsnak") or {}).get("datavalue") or {})
+                v = dv.get("value")
+                if isinstance(v, dict) and v.get("id"):
+                    return str(v["id"])
+            return ""
+
+        website = _claim_str("P856")
+        if website and not website.startswith(("http://", "https://")):
+            website = "https://" + website.lstrip("/")
+        owner_qid = _claim_qid("P127")
+        hq_qid = _claim_qid("P159")
+        admin_qid = _claim_qid("P131")
+        inst_qid = _claim_qid("P31")
+        owner_label = ""
+        ref_qids = [q for q in (owner_qid, hq_qid, admin_qid) if q]
+        hq_label = ""
+        admin_label = ""
+        if ref_qids:
+            try:
+                ld = _http_get_json(
+                    f"https://www.wikidata.org/w/api.php?action=wbgetentities&ids={'|'.join(ref_qids)}&props=labels&languages=en&format=json",
+                    timeout=3.0,
+                    ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)",
+                )
+                ents_r = ld.get("entities") or {}
+                if owner_qid:
+                    owner_label = (((ents_r.get(owner_qid) or {}).get("labels") or {}).get("en") or {}).get("value") or ""
+                if hq_qid:
+                    hq_label = (((ents_r.get(hq_qid) or {}).get("labels") or {}).get("en") or {}).get("value") or ""
+                if admin_qid:
+                    admin_label = (((ents_r.get(admin_qid) or {}).get("labels") or {}).get("en") or {}).get("value") or ""
+            except Exception:
+                pass
+
+        out = {
+            "qid": best_qid,
+            "label": best_lbl,
+            "description": best_desc,
+            "website": website,
+            "owner": owner_label,
+            "hq": hq_label,
+            "admin": admin_label,
+            "instanceOf": inst_qid,
+        }
+        _write_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, out, is_neg=not bool(website or owner_label))
+        return out
+    except Exception as exc:
+        _intel_record_call("wikidata", ok=False, err_msg=str(exc))
         return {}
 
 
@@ -922,6 +1220,7 @@ _AUTHORITY_RANK = {
     "Web Oficial JSON-LD": 76,
     "Web Oficial": 72,
     "RDAP Dominio": 70,
+    "Wikidata": 68,
     "OSM Building": 62,
     "Overpass POIs": 60,
     "Nominatim": 58,
@@ -1147,8 +1446,7 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
     with _INTEL_LOCK:
         if gkey_hash in _GROUNDING_CACHE:
             entry = _GROUNDING_CACHE[gkey_hash]
-            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_LLM_GROUND_SEC
-            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+            if (now - float(entry.get("_ts") or 0.0)) < (_TTL_NEG_LOOKUP_SEC if entry.get("_neg") else _TTL_LLM_GROUND_SEC):
                 _GROUNDING_CACHE.move_to_end(gkey_hash)
                 if entry.get("_neg"):
                     _INTEL_METRICS["groundNegativeHits"] += 1
@@ -1157,7 +1455,7 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
                 return dict(entry.get("payload") or {})
 
     disk_g = os.path.join(cache_dir, f"gemini_ground_{gkey_hash}.json") if cache_dir else None
-    hit, payload, is_neg = _read_disk_cache(disk_g, _SCHEMA_VER_GROUND, _TTL_LLM_GROUND_SEC)
+    hit, payload, is_neg = _read_disk_cache(disk_g, _SCHEMA_VER_GROUND, _TTL_LLM_GROUND_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
     if hit:
         with _INTEL_LOCK:
             _GROUNDING_CACHE[gkey_hash] = {"_ts": now, "_neg": is_neg, "payload": payload}
@@ -1273,6 +1571,11 @@ _FREE_PERSONAL_EMAIL_DOMAINS = frozenset({
     "gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "live.com",
     "aol.com", "icloud.com", "me.com", "msn.com", "comcast.net", "verizon.net", "proton.me", "protonmail.com",
 })
+_ROLE_BASED_EMAIL_PREFIXES = frozenset({
+    "info", "sales", "support", "contact", "admin", "office", "hello", "help",
+    "service", "marketing", "team", "billing", "inquiries", "general", "hr",
+    "careers", "jobs", "reception", "desk", "mail", "webmaster", "noreply",
+})
 _SOURCE_FAMILY_MAP = {
     "NJOGIS Catastro MOD-IV": "NJOGIS",
     "NJParcels Clerk/Tax": "NJOGIS",
@@ -1282,6 +1585,7 @@ _SOURCE_FAMILY_MAP = {
     "Web Oficial JSON-LD": "WEB_OFICIAL",
     "Web Oficial": "WEB_OFICIAL",
     "RDAP Dominio": "RDAP",
+    "Wikidata": "WIKIDATA",
     "OSM Building": "OSM",
     "Overpass POIs": "OSM",
     "Nominatim": "OSM",
@@ -1307,8 +1611,10 @@ def verify_contact_evidence(out, field_prov):
     prov = field_prov or {}
     site_host = _extract_host_clean(out.get("website"))
     email_str = str(out.get("email") or "").strip().lower()
+    email_local = email_str.split("@", 1)[0].split("+", 1)[0].strip() if "@" in email_str else ""
     email_host = _extract_host_clean(email_str) if "@" in email_str else ""
     email_is_personal = bool(email_host and email_host in _FREE_PERSONAL_EMAIL_DOMAINS)
+    email_is_role_based = bool(email_local and (email_local in _ROLE_BASED_EMAIL_PREFIXES))
     email_domain_match = bool(
         site_host and email_host and not email_is_personal
         and (email_host == site_host or email_host.endswith("." + site_host) or site_host.endswith("." + email_host))
@@ -1339,6 +1645,8 @@ def verify_contact_evidence(out, field_prov):
 
     if email_is_personal:
         warnings.append(f"Correo personal ({email_host}): no validado como rol directivo corporativo")
+    elif email_is_role_based:
+        warnings.append(f"Correo genérico de buzón ({email_local}@): marcado como suggested, sin verificación nominal")
     elif email_str and site_host and not email_domain_match:
         warnings.append(f"Dominio de correo ({email_host}) difiere de web ({site_host})")
 
@@ -1352,11 +1660,19 @@ def verify_contact_evidence(out, field_prov):
         dm_email = str(dm.get("email") or "").strip().lower()
         if not nm:
             continue
-        if dm_email and _extract_host_clean(dm_email) in _FREE_PERSONAL_EMAIL_DOMAINS:
+        dm_email_host = _extract_host_clean(dm_email) if "@" in dm_email else ""
+        dm_email_local = dm_email.split("@", 1)[0].split("+", 1)[0].strip() if "@" in dm_email else ""
+        if dm_email and dm_email_host in _FREE_PERSONAL_EMAIL_DOMAINS:
             dm_email = ""
+            dm_email_host = ""
         is_llm = "gemini" in src.lower()
         has_role = bool(tt and tt.lower() not in ("contacto", "unknown", ""))
-        dm_verified = (not is_llm) and has_role
+        dm_has_verified_official_email = bool(
+            dm_email and site_host and mx_verified
+            and (dm_email_local not in _ROLE_BASED_EMAIL_PREFIXES)
+            and (dm_email_host == site_host or dm_email_host.endswith("." + site_host) or site_host.endswith("." + dm_email_host))
+        )
+        dm_verified = (not is_llm) and has_role and dm_has_verified_official_email
         if is_llm:
             needs_human_review = True
         dm_copy = dict(dm)
@@ -1364,7 +1680,9 @@ def verify_contact_evidence(out, field_prov):
         if dm_email:
             dm_copy["email"] = dm_email
         dm_copy["verified"] = dm_verified
-        dm_copy["needsHumanReview"] = is_llm or (not has_role)
+        dm_copy["needsHumanReview"] = not dm_has_verified_official_email
+        if dm_copy["needsHumanReview"]:
+            dm_copy["reviewNote"] = "Pendiente de confirmar en placa/sitio"
         clean_dms.append(dm_copy)
     if clean_dms:
         out["decisionMakers"] = clean_dms
@@ -1462,8 +1780,11 @@ def verify_contact_evidence(out, field_prov):
             fp["status"] = "needs_review"
         elif is_llm_k:
             fp["status"] = "review_llm"
-        elif fk == "email" and (email_is_personal or not mx_verified):
-            fp["status"] = "suggested"
+        elif fk == "email":
+            if email_is_personal or email_is_role_based or not email_domain_match or not mx_verified:
+                fp["status"] = "suggested"
+            else:
+                fp["status"] = "verified"
         elif len(fams_k) >= 2 and not is_osm_k:
             fp["status"] = "verified" if tier == "verified" else "corroborated"
         elif len(fams_k) >= 2:
@@ -1491,6 +1812,7 @@ def verify_contact_evidence(out, field_prov):
         "websiteSources": web_fams,
         "emailDomainMatch": email_domain_match,
         "emailIsPersonal": email_is_personal,
+        "emailIsRoleBased": email_is_role_based,
         "mxVerified": mx_verified,
         "needsHumanReview": needs_human_review,
         "llmOnlyFields": llm_only_fields,
@@ -1505,6 +1827,7 @@ _SOURCE_LICENSE_MATRIX = {
     "USGS 3DEP LiDAR 3D": {"license": "U.S. Public Domain", "attribution": "USGS 3DEP", "commercialOk": True, "requiresAttribution": False},
     "US Census": {"license": "U.S. Public Domain", "attribution": "U.S. Census Bureau", "commercialOk": True, "requiresAttribution": False},
     "SEC EDGAR": {"license": "U.S. Public Domain", "attribution": "U.S. SEC EDGAR", "commercialOk": True, "requiresAttribution": False},
+    "Wikidata": {"license": "CC0 1.0 Public Domain", "attribution": "Wikidata", "commercialOk": True, "requiresAttribution": False},
     "OSM Building": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap contributors", "commercialOk": True, "requiresAttribution": True},
     "Overpass POIs": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap / Overpass", "commercialOk": True, "requiresAttribution": True},
     "Nominatim": {"license": "ODbL 1.0", "attribution": "© OpenStreetMap Nominatim", "commercialOk": True, "requiresAttribution": True},
@@ -1568,16 +1891,28 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     now = time.time()
     with _INTEL_LOCK:
         if ckey in _LOOKUP_DEEP_CACHE:
-            ts, cached_val = _LOOKUP_DEEP_CACHE[ckey]
-            if (now - ts) < _TTL_CONTACTS_SEC:
+            entry = _LOOKUP_DEEP_CACHE[ckey]
+            if isinstance(entry, dict):
+                ts = float(entry.get("_ts") or 0.0)
+                is_neg_c = bool(entry.get("_neg"))
+                cached_val = entry.get("payload") or {}
+            else:
+                ts, cached_val = entry
+                is_neg_c = False
+            lim = _TTL_NEG_LOOKUP_SEC if is_neg_c else _TTL_CONTACTS_SEC
+            if (now - ts) < lim and isinstance(cached_val, dict):
+                if is_neg_c:
+                    _INTEL_METRICS["lookupNegativeHits"] += 1
                 _INTEL_METRICS["lookupCacheHits"] += 1
                 return dict(cached_val)
 
     disk_l = os.path.join(cache_dir, f"lookup_deep_{hashlib.md5(ckey.encode()).hexdigest()[:14]}.json") if cache_dir else None
-    hit, payload, is_neg = _read_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, _TTL_CONTACTS_SEC)
-    if hit and isinstance(payload, dict) and not is_neg:
+    hit, payload, is_neg = _read_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, _TTL_CONTACTS_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit and isinstance(payload, dict):
         with _INTEL_LOCK:
-            _LOOKUP_DEEP_CACHE[ckey] = (now, dict(payload))
+            _LOOKUP_DEEP_CACHE[ckey] = {"_ts": now, "_neg": bool(is_neg), "payload": dict(payload)}
+            if is_neg:
+                _INTEL_METRICS["lookupNegativeHits"] += 1
             _INTEL_METRICS["lookupCacheHits"] += 1
         return dict(payload)
 
@@ -1729,7 +2064,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     if extra_photos:
         out["sources"].append("Wikimedia / Web Fotos")
 
-    # Paso 3A: Fuentes deterministas / oficiales (NJParcels Clerk/Tax + Web JSON-LD/HTML + RDAP + SEC EDGAR) ANTES que Gemini LLM
+    # Paso 3A: Cascada gratuita Website (OSM -> Wikidata P856) + Deterministas (NJParcels + SEC EDGAR + Web Scrape + RDAP)
     nj_mun = ""
     nj_blk = ""
     nj_lot = ""
@@ -1738,8 +2073,24 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         nj_blk = parcel_info.get("block") or ""
         nj_lot = parcel_info.get("lot") or ""
 
+    wd_r = {}
+    if not out["multiTenantNeedsReview"]:
+        wd_r = _wikidata_enrich(
+            out["operator"] or out["name"] or base_result.get("name", ""),
+            city=base_result.get("city", "Somerset"),
+            state=base_result.get("state", "NJ"),
+            cache_dir=cache_dir,
+        )
+        if wd_r:
+            out["sources"].append("Wikidata")
+            if wd_r.get("website") and not out["website"]:
+                _apply_authoritative_field(out, field_prov, conflicts, "website", wd_r["website"], "Wikidata", attempts=[{"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}", "reason": "p856_website", "at": _now_iso}])
+            if wd_r.get("owner"):
+                _apply_authoritative_field(out, field_prov, conflicts, "ownerName", wd_r["owner"], "Wikidata", attempts=[{"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}", "reason": "p127_owner", "at": _now_iso}])
+    stage_attempts.append({"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}" if wd_r.get("qid") else _SOURCE_URLS["Wikidata"], "reason": "ok" if (wd_r.get("website") or wd_r.get("qid")) else ("multi_inquilino_omitido" if out["multiTenantNeedsReview"] else "sin_match_wikidata"), "at": _now_iso})
+
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        f_w = pool.submit(_scrape_website_deep, out["website"]) if out["website"] else None
+        f_w = pool.submit(_scrape_website_deep, out["website"], cache_dir) if out["website"] else None
         f_d = pool.submit(_dns_and_rdap_enrich, out["website"]) if out["website"] else None
         f_s = pool.submit(_sec_edgar_lookup, out["ownerName"] or out["operator"] or out["name"])
         f_nj = pool.submit(fetch_njparcels_enrichment, nj_mun, nj_blk, nj_lot, cache_dir) if (nj_mun and nj_blk and nj_lot) else None
@@ -1836,7 +2187,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
             # Si Gemini descubrió un website oficial que no teníamos en Etapa 3A, validarlo directo en vivo
             if not prev_web and out["website"]:
                 try:
-                    w2 = _scrape_website_deep(out["website"])
+                    w2 = _scrape_website_deep(out["website"], cache_dir)
                     d2 = _dns_and_rdap_enrich(out["website"])
                     if w2.get("email"):
                         _apply_authoritative_field(out, field_prov, conflicts, "email", w2["email"], "Web Oficial")
@@ -1931,9 +2282,10 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     out["licenseMatrix"] = build_license_matrix(out["sources"], fetched_at=int(time.time()))
     out["decisionMakers"] = out["decisionMakers"][:6]
 
-    _write_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, out, is_neg=False)
+    is_empty_contact = not (out.get("phone") or out.get("email") or out.get("website") or out.get("ownerName") or out.get("operator"))
+    _write_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, out, is_neg=is_empty_contact)
     with _INTEL_LOCK:
-        _LOOKUP_DEEP_CACHE[ckey] = (time.time(), dict(out))
+        _LOOKUP_DEEP_CACHE[ckey] = {"_ts": time.time(), "_neg": is_empty_contact, "payload": dict(out)}
         if len(_LOOKUP_DEEP_CACHE) > 256:
             _LOOKUP_DEEP_CACHE.pop(next(iter(_LOOKUP_DEEP_CACHE)), None)
     return out

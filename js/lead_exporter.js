@@ -376,39 +376,70 @@ const HVACLeadExporter = {
   /**
    * Exporta la base de datos de prospectos en formato CSV descargable
    */
+  _safeCsvCell(val) {
+    let s = String(val === null || val === undefined ? '' : val);
+    if (/^[\s]*[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    return `"${s.replace(/"/g, '""')}"`;
+  },
+
   exportBuildingsToCSV(buildingsList) {
     if (!buildingsList || buildingsList.length === 0) return;
 
-    let csv = "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias\n";
+    let csv = "\uFEFF" + "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias,Verificacion_Tier,Fuente_Telefono,Fecha_Fuente,Conflicto,Estado_Evidencia\n";
 
     buildingsList.forEach(b => {
       const stats = this._calculateBuildingSummary(b);
-      const pin = (b.contact && b.contact.parcel && b.contact.parcel.pamsPin) || (b.parcelInfo && b.parcelInfo.pamsPin) || '';
-      const verif = (b.contact && b.contact.contactVerification && b.contact.contactVerification.badgeLabel) || '';
-      const fSrcs = (b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' | ') : '';
+      const c = b.contact || {};
+      const pin = (c.parcel && c.parcel.pamsPin) || (b.parcelInfo && b.parcelInfo.pamsPin) || '';
+      const cv = c.contactVerification || {};
+      const fp = c.fieldProvenance || {};
+      const verif = cv.badgeLabel || '';
+      const licMatrix = Array.isArray(c.licenseMatrix) && c.licenseMatrix.length
+        ? c.licenseMatrix.map(x => `${x.source || ''} (${x.license || ''})`).join(' | ')
+        : ((c.sources && c.sources.length) ? c.sources.join(' | ') : '');
+      const phoneProv = fp.phone || {};
+      const webProv = fp.website || {};
+      const srcPhone = phoneProv.source || (c.phone ? 'Legacy' : 'Sin fuente');
+      const fechaFuente = phoneProv.fetchedAtIso || webProv.fetchedAtIso || ((c.licenseMatrix && c.licenseMatrix[0] && c.licenseMatrix[0].fetchedAtIso) || '');
+      const conflictsArr = Array.isArray(c.conflictSources) ? c.conflictSources : [];
+      const conflictoStr = conflictsArr.length
+        ? conflictsArr.slice(0, 2).map(cf => `${cf.field}: ${cf.winner && cf.winner.value || ''} (${cf.winner && cf.winner.source || ''}) vs ${cf.alternative && cf.alternative.value || ''}`).join(' | ')
+        : '';
+      const statusParts = [];
+      if (phoneProv.status) statusParts.push(`tel:${phoneProv.status}`);
+      if (fp.email && fp.email.status) statusParts.push(`email:${fp.email.status}`);
+      if (webProv.status) statusParts.push(`web:${webProv.status}`);
+      const estadoEvidencia = statusParts.join(' · ') || cv.tier || 'unverified';
       const row = [
-        `"${b.id}"`,
-        `"${b.name.replace(/"/g, '""')}"`,
-        `"${b.badge}"`,
-        `"${b.address}"`,
-        `"${b.city}"`,
-        `"${b.state}"`,
-        `"${b.zip}"`,
-        `"${b.contact.phone}"`,
-        `"${b.contact.email}"`,
-        `"${b.contact.website}"`,
-        `"${b.contact.propertyManager}"`,
-        `"${b.contact.decisionMakerTitle}"`,
-        b.buildingMetrics.totalSqFt,
-        b.buildingMetrics.roofSqFt,
+        this._safeCsvCell(b.id),
+        this._safeCsvCell(b.name),
+        this._safeCsvCell(b.badge),
+        this._safeCsvCell(b.address),
+        this._safeCsvCell(b.city),
+        this._safeCsvCell(b.state),
+        this._safeCsvCell(b.zip),
+        this._safeCsvCell(c.phone),
+        this._safeCsvCell(c.email),
+        this._safeCsvCell(c.website),
+        this._safeCsvCell(c.propertyManager),
+        this._safeCsvCell(c.decisionMakerTitle),
+        b.buildingMetrics ? b.buildingMetrics.totalSqFt : 0,
+        b.buildingMetrics ? b.buildingMetrics.roofSqFt : 0,
         stats.totalUnits,
         stats.totalTonnage,
         stats.criticalCount,
         stats.pipelineValue,
         stats.annualPm,
-        `"${String(pin).replace(/"/g, '""')}"`,
-        `"${String(verif).replace(/"/g, '""')}"`,
-        `"${String(fSrcs).replace(/"/g, '""')}"`
+        this._safeCsvCell(pin),
+        this._safeCsvCell(verif),
+        this._safeCsvCell(licMatrix),
+        this._safeCsvCell(cv.tier || 'unverified'),
+        this._safeCsvCell(srcPhone),
+        this._safeCsvCell(fechaFuente),
+        this._safeCsvCell(conflictoStr),
+        this._safeCsvCell(estadoEvidencia)
       ];
       csv += row.join(",") + "\n";
     });

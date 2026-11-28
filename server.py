@@ -8608,7 +8608,10 @@ def lookup_business_complete(lat, lon, osm_id=None, name_hint="", ai_keys=None, 
     with _LOOKUP_CACHE_LOCK:
         cached = _LOOKUP_CACHE.get(cache_key)
         if cached and (now_ts - cached[0]) < _LOOKUP_TTL_SEC:
-            return copy.deepcopy(cached[1])
+            snap_c = copy.deepcopy(cached[1])
+            is_neg_c = not (snap_c.get("phone") or snap_c.get("email") or snap_c.get("website") or snap_c.get("ownerName") or snap_c.get("operator"))
+            property_intel.record_lookup_cache_hit(is_neg=is_neg_c)
+            return snap_c
 
     result = {
         "name": name_hint or "",
@@ -10460,6 +10463,13 @@ def generate_building_pdf_report(payload):
         Paragraph(f"<b>Correo Electrónico:</b> {xml_escape(email)}", s_cell),
         Paragraph(f"<b>Sitio Web:</b> {xml_escape(website or 'No listado públicamente')}", s_cell),
     ]
+    dms_list = [d for d in (contact.get("decisionMakers") or []) if isinstance(d, dict) and d.get("name")]
+    if dms_list:
+        dm_strs = []
+        for dm in dms_list[:3]:
+            note = " (Pendiente de confirmar en placa/sitio)" if dm.get("needsHumanReview", True) else " (Verificado)"
+            dm_strs.append(f"{dm.get('name')} — {dm.get('title') or 'Contacto'}{note}")
+        right_info.append(Paragraph(f"<b>Directivos Detectados:</b> {xml_escape(' | '.join(dm_strs))}", s_cell))
     if tenants:
         right_info.append(Paragraph(f"<b>Inquilinos / POIs:</b> {xml_escape(', '.join(str(t) for t in tenants[:5]))}", s_cell))
     right_info.append(Paragraph(f"<b>Fuentes:</b> {xml_escape(' + '.join(str(s) for s in sources))}", s_small))
@@ -10810,7 +10820,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
         if use_gz:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -10825,7 +10835,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
         if use_gz:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -10882,7 +10892,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
