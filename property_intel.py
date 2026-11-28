@@ -17,8 +17,192 @@ import urllib.request
 
 _INTEL_LOCK = threading.Lock()
 _PARCEL_CACHE = OrderedDict()
+_PARCEL_BY_PIN = OrderedDict()
 _FOOTPRINT_CACHE = OrderedDict()
 _LOOKUP_DEEP_CACHE = OrderedDict()
+_GROUNDING_CACHE = OrderedDict()
+
+# [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
+_SCHEMA_VER_PARCEL = "v2_outfields_star"
+_SCHEMA_VER_FP = "v2_cad_ttl"
+_SCHEMA_VER_LOOKUP = "v2_hierarchy_e164"
+_SCHEMA_VER_GROUND = "v2_ground_ttl"
+
+_TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
+_TTL_CONTACTS_SEC = 86400           # 24 horas: directorio / web / contactos
+_TTL_LLM_GROUND_SEC = 7 * 86400     # 7 días: resultados Gemini Google Search Grounding
+_TTL_NEGATIVE_SEC = 6 * 3600        # 6 horas: caché negativa cuando no hubo coincidencia
+
+# [Bloque A - Punto 6] Circuit breaker, cuota diaria y métricas de llamadas/coste por servicio
+_CB_STATE = {}  # service -> {"fails": int, "openUntil": float, "lastErr": str}
+_DAILY_QUOTA_STATE = {"date": "", "counts": {}}
+_DAILY_QUOTA_LIMITS = {
+    "njogis": 1500,
+    "somerset_cad": 1500,
+    "njparcels": 600,
+    "census": 1200,
+    "overpass": 800,
+    "gemini_ground": 250,
+}
+_INTEL_METRICS = {
+    "parcelCacheHits": 0,
+    "parcelNegativeHits": 0,
+    "footprintCacheHits": 0,
+    "lookupCacheHits": 0,
+    "groundCacheHits": 0,
+    "groundNegativeHits": 0,
+    "circuitSkips": 0,
+    "quotaSkips": 0,
+    "conflictsDetected": 0,
+    "callsByService": {},
+    "errorsByService": {},
+    "estimatedCostUsd": 0.0,
+}
+
+# [Bloque A - Punto 1] Lista blanca de campos reales verificados en NJOGIS Composite & NJ Cadastral
+_NJ_PARCEL_WHITELIST = (
+    "PAMS_PIN", "GIS_PIN", "PCL_MUN", "MUN_NAME", "PCLBLOCK", "PCLLOT", "PCLQCODE",
+    "PROP_LOC", "PROP_CLASS", "BLDG_DESC", "LAND_DESC", "YR_CONSTR",
+    "IMPRVT_VAL", "LAND_VAL", "NET_VALUE", "LAST_YR_TX", "CALC_ACRE",
+    "OWNER_NAME", "ST_ADDRESS", "CITY_STATE", "ZIP_CODE", "ZIP5", "ZIP_PLUS4",
+    "DEED_BOOK", "DEED_PAGE", "DEED_DATE", "SALE_PRICE", "FAC_NAME", "PROP_USE",
+    "BLDG_CLASS", "PCLLASTUPD",
+)
+_NJ_REQUIRED_SCHEMA_FIELDS = {"PAMS_PIN", "PCL_MUN", "IMPRVT_VAL", "LAND_VAL", "YR_CONSTR", "PROP_LOC"}
+_CADASTRAL_HEALTH_CACHE = {"ts": 0.0, "data": None}
+
+
+def _today_str():
+    return time.strftime("%Y-%m-%d", time.localtime())
+
+
+def _intel_record_call(service, ok=True, cost_usd=0.0, err_msg=""):
+    with _INTEL_LOCK:
+        today = _today_str()
+        if _DAILY_QUOTA_STATE["date"] != today:
+            _DAILY_QUOTA_STATE["date"] = today
+            _DAILY_QUOTA_STATE["counts"] = {}
+        _DAILY_QUOTA_STATE["counts"][service] = int(_DAILY_QUOTA_STATE["counts"].get(service, 0)) + 1
+        _INTEL_METRICS["callsByService"][service] = int(_INTEL_METRICS["callsByService"].get(service, 0)) + 1
+        if cost_usd > 0:
+            _INTEL_METRICS["estimatedCostUsd"] = round(float(_INTEL_METRICS["estimatedCostUsd"]) + float(cost_usd), 6)
+        st = _CB_STATE.setdefault(service, {"fails": 0, "openUntil": 0.0, "lastErr": ""})
+        if ok:
+            st["fails"] = 0
+            st["openUntil"] = 0.0
+            st["lastErr"] = ""
+        else:
+            _INTEL_METRICS["errorsByService"][service] = int(_INTEL_METRICS["errorsByService"].get(service, 0)) + 1
+            st["fails"] = int(st.get("fails", 0)) + 1
+            st["lastErr"] = str(err_msg or "")[:120]
+            if st["fails"] >= 3:
+                st["openUntil"] = time.time() + 180.0
+
+
+def _quota_and_cb_allow(service):
+    now = time.time()
+    with _INTEL_LOCK:
+        today = _today_str()
+        if _DAILY_QUOTA_STATE["date"] != today:
+            _DAILY_QUOTA_STATE["date"] = today
+            _DAILY_QUOTA_STATE["counts"] = {}
+        used = int(_DAILY_QUOTA_STATE["counts"].get(service, 0))
+        limit = int(_DAILY_QUOTA_LIMITS.get(service, 1000))
+        if used >= limit:
+            _INTEL_METRICS["quotaSkips"] += 1
+            return False, f"Cuota diaria ({used}/{limit})"
+        st = _CB_STATE.get(service) or {}
+        if float(st.get("openUntil") or 0.0) > now:
+            _INTEL_METRICS["circuitSkips"] += 1
+            return False, "Circuit breaker activo"
+        return True, ""
+
+
+def get_intel_perf_snapshot():
+    with _INTEL_LOCK:
+        today = _today_str()
+        counts = dict(_DAILY_QUOTA_STATE["counts"]) if _DAILY_QUOTA_STATE["date"] == today else {}
+        now = time.time()
+        cb_open = {
+            k: round(float(v["openUntil"]) - now, 1)
+            for k, v in _CB_STATE.items()
+            if float(v.get("openUntil") or 0.0) > now
+        }
+        snap = dict(_INTEL_METRICS)
+        snap["dailyQuota"] = {
+            "date": today,
+            "used": counts,
+            "limits": dict(_DAILY_QUOTA_LIMITS),
+        }
+        snap["openCircuits"] = cb_open
+        return snap
+
+
+def get_cadastral_health(force=False):
+    """Valida esquema real de NJOGIS MOD-IV en vivo (con caché de 15 min) para telemetría honesta active/degraded."""
+    now = time.time()
+    with _INTEL_LOCK:
+        if not force and _CADASTRAL_HEALTH_CACHE["data"] and (now - _CADASTRAL_HEALTH_CACHE["ts"]) < 900.0:
+            return dict(_CADASTRAL_HEALTH_CACHE["data"])
+
+    best = None
+    for idx, ep in enumerate(_NJ_PARCEL_ENDPOINTS, 1):
+        meta_url = ep.rsplit("/query", 1)[0] + "?f=json"
+        t0 = time.time()
+        try:
+            d = _http_get_json(meta_url, timeout=4.5)
+            lat_ms = int(round((time.time() - t0) * 1000.0))
+            fields = {str(f.get("name") or "").upper() for f in (d.get("fields") or []) if isinstance(f, dict)}
+            if not fields:
+                continue
+            missing = sorted(_NJ_REQUIRED_SCHEMA_FIELDS - fields)
+            cb_open = float((_CB_STATE.get("njogis") or {}).get("openUntil") or 0.0) > time.time()
+            if cb_open:
+                st = "degraded"
+                txt = f"Degradada (Circuit breaker temporal • Endpoint #{idx})"
+            elif missing:
+                st = "degraded"
+                txt = f"Degradada: faltan campos {', '.join(missing[:4])}"
+            else:
+                st = "active"
+                txt = f"Activa ({len(fields)} campos reales verificados • EP{idx} + CAD Somerset)"
+            best = {
+                "status": st,
+                "statusText": txt,
+                "latencyMs": lat_ms,
+                "calibratedAt": int(time.time()),
+                "schemaValid": len(missing) == 0,
+                "missingFields": missing,
+                "matchedEndpoint": idx,
+                "fieldCount": len(fields),
+            }
+            break
+        except Exception as exc:
+            best = {
+                "status": "degraded",
+                "statusText": f"Degradada ({str(exc)[:60]})",
+                "latencyMs": None,
+                "calibratedAt": int(time.time()),
+                "schemaValid": False,
+                "missingFields": sorted(_NJ_REQUIRED_SCHEMA_FIELDS),
+                "matchedEndpoint": idx,
+                "fieldCount": 0,
+            }
+    if not best:
+        best = {
+            "status": "degraded",
+            "statusText": "Degradada (Sin respuesta de NJOGIS)",
+            "latencyMs": None,
+            "calibratedAt": int(time.time()),
+            "schemaValid": False,
+            "missingFields": sorted(_NJ_REQUIRED_SCHEMA_FIELDS),
+            "matchedEndpoint": 0,
+            "fieldCount": 0,
+        }
+    with _INTEL_LOCK:
+        _CADASTRAL_HEALTH_CACHE["ts"] = time.time()
+        _CADASTRAL_HEALTH_CACHE["data"] = dict(best)
+    return dict(best)
 
 _NJ_PARCEL_ENDPOINTS = (
     "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/FeatureServer/0/query",
@@ -52,12 +236,15 @@ def _http_get_json(url, timeout=8.0, ua="HVACLocatorApp contact@somerset-hvac.or
 
 
 def _http_get_text(url, timeout=6.0, limit_bytes=160_000, ua="Mozilla/5.0 (compatible; HVAC-Locator/6.0)"):
-    req = urllib.request.Request(url, headers={"User-Agent": ua})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        ctype = (resp.headers.get("Content-Type") or "").lower()
-        if ctype and ("text/html" not in ctype and "text/plain" not in ctype and "json" not in ctype):
-            return ""
-        return resp.read(limit_bytes).decode("utf-8", errors="ignore")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": ua})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if ctype and ("text/html" not in ctype and "text/plain" not in ctype and "json" not in ctype):
+                return ""
+            return resp.read(limit_bytes).decode("utf-8", errors="ignore")
+    except Exception:
+        return ""
 
 
 def point_in_ring(lat, lon, ring):
@@ -114,39 +301,90 @@ def _extract_outer_ring_latlon(geom):
     return out
 
 
+def _read_disk_cache(path, expected_ver, max_ttl_sec, neg_ttl_sec=_TTL_NEGATIVE_SEC):
+    if not path or not os.path.exists(path):
+        return False, None, False
+    try:
+        cached = json.loads(open(path, "r", encoding="utf-8").read())
+        if not isinstance(cached, dict) or cached.get("_ver") != expected_ver:
+            return False, None, False
+        age = time.time() - float(cached.get("_ts") or 0.0)
+        if cached.get("_neg"):
+            if age < neg_ttl_sec:
+                return True, None, True
+            return False, None, False
+        if age < max_ttl_sec:
+            return True, cached.get("payload"), False
+    except Exception:
+        pass
+    return False, None, False
+
+
+def _write_disk_cache(path, ver, payload, is_neg=False):
+    if not path:
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"_ver": ver, "_ts": int(time.time()), "_neg": bool(is_neg), "payload": payload}, f)
+    except Exception:
+        pass
+
+
 def fetch_nj_parcel(lat, lon, cache_dir=None):
-    """Consulta polígono predial y atributos MOD-IV (Block/Lot/Clase/Dirección/Valor) de NJOGIS sin API key."""
+    """Consulta polígono predial y atributos MOD-IV con outFields=* y whitelist de campos reales (PAMS_PIN como clave primaria)."""
     key = f"{round(float(lat), 4)}_{round(float(lon), 4)}"
+    now = time.time()
     with _INTEL_LOCK:
         if key in _PARCEL_CACHE:
-            _PARCEL_CACHE.move_to_end(key)
-            return dict(_PARCEL_CACHE[key])
+            entry = _PARCEL_CACHE[key]
+            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                _PARCEL_CACHE.move_to_end(key)
+                if entry.get("_neg"):
+                    _INTEL_METRICS["parcelNegativeHits"] += 1
+                    return None
+                _INTEL_METRICS["parcelCacheHits"] += 1
+                return dict(entry["payload"])
 
     disk_p = os.path.join(cache_dir, f"parcel_{key}.json") if cache_dir else None
-    if disk_p and os.path.exists(disk_p):
-        try:
-            cached = json.loads(open(disk_p, "r", encoding="utf-8").read())
-            if isinstance(cached, dict) and cached.get("polygon"):
-                with _INTEL_LOCK:
-                    _PARCEL_CACHE[key] = cached
-                return dict(cached)
-        except Exception:
-            pass
+    hit, payload, is_neg = _read_disk_cache(disk_p, _SCHEMA_VER_PARCEL, _TTL_PARCEL_SEC)
+    if hit:
+        with _INTEL_LOCK:
+            _PARCEL_CACHE[key] = {"_ts": now, "_neg": is_neg, "payload": payload}
+            if is_neg:
+                _INTEL_METRICS["parcelNegativeHits"] += 1
+                return None
+            _INTEL_METRICS["parcelCacheHits"] += 1
+            if isinstance(payload, dict) and payload.get("pamsPin"):
+                _PARCEL_BY_PIN[payload["pamsPin"]] = dict(payload)
+        return dict(payload) if payload else None
 
-    for ep in _NJ_PARCEL_ENDPOINTS:
+    allow, _ = _quota_and_cb_allow("njogis")
+    if not allow:
+        return None
+
+    for idx, ep in enumerate(_NJ_PARCEL_ENDPOINTS, 1):
         try:
             q_url = (
                 f"{ep}?geometry={float(lon):.6f},{float(lat):.6f}"
                 "&geometryType=esriGeometryPoint&inSR=4326"
-                "&spatialRel=esriSpatialRelIntersects&outFields=PAMS_PIN,MUN_NAME,PCLBLOCK,PCLLOT,PROP_LOC,PROP_CLASS,BLDG_DESC,YR_BUILT,SQ_FT,IMP_VALUE,NET_VALUE,CALC_ACRE,OWNER_NAME,OWNERS_NAME,OWNER,ST_ADDRESS,CITY_STATE,ZIP_CODE"
+                "&spatialRel=esriSpatialRelIntersects&outFields=*"
                 "&returnGeometry=true&geometryPrecision=6&maxAllowableOffset=0.000015&outSR=4326&f=geojson"
             )
             data = _http_get_json(q_url, timeout=5.5)
+            _intel_record_call("njogis", ok=True)
             feats = data.get("features") or []
             if not feats:
                 continue
             feat = feats[0]
-            props = feat.get("properties") or {}
+            raw_props = feat.get("properties") or {}
+            # Whitelist explícita sobre los campos reales del esquema NJOGIS (con soporte alias)
+            props = {k: raw_props[k] for k in _NJ_PARCEL_WHITELIST if k in raw_props}
+            for alt_k in ("OWNERS_NAME", "OWNER", "YR_BUILT", "IMP_VALUE", "SQ_FT"):
+                if alt_k in raw_props and alt_k not in props:
+                    props[alt_k] = raw_props[alt_k]
+
             ring = _extract_outer_ring_latlon(feat.get("geometry"))
             if len(ring) < 3:
                 continue
@@ -156,7 +394,25 @@ def fetch_nj_parcel(lat, lon, cache_dir=None):
             pclass = str(props.get("PROP_CLASS") or "").strip().upper()
             owner_raw = str(props.get("OWNER_NAME") or props.get("OWNERS_NAME") or props.get("OWNER") or "").strip()
             pams_pin = str(props.get("PAMS_PIN") or props.get("GIS_PIN") or "").strip()
-            pcl_mun = pams_pin.split("_")[0].strip() if "_" in pams_pin else str(props.get("PCL_MUN") or "").strip()
+            pcl_mun = str(props.get("PCL_MUN") or (pams_pin.split("_")[0] if "_" in pams_pin else "")).strip()
+            yr_raw = props.get("YR_CONSTR") if props.get("YR_CONSTR") is not None else props.get("YR_BUILT")
+            try:
+                yr_val = int(yr_raw) if yr_raw not in (None, "", 0, "0") and int(yr_raw) >= 1700 else None
+            except Exception:
+                yr_val = None
+            imp_raw = props.get("IMPRVT_VAL") if props.get("IMPRVT_VAL") is not None else props.get("IMP_VALUE")
+            land_raw = props.get("LAND_VAL")
+            deed_book = str(props.get("DEED_BOOK") or "").strip()
+            deed_page = str(props.get("DEED_PAGE") or "").strip()
+            deed_date = str(props.get("DEED_DATE") or "").strip()
+            sale_price = props.get("SALE_PRICE")
+            last_sale = ""
+            try:
+                if sale_price and float(sale_price) > 1000:
+                    last_sale = f"${int(round(float(sale_price))):,}" + (f" ({deed_date[:10]})" if deed_date else "")
+            except Exception:
+                pass
+
             parcel_info = {
                 "pamsPin": pams_pin,
                 "pclMun": pcl_mun,
@@ -167,54 +423,73 @@ def fetch_nj_parcel(lat, lon, cache_dir=None):
                 "propClass": pclass,
                 "propClassLabel": _PROP_CLASS_LABELS.get(pclass, pclass or "Comercial"),
                 "bldgDesc": str(props.get("BLDG_DESC") or "").strip(),
-                "yrBuilt": props.get("YR_BUILT"),
+                "facName": str(props.get("FAC_NAME") or "").strip(),
+                "propUse": str(props.get("PROP_USE") or "").strip(),
+                "yrBuilt": yr_val,
                 "sqFt": props.get("SQ_FT"),
-                "impValue": props.get("IMP_VALUE"),
+                "impValue": imp_raw,
+                "landValue": land_raw,
                 "netValue": props.get("NET_VALUE"),
+                "lastYrTax": props.get("LAST_YR_TX"),
                 "calcAcre": props.get("CALC_ACRE"),
+                "deedRef": f"Book {deed_book} / Pág {deed_page}" if (deed_book and deed_page) else "",
+                "lastSale": last_sale,
                 "ownerName": owner_raw,
                 "mailStreet": str(props.get("ST_ADDRESS") or "").strip(),
                 "mailCityState": str(props.get("CITY_STATE") or "").strip(),
-                "mailZip": str(props.get("ZIP_CODE") or "").strip(),
+                "mailZip": str(props.get("ZIP_CODE") or props.get("ZIP5") or "").strip(),
                 "polygon": ring,
                 "bbox": [min(lats), min(lons), max(lats), max(lons)],
-                "source": "NJOGIS MOD-IV Parcelas",
+                "source": f"NJOGIS MOD-IV Parcelas (EP{idx})",
             }
-            if disk_p:
-                try:
-                    os.makedirs(cache_dir, exist_ok=True)
-                    with open(disk_p, "w", encoding="utf-8") as f:
-                        json.dump(parcel_info, f)
-                except Exception:
-                    pass
+            _write_disk_cache(disk_p, _SCHEMA_VER_PARCEL, parcel_info, is_neg=False)
+            if cache_dir and pams_pin:
+                safe_pin = re.sub(r"[^A-Za-z0-9_.\-]", "_", pams_pin)
+                _write_disk_cache(os.path.join(cache_dir, f"parcel_pin_{safe_pin}.json"), _SCHEMA_VER_PARCEL, parcel_info, is_neg=False)
             with _INTEL_LOCK:
-                _PARCEL_CACHE[key] = parcel_info
+                _PARCEL_CACHE[key] = {"_ts": time.time(), "_neg": False, "payload": parcel_info}
                 if len(_PARCEL_CACHE) > 256:
                     _PARCEL_CACHE.popitem(last=False)
+                if pams_pin:
+                    _PARCEL_BY_PIN[pams_pin] = dict(parcel_info)
+                    if len(_PARCEL_BY_PIN) > 256:
+                        _PARCEL_BY_PIN.popitem(last=False)
             return dict(parcel_info)
-        except Exception:
+        except Exception as exc:
+            _intel_record_call("njogis", ok=False, err_msg=str(exc))
             continue
+
+    _write_disk_cache(disk_p, _SCHEMA_VER_PARCEL, None, is_neg=True)
+    with _INTEL_LOCK:
+        _PARCEL_CACHE[key] = {"_ts": time.time(), "_neg": True, "payload": None}
     return None
 
 
 def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache_dir=None):
-    """Consulta siluetas oficiales CAD de edificios del Condado de Somerset (gratis, sin API key)."""
+    """Consulta siluetas oficiales CAD de edificios del Condado de Somerset (TTL 30 días + caché negativa)."""
     bk = f"{round(min_lat, 4)}_{round(min_lon, 4)}_{round(max_lat, 4)}_{round(max_lon, 4)}"
+    now = time.time()
     with _INTEL_LOCK:
         if bk in _FOOTPRINT_CACHE:
-            _FOOTPRINT_CACHE.move_to_end(bk)
-            return list(_FOOTPRINT_CACHE[bk])
+            entry = _FOOTPRINT_CACHE[bk]
+            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                _FOOTPRINT_CACHE.move_to_end(bk)
+                _INTEL_METRICS["footprintCacheHits"] += 1
+                return list(entry.get("payload") or [])
 
     disk_f = os.path.join(cache_dir, f"somerset_fp_{hashlib.md5(bk.encode()).hexdigest()[:12]}.json") if cache_dir else None
-    if disk_f and os.path.exists(disk_f):
-        try:
-            cached = json.loads(open(disk_f, "r", encoding="utf-8").read())
-            if isinstance(cached, list):
-                with _INTEL_LOCK:
-                    _FOOTPRINT_CACHE[bk] = cached
-                return list(cached)
-        except Exception:
-            pass
+    hit, payload, is_neg = _read_disk_cache(disk_f, _SCHEMA_VER_FP, _TTL_PARCEL_SEC)
+    if hit:
+        items = list(payload or []) if not is_neg else []
+        with _INTEL_LOCK:
+            _FOOTPRINT_CACHE[bk] = {"_ts": now, "_neg": is_neg, "payload": items}
+            _INTEL_METRICS["footprintCacheHits"] += 1
+        return items
+
+    allow, _ = _quota_and_cb_allow("somerset_cad")
+    if not allow:
+        return []
 
     try:
         q_url = (
@@ -224,6 +499,7 @@ def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache
             "&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID,ADDRESS&returnGeometry=true&geometryPrecision=6&maxAllowableOffset=0.000012&outSR=4326&f=geojson"
         )
         data = _http_get_json(q_url, timeout=5.5)
+        _intel_record_call("somerset_cad", ok=True)
         out = []
         for feat in data.get("features") or []:
             ring = _extract_outer_ring_latlon(feat.get("geometry"))
@@ -236,24 +512,20 @@ def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache
             props = feat.get("properties") or {}
             out.append({
                 "source": "Somerset County CAD Footprints",
+                "cadObjectId": props.get("OBJECTID"),
                 "address": str(props.get("ADDRESS") or "").strip(),
                 "polygon": ring,
                 "center": [round(c_lat, 6), round(c_lon, 6)],
                 "area_sqft": round(area_sq),
             })
-        if disk_f:
-            try:
-                os.makedirs(cache_dir, exist_ok=True)
-                with open(disk_f, "w", encoding="utf-8") as f:
-                    json.dump(out, f)
-            except Exception:
-                pass
+        _write_disk_cache(disk_f, _SCHEMA_VER_FP, out, is_neg=(len(out) == 0))
         with _INTEL_LOCK:
-            _FOOTPRINT_CACHE[bk] = out
+            _FOOTPRINT_CACHE[bk] = {"_ts": time.time(), "_neg": (len(out) == 0), "payload": out}
             if len(_FOOTPRINT_CACHE) > 192:
                 _FOOTPRINT_CACHE.popitem(last=False)
         return list(out)
-    except Exception:
+    except Exception as exc:
+        _intel_record_call("somerset_cad", ok=False, err_msg=str(exc))
         return []
 
 
@@ -314,17 +586,25 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
             "inner_polygons": ob.get("inner_polygons") or [],
         })
 
-    # Deduplicar edificios duplicados CAD + OSM (< 12 m entre centros), priorizando CAD limpio o mayor área
+    # Deduplicar edificios duplicados por CAD OBJECTID -> osm_id -> cercanía <=12 m / solapamiento, priorizando CAD limpio
     dedup = []
+    seen_ids = set()
     for item in candidates:
+        uid = ""
+        if item.get("cadObjectId"):
+            uid = f"cad:{item['cadObjectId']}"
+        elif item.get("osm_id"):
+            uid = f"osm:{item['osm_id']}"
+        if uid and uid in seen_ids:
+            continue
         c1 = item["center"]
         merged = False
         for idx, ex in enumerate(dedup):
             c2 = ex["center"]
             d_m = math.hypot((c1[0] - c2[0]) * 111132.0, (c1[1] - c2[1]) * 84600.0)
-            if d_m <= 12.0 or (point_in_ring(c1[0], c1[1], ex["polygon"]) or point_in_ring(c2[0], c2[1], item["polygon"])):
+            same_id = bool(uid and ((ex.get("cadObjectId") and f"cad:{ex['cadObjectId']}" == uid) or (ex.get("osm_id") and f"osm:{ex['osm_id']}" == uid)))
+            if same_id or d_m <= 12.0 or (point_in_ring(c1[0], c1[1], ex["polygon"]) or point_in_ring(c2[0], c2[1], item["polygon"])):
                 merged = True
-                # Conservar el polígono con mejor detalle CAD o mayor área real, preservando inner_polygons de OSM
                 ex_inners = list(ex.get("inner_polygons") or []) + list(item.get("inner_polygons") or [])
                 prefer_new = (
                     (item["source"].startswith("Somerset") and not ex["source"].startswith("Somerset"))
@@ -334,11 +614,15 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
                     item_copy = dict(item)
                     item_copy["inner_polygons"] = ex_inners
                     item_copy["name"] = item.get("name") or ex.get("name") or ""
+                    item_copy["osm_id"] = item.get("osm_id") or ex.get("osm_id")
                     dedup[idx] = item_copy
                 else:
                     ex["inner_polygons"] = ex_inners
                     ex["name"] = ex.get("name") or item.get("name") or ""
+                    ex["osm_id"] = ex.get("osm_id") or item.get("osm_id")
                 break
+        if uid:
+            seen_ids.add(uid)
         if not merged:
             dedup.append(dict(item))
 
@@ -563,15 +847,27 @@ def _sec_edgar_lookup(company_or_owner):
         return {}
 
 
-def fetch_njparcels_enrichment(mun, block, lot):
-    """Extrae zonificación, escritura (Book/Page), última venta, impuestos y eléctrica/gas gratis desde NJParcels.com."""
+def fetch_njparcels_enrichment(mun, block, lot, cache_dir=None):
+    """Extrae zonificación, escritura (Book/Page), última venta, impuestos y eléctrica/gas desde NJParcels.com con caché TTL."""
     out = {}
     if not (mun and block and lot):
         return out
+    safe_k = re.sub(r"[^A-Za-z0-9_.\-]", "_", f"{mun}_{block}_{lot}")
+    disk_nj = os.path.join(cache_dir, f"njparcels_{safe_k}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_nj, "v1_njp", _TTL_PARCEL_SEC)
+    if hit:
+        return dict(payload or {}) if not is_neg else {}
+
+    allow, _ = _quota_and_cb_allow("njparcels")
+    if not allow:
+        return {}
+
     try:
         u = f"https://njparcels.com/property/{urllib.parse.quote(str(mun))}/{urllib.parse.quote(str(block))}/{urllib.parse.quote(str(lot))}"
         html = _http_get_text(u, timeout=4.8, ua="Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        _intel_record_call("njparcels", ok=True)
         if not html or len(html) < 500:
+            _write_disk_cache(disk_nj, "v1_njp", {}, is_neg=True)
             return out
         plain = re.sub(r"<[^>]+>", " ", html)
         plain = re.sub(r"\s+", " ", plain)
@@ -608,27 +904,205 @@ def fetch_njparcels_enrichment(mun, block, lot):
                 util_parts[0] = util_parts[0].replace("Elec:", "Elec/Gas:")
         if util_parts:
             out["utilityProvider"] = " · ".join(util_parts)
-    except Exception:
-        pass
+        _write_disk_cache(disk_nj, "v1_njp", out, is_neg=(len(out) == 0))
+    except Exception as exc:
+        _intel_record_call("njparcels", ok=False, err_msg=str(exc))
     return out
 
 
 _GEMINI_GROUND_COOLDOWN_UNTIL = 0.0
+
+# [Bloque A - Puntos 2 y 4] Jerarquía explícita de autoridad + normalización E.164/dirección/nombres + conflictSources
+_AUTHORITY_RANK = {
+    "NJOGIS Catastro MOD-IV": 100,
+    "NJParcels Clerk/Tax": 95,
+    "SEC EDGAR": 92,
+    "US Census": 86,
+    "Somerset County CAD": 85,
+    "Web Oficial JSON-LD": 76,
+    "Web Oficial": 72,
+    "RDAP Dominio": 70,
+    "OSM Building": 62,
+    "Overpass POIs": 60,
+    "Nominatim": 58,
+    "Photon": 50,
+    "Visión Rótulos Calle": 40,
+    "Gemini Google Search": 25,
+}
+_PLACEHOLDER_PREFIXES = ("edificio", "inmueble", "área", "somerset corridor", "coordenadas", "pendiente", "no listado", "administrador de planta", "propietario comercial")
+
+
+def normalize_phone_e164(raw):
+    """Normaliza teléfonos US/internacionales a formato canónico E.164 (+1XXXXXXXXXX)."""
+    s = str(raw or "").strip()
+    if not s or any(p in s.lower() for p in ("pendiente", "no listado", "buscando", "consultar")):
+        return ""
+    s_no_ext = re.split(r"\b(?:ext|x|#)\b", s, flags=re.I)[0]
+    digits = re.sub(r"\D", "", s_no_ext)
+    if len(digits) == 10 and digits[0] in "23456789":
+        e164 = "+1" + digits
+    elif len(digits) == 11 and digits.startswith("1") and digits[1] in "23456789":
+        e164 = "+" + digits
+    elif 10 <= len(digits) <= 15 and s.strip().startswith("+"):
+        e164 = "+" + digits
+    else:
+        return ""
+    if e164.startswith("+1") and (e164[5:8] == "555" or e164[2:] == "0000000000"):
+        return ""
+    return e164
+
+
+def _is_placeholder_val(val):
+    s = str(val or "").strip().lower()
+    if not s:
+        return True
+    if any(s.startswith(p) for p in _PLACEHOLDER_PREFIXES):
+        return True
+    return any(p in s for p in ("pendiente", "no listado", "administrador de planta", "propietario comercial"))
+
+
+def _normalize_addr_cmp(addr):
+    s = re.sub(r"[^a-z0-9\s]", " ", str(addr or "").lower())
+    rep = {"street": "st", "avenue": "ave", "road": "rd", "drive": "dr", "boulevard": "blvd", "lane": "ln", "court": "ct", "parkway": "pkwy", "highway": "hwy", "north": "n", "south": "s", "east": "e", "west": "w"}
+    toks = [rep.get(t, t) for t in s.split()]
+    return " ".join(toks)
+
+
+def _normalize_company_cmp(val):
+    s = re.sub(r"[^a-z0-9\s]", " ", str(val or "").lower())
+    stop = {"llc", "inc", "corp", "corporation", "ltd", "lp", "llp", "co", "company", "holdings", "properties", "realty", "the", "and"}
+    toks = [t for t in s.split() if t not in stop]
+    return " ".join(toks)
+
+
+def _normalize_field_cmp(field, val):
+    s = str(val or "").strip()
+    if field in ("phone", "altPhone"):
+        return normalize_phone_e164(s)
+    if field == "website":
+        u = s.lower().rstrip("/")
+        u = re.sub(r"^https?://(www\.)?", "", u)
+        return u.split("/")[0] if "/" in u and len(u.split("/")[0]) > 4 else u
+    if field == "email":
+        return s.lower()
+    if field == "address":
+        return _normalize_addr_cmp(s)
+    return _normalize_company_cmp(s)
+
+
+def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, source_name):
+    """Aplica regla explícita de jerarquía: nunca degrada una fuente oficial con LLM y registra conflictSources si discrepan."""
+    val = str(raw_val or "").strip()
+    if not val or _is_placeholder_val(val):
+        return False
+    if field in ("phone", "altPhone"):
+        e164 = normalize_phone_e164(val)
+        if not e164:
+            return False
+        val = e164
+    elif field == "website":
+        val = val.split()[0].strip().rstrip(".,;)")
+        if not val.startswith(("http://", "https://")):
+            val = "https://" + val.lstrip("/")
+        if not re.match(r'^https?://[A-Za-z0-9.\-]+\.[A-Za-z]{2,}(?:/[^\s"\'<>()]*)?$', val):
+            return False
+        if any(bad in val.lower() for bad in ("franklintwpnj.org", "example.com")):
+            return False
+    elif field == "email":
+        low = val.lower()
+        if "@" not in low or any(b in low for b in ("somerset-commercial.org", "audit-prospect", "example.com")):
+            return False
+        val = low
+
+    rank = _AUTHORITY_RANK.get(source_name, 30)
+    cur_val = str(out.get(field) or "").strip()
+    cur_info = field_prov.get(field) or {}
+    cur_rank = int(cur_info.get("rank") or (0 if _is_placeholder_val(cur_val) else 50))
+    cur_src = cur_info.get("source") or "Base"
+
+    if not cur_val or _is_placeholder_val(cur_val):
+        out[field] = val
+        field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+        return True
+
+    norm_new = _normalize_field_cmp(field, val)
+    norm_cur = _normalize_field_cmp(field, cur_val)
+    if norm_new == norm_cur or (norm_new and norm_cur and (norm_new in norm_cur or norm_cur in norm_new)):
+        if rank > cur_rank:
+            out[field] = val
+            field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+        return False
+
+    # Discrepancia real entre dos fuentes distintas
+    if field == "phone" and not out.get("altPhone") and val != cur_val:
+        out["altPhone"] = val
+
+    if rank > cur_rank:
+        conflicts.append({
+            "field": field,
+            "winner": {"value": val, "source": source_name, "rank": rank},
+            "alternative": {"value": cur_val, "source": cur_src, "rank": cur_rank},
+        })
+        out[field] = val
+        field_prov[field] = {"source": source_name, "rank": rank, "value": val}
+        with _INTEL_LOCK:
+            _INTEL_METRICS["conflictsDetected"] += 1
+        return True
+
+    if source_name != cur_src:
+        conflicts.append({
+            "field": field,
+            "winner": {"value": cur_val, "source": cur_src, "rank": cur_rank},
+            "alternative": {"value": val, "source": source_name, "rank": rank},
+        })
+        with _INTEL_LOCK:
+            _INTEL_METRICS["conflictsDetected"] += 1
+    return False
 
 
 def _split_api_keys(raw_val):
     return [k.strip() for k in str(raw_val or "").replace("\n", ",").split(",") if k.strip()]
 
 
-def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", parcel_info=None, gemini_key=""):
-    """[Propuesta #1] Usa Google Search Grounding nativo de Gemini para destapar dueño, Property Manager, teléfono y web cuando faltan."""
+def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", parcel_info=None, gemini_key="", cache_dir=None):
+    """Usa Google Search Grounding nativo de Gemini con caché TTL 7 días, negative cache 6h y circuit breaker."""
     global _GEMINI_GROUND_COOLDOWN_UNTIL
     keys = _split_api_keys(gemini_key)
     if not keys or time.time() < _GEMINI_GROUND_COOLDOWN_UNTIL:
         return {}
+
+    gkey_hash = hashlib.md5(f"{(name or '').lower()}|{(address or '').lower()}|{(parcel_info or {}).get('pamsPin', '')}".encode()).hexdigest()[:14]
+    now = time.time()
+    with _INTEL_LOCK:
+        if gkey_hash in _GROUNDING_CACHE:
+            entry = _GROUNDING_CACHE[gkey_hash]
+            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_LLM_GROUND_SEC
+            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                _GROUNDING_CACHE.move_to_end(gkey_hash)
+                if entry.get("_neg"):
+                    _INTEL_METRICS["groundNegativeHits"] += 1
+                    return {}
+                _INTEL_METRICS["groundCacheHits"] += 1
+                return dict(entry.get("payload") or {})
+
+    disk_g = os.path.join(cache_dir, f"gemini_ground_{gkey_hash}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_g, _SCHEMA_VER_GROUND, _TTL_LLM_GROUND_SEC)
+    if hit:
+        with _INTEL_LOCK:
+            _GROUNDING_CACHE[gkey_hash] = {"_ts": now, "_neg": is_neg, "payload": payload}
+            if is_neg:
+                _INTEL_METRICS["groundNegativeHits"] += 1
+                return {}
+            _INTEL_METRICS["groundCacheHits"] += 1
+        return dict(payload or {})
+
+    allow, _ = _quota_and_cb_allow("gemini_ground")
+    if not allow:
+        return {}
+
     p_desc = ""
     if parcel_info:
-        p_desc = f" | Block {parcel_info.get('block', '')} Lot {parcel_info.get('lot', '')} ({parcel_info.get('munName', city)} NJ) Loc: {parcel_info.get('propLoc', '')}"
+        p_desc = f" | PIN {parcel_info.get('pamsPin', '')} Block {parcel_info.get('block', '')} Lot {parcel_info.get('lot', '')} ({parcel_info.get('munName', city)} NJ) Loc: {parcel_info.get('propLoc', '')}"
     prompt = (
         f'Commercial real estate property research in New Jersey:\n'
         f'Target building: "{name or ""}" | Address: "{address or ""}", {city}, {state}{p_desc}.\n'
@@ -638,8 +1112,9 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
         '{"ownerOrLandlord":"","propertyManager":"","company":"","phone":"","email":"","website":"","linkedinCompanyUrl":"","decisionMakers":[{"name":"","title":"","profileUrl":""}]}. '
         'Leave unknown fields as empty string "".'
     )
-    models = ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-flash-latest")
+    models = ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview")
     saw_429 = False
+    last_err = ""
     for gk in keys[:3]:
         for gm in models:
             try:
@@ -655,6 +1130,7 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
                 )
                 with urllib.request.urlopen(req, timeout=11.0) as resp:
                     rj = json.loads(resp.read().decode("utf-8"))
+                _intel_record_call("gemini_ground", ok=True)
                 cand = (rj.get("candidates") or [{}])[0]
                 txt = "".join(p.get("text", "") for p in ((cand.get("content") or {}).get("parts") or []))
                 m_obj = re.search(r"\{.*\}", txt, re.S)
@@ -690,18 +1166,30 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
                             out["website"] = gu
                             break
                 if any(out.get(k) for k in ("owner", "operator", "phone", "email", "website", "decisionMakers")):
+                    _write_disk_cache(disk_g, _SCHEMA_VER_GROUND, out, is_neg=False)
+                    with _INTEL_LOCK:
+                        _GROUNDING_CACHE[gkey_hash] = {"_ts": time.time(), "_neg": False, "payload": out}
+                        if len(_GROUNDING_CACHE) > 256:
+                            _GROUNDING_CACHE.popitem(last=False)
                     return out
             except urllib.error.HTTPError as he:
+                last_err = f"HTTP {he.code}"
                 if he.code == 429:
                     saw_429 = True
-                    continue
+                    break
                 if he.code in (400, 404):
                     continue
                 break
-            except Exception:
+            except Exception as exc:
+                last_err = str(exc)
                 continue
+    _intel_record_call("gemini_ground", ok=False, err_msg=last_err or "Sin coincidencias")
     if saw_429:
         _GEMINI_GROUND_COOLDOWN_UNTIL = time.time() + 180.0
+    else:
+        _write_disk_cache(disk_g, _SCHEMA_VER_GROUND, {}, is_neg=True)
+        with _INTEL_LOCK:
+            _GROUNDING_CACHE[gkey_hash] = {"_ts": time.time(), "_neg": True, "payload": {}}
     return {}
 
 
@@ -712,24 +1200,55 @@ def _ddg_triangulate_owner_and_contacts(company, address, city="Somerset", state
 
 def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key=""):
     """
-    Pipeline gratuito de triangulación en 3 etapas:
-    MOD-IV Parcel + US Census + Photon + Wikimedia/KartaView + Gemini Google Search Grounding + NJParcels + Web Deep Scrape + DNS/RDAP + SEC EDGAR.
+    Pipeline gratuito con Jerarquía Explícita de Autoridad (Bloque A):
+    1) Oficial: MOD-IV Parcel (PAMS_PIN) + NJParcels Clerk/Tax + SEC EDGAR + US Census
+    2) Catastro CAD/OSM + Sitio Web Oficial (JSON-LD/HTML/MX/RDAP)
+    3) LLM Fallback: Gemini Google Search Grounding solo para huecos reales (sin sobrescribir fuentes oficiales)
     """
-    ckey = f"{round(float(lat), 4)}_{round(float(lon), 4)}_{'g1' if gemini_key else 'g0'}"
+    pin_id = (parcel_info or {}).get("pamsPin") or ""
+    ckey = f"{pin_id or f'{round(float(lat), 4)}_{round(float(lon), 4)}'}_{'g1' if gemini_key else 'g0'}"
+    now = time.time()
     with _INTEL_LOCK:
         if ckey in _LOOKUP_DEEP_CACHE:
             ts, cached_val = _LOOKUP_DEEP_CACHE[ckey]
-            if (time.time() - ts) < 86400:
+            if (now - ts) < _TTL_CONTACTS_SEC:
+                _INTEL_METRICS["lookupCacheHits"] += 1
                 return dict(cached_val)
 
+    disk_l = os.path.join(cache_dir, f"lookup_deep_{hashlib.md5(ckey.encode()).hexdigest()[:14]}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, _TTL_CONTACTS_SEC)
+    if hit and isinstance(payload, dict) and not is_neg:
+        with _INTEL_LOCK:
+            _LOOKUP_DEEP_CACHE[ckey] = (now, dict(payload))
+            _INTEL_METRICS["lookupCacheHits"] += 1
+        return dict(payload)
+
     def _q_census():
+        allow, _ = _quota_and_cb_allow("census")
+        if not allow:
+            return {}
         try:
             u = f"https://geocoding.geo.census.gov/geocoder/geographies/coordinates?x={float(lon):.6f}&y={float(lat):.6f}&benchmark=Public_AR_Current&vintage=Current_Current&format=json"
             d = _http_get_json(u, timeout=4.5)
+            _intel_record_call("census", ok=True)
             geos = (d.get("result") or {}).get("geographies") or {}
             tracts = geos.get("Census Tracts") or []
-            return {"tract": tracts[0].get("NAME") if tracts else ""}
-        except Exception:
+            canonical_addr = ""
+            # Canonicalizar dirección oficial si hay dirección base o propLoc
+            cand_line = (parcel_info or {}).get("propLoc") or base_result.get("address") or ""
+            if cand_line and not _is_placeholder_val(cand_line):
+                try:
+                    one_line = f"{cand_line}, Somerset, NJ"
+                    au = f"https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address={urllib.parse.quote(one_line)}&benchmark=Public_AR_Current&format=json"
+                    ad = _http_get_json(au, timeout=3.8)
+                    matches = ((ad.get("result") or {}).get("addressMatches")) or []
+                    if matches:
+                        canonical_addr = str(matches[0].get("matchedAddress") or "").split(",")[0].strip().title()
+                except Exception:
+                    pass
+            return {"tract": tracts[0].get("NAME") if tracts else "", "canonicalAddress": canonical_addr}
+        except Exception as exc:
+            _intel_record_call("census", ok=False, err_msg=str(exc))
             return {}
 
     def _q_photon():
@@ -748,7 +1267,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         f_cen = pool.submit(_q_census)
         f_pho = pool.submit(_q_photon)
         f_pho_img = pool.submit(fetch_photos_fn, lat, lon, base_result.get("name", ""), base_result.get("website", "")) if fetch_photos_fn else None
-        cen = f_cen.result(timeout=5.0)
+        cen = f_cen.result(timeout=5.5)
         pho = f_pho.result(timeout=4.5)
         extra_photos = f_pho_img.result(timeout=6.0) if f_pho_img else []
 
@@ -764,14 +1283,16 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     out = {
         "parcel": None,
         "censusTract": cen.get("tract", ""),
-        "address": base_result.get("address") or "",
-        "name": base_result.get("name") or "",
+        "canonicalAddress": cen.get("canonicalAddress", ""),
+        "address": "",
+        "name": "",
         "zip": base_result.get("zip") or pho.get("postcode") or "08873",
-        "ownerName": base_result.get("ownerName") or "",
-        "operator": base_result.get("operator") or "",
-        "phone": base_result.get("phone") or "",
-        "email": base_result.get("email") or "",
-        "website": base_result.get("website") or "",
+        "ownerName": "",
+        "operator": "",
+        "phone": "",
+        "altPhone": "",
+        "email": "",
+        "website": "",
         "linkedinCompanyUrl": "",
         "decisionMakers": [],
         "emailProvider": "",
@@ -779,67 +1300,62 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         "secCorporate": {},
         "buildingPhotos": kv_photos + clean_extra,
         "sources": [],
+        "fieldProvenance": {},
+        "conflictSources": [],
     }
+    field_prov = out["fieldProvenance"]
+    conflicts = out["conflictSources"]
 
+    # Paso 1: Datos base de OSM / Overpass / Nominatim / Signage conservando rango de procedencia
+    base_fs = base_result.get("fieldSources") or {}
+    for fk in ("address", "name", "phone", "email", "website", "operator", "ownerName"):
+        bval = base_result.get(fk)
+        if bval:
+            _apply_authoritative_field(out, field_prov, conflicts, fk, bval, base_fs.get(fk) or "Overpass POIs")
+
+    # Paso 2: Oficial MOD-IV + US Census (Máxima autoridad territorial)
     if parcel_info:
         out["parcel"] = {
             "pamsPin": parcel_info.get("pamsPin", ""),
+            "pclMun": parcel_info.get("pclMun", ""),
             "block": parcel_info.get("block", ""),
             "lot": parcel_info.get("lot", ""),
             "munName": parcel_info.get("munName", ""),
             "propLoc": parcel_info.get("propLoc", ""),
             "propClass": parcel_info.get("propClass", ""),
             "propClassLabel": parcel_info.get("propClassLabel", ""),
+            "bldgDesc": parcel_info.get("bldgDesc", ""),
+            "facName": parcel_info.get("facName", ""),
             "netValue": parcel_info.get("netValue"),
             "impValue": parcel_info.get("impValue"),
+            "landValue": parcel_info.get("landValue"),
+            "lastYrTax": parcel_info.get("lastYrTax"),
             "calcAcre": parcel_info.get("calcAcre"),
             "yrBuilt": parcel_info.get("yrBuilt"),
             "sqFt": parcel_info.get("sqFt"),
+            "deedRef": parcel_info.get("deedRef", ""),
+            "lastSale": parcel_info.get("lastSale", ""),
             "mailAddress": " ".join(x for x in [parcel_info.get("mailStreet"), parcel_info.get("mailCityState"), parcel_info.get("mailZip")] if x).strip(),
         }
         out["sources"].append("NJOGIS Catastro MOD-IV")
-        if parcel_info.get("propLoc") and (not out["address"] or out["address"].startswith(("Somerset Corridor", "Coordenadas"))):
-            out["address"] = parcel_info["propLoc"].title()
-        if parcel_info.get("ownerName") and not out["ownerName"]:
-            out["ownerName"] = parcel_info["ownerName"]
+        if parcel_info.get("propLoc"):
+            _apply_authoritative_field(out, field_prov, conflicts, "address", parcel_info["propLoc"].title(), "NJOGIS Catastro MOD-IV")
+        if parcel_info.get("ownerName"):
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", parcel_info["ownerName"], "NJOGIS Catastro MOD-IV")
+        if parcel_info.get("facName"):
+            _apply_authoritative_field(out, field_prov, conflicts, "name", parcel_info["facName"].title(), "NJOGIS Catastro MOD-IV")
 
-    if pho.get("address") and (not out["address"] or out["address"].startswith(("Somerset Corridor", "Coordenadas"))):
-        out["address"] = pho["address"]
-    if pho.get("name") and (not out["name"] or out["name"].startswith(("Edificio", "Inmueble", "Área"))):
-        out["name"] = pho["name"]
+    if cen.get("canonicalAddress"):
+        _apply_authoritative_field(out, field_prov, conflicts, "address", cen["canonicalAddress"], "US Census")
+        out["sources"].append("US Census")
+    if pho.get("address"):
+        _apply_authoritative_field(out, field_prov, conflicts, "address", pho["address"], "Photon")
+    if pho.get("name"):
+        _apply_authoritative_field(out, field_prov, conflicts, "name", pho["name"], "Photon")
     if extra_photos:
         out["sources"].append("Wikimedia / Web Fotos")
 
-    # Etapa 3A: Gemini Google Search Grounding (solo si falta web, dueño o teléfono y hay key configurada)
-    need_grounding = bool(_split_api_keys(gemini_key)) and not (out["website"] and out["ownerName"] and out["phone"])
-    if need_grounding:
-        g_res = gemini_google_search_grounding(
-            out["name"] or base_result.get("name", ""),
-            out["address"] or base_result.get("address", ""),
-            base_result.get("city", "Somerset"),
-            base_result.get("state", "NJ"),
-            parcel_info=out.get("parcel") or parcel_info,
-            gemini_key=gemini_key,
-        )
-        if g_res:
-            if g_res.get("owner") and not out["ownerName"]:
-                out["ownerName"] = g_res["owner"]
-            if g_res.get("operator") and not out["operator"]:
-                out["operator"] = g_res["operator"]
-            if g_res.get("phone") and not out["phone"]:
-                out["phone"] = g_res["phone"]
-            if g_res.get("email") and not out["email"]:
-                out["email"] = g_res["email"]
-            if g_res.get("website") and not out["website"]:
-                out["website"] = g_res["website"]
-            if g_res.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
-                out["linkedinCompanyUrl"] = g_res["linkedinCompanyUrl"]
-            for dm in g_res.get("decisionMakers") or []:
-                if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
-                    out["decisionMakers"].append(dm)
-            out["sources"].append("Gemini Google Search")
-
-    # Etapa 3B: NJParcels (Zonificación/Escritura/Impuestos/Utility) + Web Deep Scrape + DNS/RDAP + SEC EDGAR en paralelo
+    # Paso 3A: Fuentes deterministas / oficiales (NJParcels Clerk/Tax + Web JSON-LD/HTML + RDAP + SEC EDGAR) ANTES que Gemini LLM
     nj_mun = ""
     nj_blk = ""
     nj_lot = ""
@@ -852,11 +1368,23 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         f_w = pool.submit(_scrape_website_deep, out["website"]) if out["website"] else None
         f_d = pool.submit(_dns_and_rdap_enrich, out["website"]) if out["website"] else None
         f_s = pool.submit(_sec_edgar_lookup, out["ownerName"] or out["operator"] or out["name"])
-        f_nj = pool.submit(fetch_njparcels_enrichment, nj_mun, nj_blk, nj_lot) if (nj_mun and nj_blk and nj_lot) else None
-        web = f_w.result(timeout=9.0) if f_w else {}
-        dns_r = f_d.result(timeout=5.0) if f_d else {}
-        sec_r = f_s.result(timeout=5.5)
-        nj_ext = f_nj.result(timeout=5.5) if f_nj else {}
+        f_nj = pool.submit(fetch_njparcels_enrichment, nj_mun, nj_blk, nj_lot, cache_dir) if (nj_mun and nj_blk and nj_lot) else None
+        try:
+            web = f_w.result(timeout=9.0) if f_w else {}
+        except Exception:
+            web = {}
+        try:
+            dns_r = f_d.result(timeout=5.0) if f_d else {}
+        except Exception:
+            dns_r = {}
+        try:
+            sec_r = f_s.result(timeout=5.5)
+        except Exception:
+            sec_r = {}
+        try:
+            nj_ext = f_nj.result(timeout=5.5) if f_nj else {}
+        except Exception:
+            nj_ext = {}
 
     if nj_ext and out.get("parcel") is not None:
         for k, v in nj_ext.items():
@@ -865,15 +1393,15 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         out["sources"].append("NJParcels Clerk/Tax")
 
     if web:
-        if web.get("email") and not out["email"]:
-            out["email"] = web["email"]
-            out["sources"].append("Web Oficial")
-        if web.get("phone") and not out["phone"]:
-            out["phone"] = web["phone"]
-        if web.get("owner") and not out["ownerName"]:
-            out["ownerName"] = web["owner"]
-        if web.get("company") and not out["operator"]:
-            out["operator"] = web["company"]
+        w_src = "Web Oficial JSON-LD" if (web.get("company") or any(d.get("source") == "Web JSON-LD" for d in (web.get("decisionMakers") or []))) else "Web Oficial"
+        if web.get("email"):
+            _apply_authoritative_field(out, field_prov, conflicts, "email", web["email"], w_src)
+        if web.get("phone"):
+            _apply_authoritative_field(out, field_prov, conflicts, "phone", web["phone"], w_src)
+        if web.get("owner"):
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", web["owner"], w_src)
+        if web.get("company"):
+            _apply_authoritative_field(out, field_prov, conflicts, "operator", web["company"], w_src)
         if web.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
             out["linkedinCompanyUrl"] = web["linkedinCompanyUrl"]
         for dm in web.get("decisionMakers") or []:
@@ -883,26 +1411,81 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
             iu = web.get(img_k)
             if iu and not any(p.get("url") == iu for p in out["buildingPhotos"]):
                 out["buildingPhotos"].append({"url": iu, "source": "Web Oficial", "title": out["name"] or "Fachada / Logo"})
+        out["sources"].append(w_src)
 
     if dns_r:
         out["emailProvider"] = dns_r.get("emailProvider", "")
         out["registrantOrg"] = dns_r.get("registrantOrg", "")
-        if out["registrantOrg"] and not out["ownerName"]:
-            out["ownerName"] = out["registrantOrg"]
+        if out["registrantOrg"]:
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", out["registrantOrg"], "RDAP Dominio")
             out["sources"].append("RDAP Dominio")
 
     if sec_r:
         out["secCorporate"] = sec_r
-        if sec_r.get("corporateLegalName") and not out["ownerName"]:
-            out["ownerName"] = sec_r["corporateLegalName"]
-        if sec_r.get("corporatePhone") and not out["phone"]:
-            out["phone"] = sec_r["corporatePhone"]
+        if sec_r.get("corporateLegalName"):
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", sec_r["corporateLegalName"], "SEC EDGAR")
+        if sec_r.get("corporatePhone"):
+            _apply_authoritative_field(out, field_prov, conflicts, "phone", sec_r["corporatePhone"], "SEC EDGAR")
         out["sources"].append("SEC EDGAR")
+
+    # Paso 3B: Gemini Google Search Grounding (SOLO para huecos restantes, nunca sobrescribe fuentes oficiales)
+    need_grounding = bool(_split_api_keys(gemini_key)) and not (out["website"] and out["ownerName"] and out["phone"])
+    if need_grounding:
+        prev_web = out["website"]
+        g_res = gemini_google_search_grounding(
+            out["name"] or base_result.get("name", ""),
+            out["address"] or base_result.get("address", ""),
+            base_result.get("city", "Somerset"),
+            base_result.get("state", "NJ"),
+            parcel_info=out.get("parcel") or parcel_info,
+            gemini_key=gemini_key,
+            cache_dir=cache_dir,
+        )
+        if g_res:
+            if g_res.get("owner"):
+                _apply_authoritative_field(out, field_prov, conflicts, "ownerName", g_res["owner"], "Gemini Google Search")
+            if g_res.get("operator"):
+                _apply_authoritative_field(out, field_prov, conflicts, "operator", g_res["operator"], "Gemini Google Search")
+            if g_res.get("phone"):
+                _apply_authoritative_field(out, field_prov, conflicts, "phone", g_res["phone"], "Gemini Google Search")
+            if g_res.get("email"):
+                _apply_authoritative_field(out, field_prov, conflicts, "email", g_res["email"], "Gemini Google Search")
+            if g_res.get("website"):
+                _apply_authoritative_field(out, field_prov, conflicts, "website", g_res["website"], "Gemini Google Search")
+            if g_res.get("linkedinCompanyUrl") and not out["linkedinCompanyUrl"]:
+                out["linkedinCompanyUrl"] = g_res["linkedinCompanyUrl"]
+            for dm in g_res.get("decisionMakers") or []:
+                if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
+                    out["decisionMakers"].append(dm)
+            out["sources"].append("Gemini Google Search")
+
+            # Si Gemini descubrió un website oficial que no teníamos en Etapa 3A, validarlo directo en vivo
+            if not prev_web and out["website"]:
+                try:
+                    w2 = _scrape_website_deep(out["website"])
+                    d2 = _dns_and_rdap_enrich(out["website"])
+                    if w2.get("email"):
+                        _apply_authoritative_field(out, field_prov, conflicts, "email", w2["email"], "Web Oficial")
+                    if w2.get("phone"):
+                        _apply_authoritative_field(out, field_prov, conflicts, "phone", w2["phone"], "Web Oficial")
+                    if w2.get("company"):
+                        _apply_authoritative_field(out, field_prov, conflicts, "operator", w2["company"], "Web Oficial")
+                    for dm in w2.get("decisionMakers") or []:
+                        if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
+                            out["decisionMakers"].append(dm)
+                    if d2.get("emailProvider") and not out["emailProvider"]:
+                        out["emailProvider"] = d2["emailProvider"]
+                    if d2.get("registrantOrg"):
+                        _apply_authoritative_field(out, field_prov, conflicts, "ownerName", d2["registrantOrg"], "RDAP Dominio")
+                except Exception:
+                    pass
 
     out["decisionMakers"] = out["decisionMakers"][:6]
     out["buildingPhotos"] = out["buildingPhotos"][:6]
+    out["conflictSources"] = conflicts[:8]
     out["sources"] = list(dict.fromkeys(out["sources"]))
 
+    _write_disk_cache(disk_l, _SCHEMA_VER_LOOKUP, out, is_neg=False)
     with _INTEL_LOCK:
         _LOOKUP_DEEP_CACHE[ckey] = (time.time(), dict(out))
         if len(_LOOKUP_DEEP_CACHE) > 256:

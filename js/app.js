@@ -275,10 +275,12 @@ const HVACApp = {
       const st = t.status;
       const badgeCls = st === 'active'
         ? 'border-emerald-700/50 bg-emerald-950/35 text-emerald-300'
-        : (st === 'quota_429' || st === 'billing_402' || st === 'cooldown'
+        : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown' || st === 'degraded')
           ? 'border-amber-700/50 bg-amber-950/35 text-amber-300'
-          : 'border-slate-800 bg-slate-900/70 text-slate-400');
-      const icon = st === 'active' ? '✅' : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown') ? '⚠️' : '⚪');
+          : (st === 'error'
+            ? 'border-red-700/50 bg-red-950/35 text-red-300'
+            : 'border-slate-800 bg-slate-900/70 text-slate-400'));
+      const icon = st === 'active' ? '✅' : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown' || st === 'degraded') ? '⚠️' : (st === 'error' ? '❌' : '⚪'));
       const latTxt = t.latencyMs ? `${t.latencyMs}ms` : '';
       const voteTxt = (t.rightVotes || t.wrongVotes) ? ` • ${t.rightVotes}✓/${t.wrongVotes}✕` : '';
       const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt ? ' · ' + latTxt : ''}${voteTxt}</div>` : '';
@@ -741,8 +743,9 @@ const HVACApp = {
       const isPlaceholderEmail = !b.contact.email || b.contact.email.includes("Pendiente") || b.contact.email.includes("Buscando") || b.contact.email.includes("somerset-commercial.org") || b.contact.email.includes("audit-prospect");
       const isPlaceholderWeb = !b.contact.website || b.contact.website.includes("franklintwpnj.org");
 
-      if (info.phone && isPlaceholderPhone) b.contact.phone = info.phone;
+      if (info.phone && (isPlaceholderPhone || String(info.phone).startsWith('+'))) b.contact.phone = info.phone;
       else if (isPlaceholderPhone && !info.phone) b.contact.phone = "No listado públicamente";
+      if (info.altPhone) b.contact.altPhone = info.altPhone;
 
       if (info.email && isPlaceholderEmail) b.contact.email = info.email;
       else if (isPlaceholderEmail && !info.email) b.contact.email = "No listado públicamente";
@@ -763,6 +766,8 @@ const HVACApp = {
       if (info.emailProvider) b.contact.emailProvider = info.emailProvider;
       if (info.secCorporate && Object.keys(info.secCorporate).length > 0) b.contact.secCorporate = info.secCorporate;
       if (info.buildingPhotos && info.buildingPhotos.length > 0) b.contact.buildingPhotos = info.buildingPhotos;
+      if (info.fieldProvenance) b.contact.fieldProvenance = info.fieldProvenance;
+      if (Array.isArray(info.conflictSources)) b.contact.conflictSources = info.conflictSources;
       if (info.sources && info.sources.length > 0) b.contact.sources = info.sources;
     }
     if (this.currentBuilding === b) {
@@ -1262,20 +1267,25 @@ const HVACApp = {
             const p = (b.contact && b.contact.parcel) || b.parcelInfo || null;
             if (!p) return '';
             const valTxt = p.netValue ? `$${Math.round(Number(p.netValue) / 1000).toLocaleString()}k avalúo` : '';
+            const impTxt = p.impValue ? `Mejoras $${Math.round(Number(p.impValue) / 1000).toLocaleString()}k` : '';
             const acreTxt = p.calcAcre ? `${Number(p.calcAcre).toFixed(2)} acres` : '';
             const blkLot = (p.block || p.lot) ? `Bloque ${p.block || '?'} / Lote ${p.lot || '?'}` : '';
             const zoneTxt = p.zoning ? `Zona ${p.zoning}` : '';
-            const taxTxt = p.annualTax ? `Imp. $${Math.round(Number(p.annualTax)).toLocaleString()}/año` : '';
+            const taxVal = p.annualTax || p.lastYrTax;
+            const taxTxt = taxVal ? `Imp. $${Math.round(Number(taxVal)).toLocaleString()}/año` : '';
             const mailTxt = p.mailAddress ? ` · Reg. Fiscal: ${p.mailAddress}` : '';
             const extraParts = [
+              impTxt,
               p.deedRef ? `📜 ${p.deedRef}` : '',
               p.lastSale ? `Últ. Venta: ${p.lastSale}` : '',
               p.utilityProvider ? `⚡ ${p.utilityProvider}` : '',
             ].filter(Boolean);
+            const conflicts = (b.contact && Array.isArray(b.contact.conflictSources)) ? b.contact.conflictSources : [];
             return `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-amber-200/90 space-y-0.5">
               <div><strong class="text-amber-300">🏛️ Catastro NJ (${p.propClassLabel || p.propClass || 'Comercial'}):</strong> ${[blkLot, zoneTxt, valTxt, taxTxt, acreTxt].filter(Boolean).join(' · ')}${mailTxt}</div>
               ${extraParts.length ? `<div class="text-[9.5px] text-cyan-200/90">${extraParts.join(' · ')}</div>` : ''}
               ${p.pamsPin ? `<div class="text-[9px] text-slate-400 font-mono">PIN: ${p.pamsPin}${p.propLoc ? ' • Loc: ' + p.propLoc : ''}</div>` : ''}
+              ${conflicts.length ? `<div class="mt-1 rounded border border-amber-700/40 bg-amber-950/35 px-1.5 py-1 text-[9px] text-amber-200"><strong>⚠️ Discrepancia entre fuentes (${conflicts.length}):</strong> ${conflicts.slice(0, 3).map(c => `${c.field}: <span class="text-emerald-300">${c.winner.value}</span> (${c.winner.source}) vs <span class="text-slate-400">${c.alternative.value}</span> (${c.alternative.source})`).join(' • ')}</div>` : ''}
             </div>`;
           })()}
           ${(b.contact && b.contact.decisionMakers && b.contact.decisionMakers.length > 0)
