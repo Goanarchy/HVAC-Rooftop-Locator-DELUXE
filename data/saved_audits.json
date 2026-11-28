@@ -60722,5 +60722,73 @@
     "pendingCount": 0,
     "auditStatus": "saved",
     "updatedAt": 1795900624
+  },
+  "qa-workflow-test-temp": {
+    "buildingId": "qa-workflow-test-temp",
+    "osm_id": 999999999,
+    "name": "QA Flujo Temporal",
+    "address": "1 Test Way, Somerset NJ",
+    "coordinates": {
+      "lat": 40.5323,
+      "lon": -74.5286
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "732-555-0100",
+      "ownerName": "Owner de prueba",
+      "notes": "tel\u00e9fono de API"
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795904818,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": true,
+        "approvedAt": 1795904818,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [
+        "https://example.com/a.jpg",
+        "https://example.com/b.jpg",
+        "https://example.com/c.jpg",
+        "https://example.com/d.jpg",
+        "https://example.com/e.jpg"
+      ],
+      "streetViewUrl": "https://maps.google.com/?layer=c"
+    },
+    "commercialDossier": {
+      "dataOrigin": "mixta",
+      "appNotes": "evidencia app",
+      "ownResearch": "investigaci\u00f3n propia",
+      "clientSummary": "resumen del cliente",
+      "updatedAt": 1795904818
+    },
+    "updatedAt": 1795904819
   }
 }
