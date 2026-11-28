@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.2.1-field-readiness"
+APP_VERSION = "1.3.0-visual-audit"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -85,6 +85,8 @@ VAULT_ATLAS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "captcha_golden_atlas.jpg"
 VAULT_KEYS_FILE = os.path.join(PERSISTENT_VAULT_DIR, "ai_keys.json")
 VAULT_HOLDOUT_FILE = os.path.join(PERSISTENT_VAULT_DIR, "holdout_census.json")
 HOLDOUT_FILE = os.path.join(DATA_DIR, "holdout_census.json")
+VAULT_VISUAL_HOLDOUT_FILE = os.path.join(PERSISTENT_VAULT_DIR, "visual_holdout.json")
+VISUAL_HOLDOUT_FILE = os.path.join(DATA_DIR, "visual_holdout.json")
 GOLDEN_ATLAS_FILE = os.path.join(DATA_DIR, "captcha_golden_atlas.jpg")
 
 
@@ -627,6 +629,42 @@ for _hf in (HOLDOUT_FILE, VAULT_HOLDOUT_FILE):
             if isinstance(_ch.get("lastBenchmark"), dict):
                 HOLDOUT_CENSUS["contactHoldout"]["lastBenchmark"] = _ch["lastBenchmark"]
 
+# Auditoría Visual: censo externo e independiente del holdout de contacto y del ACTIVE_BANK.
+VISUAL_QA_DEFAULTS = {
+    "matchRadiusFt": 15.0,
+    "minBuildingsForMetrics": 10,
+    "minReviews": 2,
+    "precisionTargetPct": 85.0,
+    "recallTargetPct": 85.0,
+}
+VISUAL_HOLDOUT = {
+    "version": 1,
+    "buildings": {},
+    "settings": dict(VISUAL_QA_DEFAULTS),
+    "lastBenchmark": None,
+    "canaryHistory": [],
+    "updatedAt": 0,
+}
+for _vf in (VISUAL_HOLDOUT_FILE, VAULT_VISUAL_HOLDOUT_FILE):
+    _vd = _load_json_safe(_vf)
+    if not isinstance(_vd, dict):
+        continue
+    for _vk, _vv in (_vd.get("buildings") or {}).items():
+        if not isinstance(_vv, dict):
+            continue
+        _prev_v = VISUAL_HOLDOUT["buildings"].get(_vk)
+        if not _prev_v or int(_vv.get("updatedAt") or 0) >= int(_prev_v.get("updatedAt") or 0):
+            VISUAL_HOLDOUT["buildings"][_vk] = _vv
+    for _sk, _sv in (_vd.get("settings") or {}).items():
+        if _sk in VISUAL_QA_DEFAULTS:
+            VISUAL_HOLDOUT["settings"][_sk] = _sv
+    if int(_vd.get("updatedAt") or 0) >= int(VISUAL_HOLDOUT.get("updatedAt") or 0):
+        VISUAL_HOLDOUT["updatedAt"] = int(_vd.get("updatedAt") or 0)
+        if isinstance(_vd.get("lastBenchmark"), dict):
+            VISUAL_HOLDOUT["lastBenchmark"] = _vd["lastBenchmark"]
+        if isinstance(_vd.get("canaryHistory"), list):
+            VISUAL_HOLDOUT["canaryHistory"] = _vd["canaryHistory"]
+
 
 def _ensure_holdout_schema():
     """Normaliza HOLDOUT_CENSUS en memoria sin editar JSON a mano; exige >=10 edificios para métricas de contacto y marca benchmarks QA."""
@@ -682,6 +720,589 @@ def save_holdout_census():
             pass
 
 
+def _ensure_visual_schema():
+    vh = VISUAL_HOLDOUT
+    vh.setdefault("version", 1)
+    vh.setdefault("buildings", {})
+    vh.setdefault("settings", dict(VISUAL_QA_DEFAULTS))
+    vh.setdefault("lastBenchmark", None)
+    vh.setdefault("canaryHistory", [])
+    vh.setdefault("updatedAt", 0)
+    for _k, _v in VISUAL_QA_DEFAULTS.items():
+        vh["settings"].setdefault(_k, _v)
+    return vh
+
+
+_ensure_visual_schema()
+
+
+def save_visual_holdout():
+    _ensure_visual_schema()
+    VISUAL_HOLDOUT["updatedAt"] = int(time.time())
+    with _MEMORY_LOCK:
+        snap = copy.deepcopy(VISUAL_HOLDOUT)
+    for target_p in (VISUAL_HOLDOUT_FILE, VAULT_VISUAL_HOLDOUT_FILE):
+        try:
+            _atomic_write_json(target_p, snap, indent=2)
+        except Exception:
+            pass
+
+
+def _vqa_latlon(value):
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def _vqa_class(value):
+    c = str(value or "false_positive").strip().lower().replace("-", "_").replace(" ", "_")
+    return {
+        "rtu": "rtu_package", "package": "rtu_package", "unit": "rtu_package",
+        "hvac": "rtu_package", "fan": "exhaust_fan", "exhaust": "exhaust_fan",
+        "sky_light": "skylight", "seam": "roof_seam", "fp": "false_positive",
+        "false_positive": "false_positive", "review_required": "review_required",
+    }.get(c, c)
+
+
+def _vqa_confidence(value):
+    if value is None:
+        return 0.5
+    try:
+        c = float(value)
+    except (TypeError, ValueError):
+        return 0.5
+    if not math.isfinite(c):
+        return 0.5
+    if c > 1.5:
+        c /= 100.0
+    return max(0.0, min(1.0, c))
+
+
+def _visual_building_entries():
+    with _MEMORY_LOCK:
+        return [
+            v for v in (VISUAL_HOLDOUT.get("buildings") or {}).values()
+            if isinstance(v, dict) and not v.get("removed")
+        ]
+
+
+def _visual_building_eligible(b):
+    if not isinstance(b, dict) or b.get("removed"):
+        return False
+    elig = b.get("eligibility") or {}
+    if not elig.get("clean"):
+        return False
+    rev = b.get("reviews") or {}
+    first = str((rev.get("first") or {}).get("by") or "").strip()
+    second = str((rev.get("second") or {}).get("by") or "").strip()
+    if len(first) < 2 or len(second) < 2 or first.lower() == second.lower():
+        return False
+    if rev.get("agreement") is False:
+        return False
+    name = str(b.get("name") or "").lower()
+    bid = str(b.get("buildingId") or "").lower()
+    if "qa" in name or "qa" in bid or "prueba" in name:
+        return False
+    return True
+
+
+def _is_visual_holdout_coord(lat, lon, tol_ft=45.0):
+    if lat is None or lon is None:
+        return False
+    lt, ln = _vqa_latlon(lat), _vqa_latlon(lon)
+    if lt is None or ln is None:
+        return False
+    for hb in _visual_building_entries():
+        poly = hb.get("roofPolygon")
+        if poly and len(poly) >= 3:
+            try:
+                if point_in_poly(lt, ln, poly):
+                    return True
+            except Exception:
+                pass
+        hc = hb.get("coordinates") or {}
+        clat, clon = _vqa_latlon(hc.get("lat")), _vqa_latlon(hc.get("lon"))
+        if clat is not None and clon is not None and _coord_distance_ft(lt, ln, clat, clon) <= tol_ft:
+            return True
+        for gu in (hb.get("groundTruthUnits") or hb.get("groundTruth") or []):
+            if not isinstance(gu, dict):
+                continue
+            gc = gu.get("coordinates") or gu
+            glat, glon = _vqa_latlon(gc.get("lat")), _vqa_latlon(gc.get("lon"))
+            if glat is not None and glon is not None and _coord_distance_ft(lt, ln, glat, glon) <= 18.0:
+                return True
+    return False
+
+
+def _visual_bank_contamination(building_id, coordinates, ground_truth):
+    reasons = []
+    bid_s = str(building_id or "")
+    raw_oid = bid_s[4:] if bid_s.startswith("osm-") else bid_s
+    coords = coordinates if isinstance(coordinates, dict) else {}
+    clat, clon = _vqa_latlon(coords.get("lat")), _vqa_latlon(coords.get("lon"))
+    with _MEMORY_LOCK:
+        bank = ACTIVE_BANK if isinstance(ACTIVE_BANK, dict) else {}
+        seen_ids = {str(x) for x in (bank.get("seen_captcha_buildings") or [])}
+        samples = []
+        samples += list(bank.get("positive_samples") or [])
+        samples += list(bank.get("negative_samples") or [])
+        samples += list(bank.get("negative_spots") or [])
+        samples += list(((bank.get("golden_examples") or {}).get("positive") or []))
+        samples += list(((bank.get("golden_examples") or {}).get("negative") or []))
+        samples += list(bank.get("seen_captcha_coords") or [])
+    if bid_s in seen_ids or raw_oid in seen_ids or (raw_oid and f"osm-{raw_oid}" in seen_ids):
+        reasons.append("este edificio ya fue visto por el captcha o por el banco activo")
+    center_hits = 0
+    object_hits = 0
+    if clat is not None and clon is not None:
+        for s in samples:
+            if not isinstance(s, dict):
+                continue
+            slat, slon = _vqa_latlon(s.get("lat")), _vqa_latlon(s.get("lon"))
+            if slat is None or slon is None:
+                continue
+            if _coord_distance_ft(clat, clon, slat, slon) <= 45.0:
+                center_hits += 1
+    for g in (ground_truth or []):
+        if not isinstance(g, dict):
+            continue
+        glat, glon = _vqa_latlon(g.get("lat")), _vqa_latlon(g.get("lon"))
+        if glat is None or glon is None:
+            continue
+        for s in samples:
+            if not isinstance(s, dict):
+                continue
+            slat, slon = _vqa_latlon(s.get("lat")), _vqa_latlon(s.get("lon"))
+            if slat is None or slon is None:
+                continue
+            if _coord_distance_ft(glat, glon, slat, slon) <= 18.0:
+                object_hits += 1
+                break
+    if center_hits:
+        reasons.append(f"{center_hits} muestra(s) del banco a ≤45 ft del centro")
+    if object_hits:
+        reasons.append(f"{object_hits} etiqueta(s) ya presente(s) en el banco a ≤18 ft")
+    return (not reasons), reasons, {"centerHits": center_hits, "objectHits": object_hits}
+
+
+def _visual_sanitize_gt(items):
+    out = []
+    for idx, g in enumerate((items or [])[:100]):
+        if not isinstance(g, dict):
+            continue
+        lat, lon = _vqa_latlon(g.get("lat")), _vqa_latlon(g.get("lon"))
+        if lat is None or lon is None:
+            continue
+        out.append({
+            "id": str(g.get("id") or f"gt-{idx + 1}"),
+            "lat": round(lat, 6),
+            "lon": round(lon, 6),
+            "class": _vqa_class(g.get("class") or g.get("equipmentClass")),
+            "note": str(g.get("note") or "")[:200],
+        })
+    return out
+
+
+def _visual_sanitize_snapshot(snapshot):
+    snap = snapshot if isinstance(snapshot, dict) else {}
+    units = []
+    for idx, u in enumerate((snap.get("units") or [])[:200]):
+        if not isinstance(u, dict):
+            continue
+        lat, lon = _vqa_latlon(u.get("lat")), _vqa_latlon(u.get("lon"))
+        if lat is None or lon is None:
+            continue
+        units.append({
+            "id": str(u.get("id") or f"pred-{idx + 1}"),
+            "lat": round(lat, 6),
+            "lon": round(lon, 6),
+            "class": _vqa_class(u.get("class") or u.get("equipmentClass")),
+            "confidence": round(_vqa_confidence(u.get("confidence")), 3),
+            "detectorStage": str(u.get("detectorStage") or "circle_candidate")[:60],
+            "classifierStage": str(u.get("classifierStage") or u.get("aiConsensus") or "unclassified")[:60],
+            "reviewRequired": bool(u.get("reviewRequired")),
+        })
+    return {
+        "capturedAt": int(snap.get("capturedAt") or time.time()),
+        "generation": max(1, int(snap.get("generation") or 1)),
+        "viewZoom": int(snap.get("viewZoom") or 20),
+        "tileSource": str(snap.get("tileSource") or "sin-fuente")[:80],
+        "captureDate": str(snap.get("captureDate") or "")[:20],
+        "season": str(snap.get("season") or "sin-estacion")[:40],
+        "threshold": round(_vqa_confidence(snap.get("threshold")), 3),
+        "units": units,
+    }
+
+
+_VISUAL_BENCHMARK_CACHE = {"sig": None, "data": None}
+
+
+def _vqa_counter():
+    return {"tp": 0, "fp": 0, "fn": 0}
+
+
+def _vqa_pct(num, den):
+    return None if den <= 0 else round(100.0 * num / den, 1)
+
+
+def _vqa_pick_threshold(items, total_gt, target_pct):
+    if not items or total_gt <= 0:
+        return {"recommendedThreshold": None, "message": "sin RTU de verdad terreno en esta vista"}
+    best = None
+    best_meeting = None
+    for step in range(6, 19):
+        thr = round(step * 0.05, 2)
+        tp = sum(1 for x in items if x["confidence"] >= thr and x["correct"])
+        fp = sum(1 for x in items if x["confidence"] >= thr and not x["correct"])
+        precision = _vqa_pct(tp, tp + fp)
+        recall = _vqa_pct(tp, total_gt)
+        f1 = None if precision is None or recall is None or (precision + recall) <= 0 else round(2 * precision * recall / (precision + recall), 1)
+        rec = {"threshold": thr, "precisionPct": precision, "recallPct": recall, "f1Pct": f1}
+        if best is None or (f1 or 0) > (best.get("f1Pct") or 0):
+            best = rec
+        if precision is not None and precision >= target_pct and (best_meeting is None or (f1 or 0) > (best_meeting.get("f1Pct") or 0)):
+            best_meeting = rec
+    chosen = best_meeting or best
+    return {
+        "recommendedThreshold": chosen["threshold"],
+        "precisionPct": chosen["precisionPct"],
+        "recallPct": chosen["recallPct"],
+        "f1Pct": chosen["f1Pct"],
+        "targetPrecisionPct": target_pct,
+        "targetMet": bool(best_meeting),
+        "samples": len(items),
+        "rtuGroundTruth": total_gt,
+        "message": "" if best_meeting else "objetivo de precisión no alcanzado; mantener revisión humana",
+    }
+
+
+def _vqa_stats_for(buildings):
+    settings = VISUAL_HOLDOUT.get("settings") or VISUAL_QA_DEFAULTS
+    radius = float(settings.get("matchRadiusFt") or 15.0)
+    target_p = float(settings.get("precisionTargetPct") or 85.0)
+    counters = {"rtu_package": _vqa_counter()}
+    confusion = {}
+    view_counters = {}
+    season_counters = {}
+    view_totals = {}
+    calib_by_view = {}
+    calib_global = []
+    sources = set()
+    seasons = set()
+    per_building = []
+    evaluated = 0
+    contaminated = 0
+    det_tp = 0
+    det_total = 0
+    matched_pairs = 0
+    correct_pairs = 0
+
+    def _ensure_counter(d, key):
+        return d.setdefault(key, _vqa_counter())
+
+    for b in (buildings or []):
+        if not isinstance(b, dict) or b.get("removed"):
+            continue
+        if not _visual_building_eligible(b):
+            contaminated += 1
+            continue
+        gt = b.get("groundTruth") or []
+        snaps = b.get("snapshots") or []
+        if not gt or not snaps:
+            continue
+        snap = max((s for s in snaps if isinstance(s, dict)), key=lambda s: int(s.get("capturedAt") or 0), default=None)
+        if not snap:
+            continue
+        preds = [p for p in (snap.get("units") or []) if isinstance(p, dict)]
+        evaluated += 1
+        view = str(snap.get("viewZoom") or b.get("viewZoom") or 20) + " · " + str(snap.get("tileSource") or b.get("tileSource") or "sin-fuente")
+        season = str(b.get("season") or snap.get("season") or "sin-estacion")
+        sources.add(str(snap.get("tileSource") or b.get("tileSource") or "sin-fuente"))
+        seasons.add(season)
+        _ensure_counter(counters, "rtu_package")
+        _ensure_counter(view_counters, view)
+        _ensure_counter(season_counters, season)
+        view_totals[view] = view_totals.get(view, 0)
+        b_rtu = _vqa_counter()
+
+        pairs = []
+        used_pred = set()
+        for gi, g in enumerate(gt):
+            if not isinstance(g, dict):
+                continue
+            glat, glon = _vqa_latlon(g.get("lat")), _vqa_latlon(g.get("lon"))
+            if glat is None or glon is None:
+                continue
+            best_j = None
+            best_d = radius
+            for pj, p in enumerate(preds):
+                if pj in used_pred:
+                    continue
+                plat, plon = _vqa_latlon(p.get("lat")), _vqa_latlon(p.get("lon"))
+                if plat is None or plon is None:
+                    continue
+                d = _coord_distance_ft(glat, glon, plat, plon)
+                if d <= best_d:
+                    best_d = d
+                    best_j = pj
+            if best_j is not None:
+                pairs.append((gi, best_j))
+                used_pred.add(best_j)
+        matched_gt = {gi for gi, _ in pairs}
+
+        for gi, pj in pairs:
+            g, p = gt[gi], preds[pj]
+            gc, pc = _vqa_class(g.get("class")), _vqa_class(p.get("class"))
+            for c in (gc, pc):
+                _ensure_counter(counters, c)
+            confusion.setdefault(gc, {})
+            confusion[gc][pc] = int(confusion[gc].get(pc, 0)) + 1
+            matched_pairs += 1
+            if gc == pc:
+                counters[gc]["tp"] += 1
+                correct_pairs += 1
+                if gc == "rtu_package":
+                    b_rtu["tp"] += 1
+                    view_counters[view]["tp"] += 1
+                    season_counters[season]["tp"] += 1
+                    calib_by_view.setdefault(view, []).append({"confidence": _vqa_confidence(p.get("confidence")), "correct": True})
+                    calib_global.append({"confidence": _vqa_confidence(p.get("confidence")), "correct": True})
+            else:
+                counters[gc]["fn"] += 1
+                counters[pc]["fp"] += 1
+                if pc == "rtu_package":
+                    b_rtu["fp"] += 1
+                    calib_by_view.setdefault(view, []).append({"confidence": _vqa_confidence(p.get("confidence")), "correct": False})
+                    calib_global.append({"confidence": _vqa_confidence(p.get("confidence")), "correct": False})
+                if gc == "rtu_package":
+                    b_rtu["fn"] += 1
+                    view_counters[view]["fn"] += 1
+                    season_counters[season]["fn"] += 1
+
+        for gi, g in enumerate(gt):
+            if not isinstance(g, dict) or gi in matched_gt:
+                continue
+            gc = _vqa_class(g.get("class"))
+            _ensure_counter(counters, gc)
+            counters[gc]["fn"] += 1
+            if gc == "rtu_package":
+                b_rtu["fn"] += 1
+                view_counters[view]["fn"] += 1
+                season_counters[season]["fn"] += 1
+
+        for pj, p in enumerate(preds):
+            if pj in used_pred:
+                continue
+            pc = _vqa_class(p.get("class"))
+            _ensure_counter(counters, pc)
+            counters[pc]["fp"] += 1
+            if pc == "rtu_package":
+                b_rtu["fp"] += 1
+                view_counters[view]["fp"] += 1
+                season_counters[season]["fp"] += 1
+                calib_by_view.setdefault(view, []).append({"confidence": _vqa_confidence(p.get("confidence")), "correct": False})
+                calib_global.append({"confidence": _vqa_confidence(p.get("confidence")), "correct": False})
+
+        for g in gt:
+            if isinstance(g, dict) and _vqa_class(g.get("class")) == "rtu_package":
+                det_total += 1
+        det_tp += sum(1 for gi in matched_gt if isinstance(gt[gi], dict) and _vqa_class(gt[gi].get("class")) == "rtu_package")
+        view_totals[view] += sum(1 for g in gt if isinstance(g, dict) and _vqa_class(g.get("class")) == "rtu_package")
+
+        per_building.append({
+            "buildingId": b.get("buildingId"),
+            "name": b.get("name"),
+            "view": view,
+            "tp": b_rtu["tp"],
+            "fp": b_rtu["fp"],
+            "fn": b_rtu["fn"],
+            "precisionPct": _vqa_pct(b_rtu["tp"], b_rtu["tp"] + b_rtu["fp"]),
+            "recallPct": _vqa_pct(b_rtu["tp"], b_rtu["tp"] + b_rtu["fn"]),
+            "snapshotGeneration": int(snap.get("generation") or 1),
+        })
+
+    rtu = counters["rtu_package"]
+    per_class = []
+    for cls, c in sorted(counters.items(), key=lambda kv: -(kv[1]["tp"] + kv[1]["fp"] + kv[1]["fn"])):
+        p = _vqa_pct(c["tp"], c["tp"] + c["fp"])
+        r = _vqa_pct(c["tp"], c["tp"] + c["fn"])
+        f = None if p is None or r is None or (p + r) <= 0 else round(2 * p * r / (p + r), 1)
+        p_lo, p_hi = _wilson_ci95_pct(c["tp"], c["tp"] + c["fp"])
+        r_lo, r_hi = _wilson_ci95_pct(c["tp"], c["tp"] + c["fn"])
+        per_class.append({
+            "class": cls,
+            "support": c["tp"] + c["fn"],
+            "tp": c["tp"], "fp": c["fp"], "fn": c["fn"],
+            "precisionPct": p, "recallPct": r, "f1Pct": f,
+            "precisionRangePct": [p_lo, p_hi], "recallRangePct": [r_lo, r_hi],
+        })
+    by_view = []
+    for view, c in sorted(view_counters.items()):
+        by_view.append({
+            "view": view,
+            "precisionPct": _vqa_pct(c["tp"], c["tp"] + c["fp"]),
+            "recallPct": _vqa_pct(c["tp"], c["tp"] + c["fn"]),
+            "tp": c["tp"], "fp": c["fp"], "fn": c["fn"],
+        })
+    by_season = []
+    for season, c in sorted(season_counters.items()):
+        by_season.append({
+            "season": season,
+            "precisionPct": _vqa_pct(c["tp"], c["tp"] + c["fp"]),
+            "recallPct": _vqa_pct(c["tp"], c["tp"] + c["fn"]),
+        })
+    thresholds_by_view = [
+        dict({"view": view}, **_vqa_pick_threshold(calib_by_view.get(view) or [], view_totals.get(view, 0), target_p))
+        for view in sorted(view_totals)
+    ]
+    global_threshold = _vqa_pick_threshold(calib_global, rtu["tp"] + rtu["fn"], target_p)
+    return {
+        "evaluatedBuildings": evaluated,
+        "contaminatedCount": contaminated,
+        "sources": sorted(sources),
+        "seasons": sorted(seasons),
+        "tp": rtu["tp"], "fp": rtu["fp"], "fn": rtu["fn"],
+        "precisionPct": _vqa_pct(rtu["tp"], rtu["tp"] + rtu["fp"]),
+        "recallPct": _vqa_pct(rtu["tp"], rtu["tp"] + rtu["fn"]),
+        "f1Pct": (lambda p, r: None if p is None or r is None or (p + r) <= 0 else round(2 * p * r / (p + r), 1))(
+            _vqa_pct(rtu["tp"], rtu["tp"] + rtu["fp"]), _vqa_pct(rtu["tp"], rtu["tp"] + rtu["fn"])
+        ),
+        "precisionRangePct": list(_wilson_ci95_pct(rtu["tp"], rtu["tp"] + rtu["fp"])),
+        "recallRangePct": list(_wilson_ci95_pct(rtu["tp"], rtu["tp"] + rtu["fn"])),
+        "detectionRecallPct": _vqa_pct(det_tp, det_total),
+        "classificationPrecisionPct": _vqa_pct(correct_pairs, matched_pairs),
+        "matchedPairs": matched_pairs,
+        "correctPairs": correct_pairs,
+        "perClass": per_class,
+        "byView": by_view,
+        "bySeason": by_season,
+        "thresholdsByView": thresholds_by_view,
+        "recommendedThreshold": global_threshold.get("recommendedThreshold"),
+        "calibration": global_threshold,
+        "confusion": confusion,
+        "perBuilding": per_building,
+    }
+
+
+def _compute_visual_benchmark(force_refresh=False):
+    _ensure_visual_schema()
+    with _MEMORY_LOCK:
+        vh = copy.deepcopy(VISUAL_HOLDOUT)
+        generation = int(((ACTIVE_BANK.get("self_evolution") or {}).get("generation") or 1))
+    settings = vh.get("settings") or VISUAL_QA_DEFAULTS
+    sig = (vh.get("updatedAt"), len(vh.get("buildings") or {}), generation, settings.get("matchRadiusFt"))
+    if not force_refresh and _VISUAL_BENCHMARK_CACHE.get("sig") == sig and _VISUAL_BENCHMARK_CACHE.get("data"):
+        return copy.deepcopy(_VISUAL_BENCHMARK_CACHE["data"])
+    stats = _vqa_stats_for(list((vh.get("buildings") or {}).values()))
+    min_b = int(settings.get("minBuildingsForMetrics") or 10)
+    target_p = float(settings.get("precisionTargetPct") or 85.0)
+    target_r = float(settings.get("recallTargetPct") or 85.0)
+    diverse = len(stats["sources"]) >= 2 or len(stats["seasons"]) >= 2
+    agreed = sum(1 for b in (vh.get("buildings") or {}).values() if _visual_building_eligible(b))
+    valid = (
+        stats["evaluatedBuildings"] >= min_b
+        and stats["contaminatedCount"] == 0
+        and agreed >= stats["evaluatedBuildings"]
+        and diverse
+        and stats["tp"] + stats["fp"] > 0
+    )
+    if stats["evaluatedBuildings"] == 0:
+        message = f"Sin medir / pendiente de holdout visual: 0/{min_b} azoteas limpias con doble revisión e instantánea."
+    elif stats["contaminatedCount"]:
+        message = f"{stats['contaminatedCount']} azotea(s) contaminada(s) por el banco; no cuentan para métricas externas."
+    elif stats["evaluatedBuildings"] < min_b:
+        message = f"Holdout visual {stats['evaluatedBuildings']}/{min_b} azoteas; faltan etiquetas para reportar métricas."
+    elif not diverse:
+        message = "Se necesitan al menos 2 fechas/fuentes de tile distintas para evitar memorización de un solo estilo."
+    else:
+        message = f"Medición externa válida sobre {stats['evaluatedBuildings']} azoteas nunca entrenadas."
+    den_p = stats["tp"] + stats["fp"]
+    den_r = stats["tp"] + stats["fn"]
+    pct_text = (
+        f"precisión estimada {stats['precisionRangePct'][0]}–{stats['precisionRangePct'][1]}% (n={den_p}, IC 95%)"
+        if den_p else "Sin medir / pendiente de holdout visual"
+    )
+    rct_text = (
+        f"recall estimado {stats['recallRangePct'][0]}–{stats['recallRangePct'][1]}% (n={den_r}, IC 95%)"
+        if den_r else "Sin medir / pendiente de holdout visual"
+    )
+    data = dict(stats)
+    data.update({
+        "status": "success",
+        "external": True,
+        "rankingBasis": "external_holdout_V1",
+        "estimatedCostUsd": 0,
+        "capacityMethod": None,
+        "generation": generation,
+        "minBuildingsForMetrics": min_b,
+        "agreedBuildings": agreed,
+        "diversityOk": diverse,
+        "isValid": valid,
+        "message": message,
+        "precisionRangeText": pct_text,
+        "recallRangeText": rct_text,
+        "targets": {"precisionPct": target_p, "recallPct": target_r},
+        "disclaimer": "Métrica externa; no sustituye ni se mezcla con mlAccuracyPct/overallAccuracyPct internos. Sin dinero, sin PM, sin tonelaje.",
+    })
+    _VISUAL_BENCHMARK_CACHE["sig"] = sig
+    _VISUAL_BENCHMARK_CACHE["data"] = copy.deepcopy(data)
+    return data
+
+
+def _compute_visual_canary():
+    bm = _compute_visual_benchmark(force_refresh=True)
+    with _MEMORY_LOCK:
+        vh = copy.deepcopy(VISUAL_HOLDOUT)
+        generation = int(((ACTIVE_BANK.get("self_evolution") or {}).get("generation") or 1))
+    canary = [b for b in (vh.get("buildings") or {}).values() if isinstance(b, dict) and b.get("canary")]
+    stats = _vqa_stats_for(canary)
+    target_p = float((vh.get("settings") or {}).get("precisionTargetPct") or 85.0)
+    target_r = float((vh.get("settings") or {}).get("recallTargetPct") or 85.0)
+    prev = (vh.get("canaryHistory") or [])
+    prev = prev[-1] if prev and isinstance(prev[-1], dict) else None
+    p = stats["precisionPct"] or 0.0
+    r = stats["recallPct"] or 0.0
+    passed = stats["evaluatedBuildings"] > 0 and p >= target_p and r >= target_r
+    if prev:
+        passed = passed and p >= float(prev.get("precisionPct") or 0) - 5.0 and r >= float(prev.get("recallPct") or 0) - 5.0
+    entry = {
+        "evaluatedAt": int(time.time()),
+        "generation": generation,
+        "evaluatedBuildings": stats["evaluatedBuildings"],
+        "precisionPct": p,
+        "recallPct": r,
+        "f1Pct": stats["f1Pct"],
+        "passed": passed,
+    }
+    with _MEMORY_LOCK:
+        VISUAL_HOLDOUT.setdefault("canaryHistory", []).append(entry)
+        VISUAL_HOLDOUT["canaryHistory"] = VISUAL_HOLDOUT["canaryHistory"][-20:]
+    save_visual_holdout()
+    return {
+        "status": "success",
+        "passed": passed,
+        "blockGenerationPromotion": not passed,
+        "canaryBuildings": stats["evaluatedBuildings"],
+        "precisionPct": p,
+        "recallPct": r,
+        "f1Pct": stats["f1Pct"],
+        "generation": generation,
+        "previous": prev,
+        "current": entry,
+        "message": (
+            "Canary OK: sin regresión." if passed else
+            "Canary no válido o con regresión: no aceptar esta generación sin revisión humana."
+        ),
+        "lastBenchmarkSummary": {
+            "isValid": bm.get("isValid"),
+            "precisionRangeText": bm.get("precisionRangeText"),
+            "recallRangeText": bm.get("recallRangeText"),
+        },
+    }
+
+
 def _is_holdout_coord(lat, lon, tol_ft=45.0):
     if lat is None or lon is None:
         return False
@@ -692,7 +1313,7 @@ def _is_holdout_coord(lat, lon, tol_ft=45.0):
     with _MEMORY_LOCK:
         h_vals = list((HOLDOUT_CENSUS.get("buildings") or {}).values())
         ch_vals = list(((HOLDOUT_CENSUS.get("contactHoldout") or {}).get("buildings") or {}).values())
-    for hb in h_vals + ch_vals:
+    for hb in h_vals + ch_vals + _visual_building_entries():
         poly = hb.get("roofPolygon")
         if poly and len(poly) >= 3 and point_in_poly(lt, ln, poly):
             return True
@@ -700,7 +1321,7 @@ def _is_holdout_coord(lat, lon, tol_ft=45.0):
         if hc.get("lat") is not None and hc.get("lon") is not None:
             if _coord_distance_ft(lt, ln, float(hc["lat"]), float(hc["lon"])) <= tol_ft:
                 return True
-        for gu in (hb.get("groundTruthUnits") or []):
+        for gu in (hb.get("groundTruthUnits") or hb.get("groundTruth") or []):
             gc = gu.get("coordinates") or gu
             if gc.get("lat") is not None and gc.get("lon") is not None:
                 if _coord_distance_ft(lt, ln, float(gc["lat"]), float(gc["lon"])) <= 18.0:
@@ -712,10 +1333,11 @@ def _is_holdout_building(building_id=None, lat=None, lon=None):
     with _MEMORY_LOCK:
         hb_map = HOLDOUT_CENSUS.get("buildings") or {}
         ch_map = (HOLDOUT_CENSUS.get("contactHoldout") or {}).get("buildings") or {}
+        v_map = VISUAL_HOLDOUT.get("buildings") or {}
         if building_id:
             bid_s = str(building_id)
             raw_oid = bid_s[4:] if bid_s.startswith("osm-") else bid_s
-            for m in (hb_map, ch_map):
+            for m in (hb_map, ch_map, v_map):
                 if bid_s in m or raw_oid in m or f"osm-{raw_oid}" in m:
                     return True
                 for v in m.values():
@@ -11196,7 +11818,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key, X-Holdout-Admin-Token")
         if use_gz:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -11211,7 +11833,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key, X-Holdout-Admin-Token")
         if use_gz:
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
@@ -11268,7 +11890,7 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Gemini-Key, X-Groq-Key, X-OpenRouter-Key, X-Mistral-Key, X-Moondream-Key, X-Roboflow-Key, X-Roboflow-Model, X-Maps-Key, X-Mapillary-Key, X-Holdout-Admin-Token")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -11970,6 +12592,230 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"status": "error", "message": str(e)})
             return
 
+        if parsed.path.startswith("/api/visual-qa/") and parsed.path != "/api/visual-qa/status":
+            if not _is_authorized_holdout_admin(self.headers, self.client_address):
+                self._send_json(403, {"status": "error", "message": "Endpoints de Auditoría Visual requieren token admin o ejecución local directa."})
+                return
+
+        if parsed.path == "/api/visual-qa/lock":
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                if not bid:
+                    self._send_json(400, {"status": "error", "message": "buildingId es obligatorio"})
+                    return
+                if body.get("remove"):
+                    with _MEMORY_LOCK:
+                        removed = VISUAL_HOLDOUT.get("buildings", {}).pop(bid, None) is not None
+                        VISUAL_HOLDOUT["updatedAt"] = int(time.time())
+                    save_visual_holdout()
+                    self._send_json(200, {
+                        "status": "success", "buildingId": bid, "removed": removed,
+                        "buildingsCount": len(VISUAL_HOLDOUT.get("buildings") or {}),
+                    })
+                    return
+                gt = _visual_sanitize_gt(body.get("groundTruth"))
+                if not gt:
+                    self._send_json(400, {"status": "error", "message": "Se necesita al menos una etiqueta válida con coordenadas"})
+                    return
+                coords = body.get("coordinates") if isinstance(body.get("coordinates"), dict) else {}
+                clat, clon = _vqa_latlon(coords.get("lat")), _vqa_latlon(coords.get("lon"))
+                coords = {"lat": clat, "lon": clon}
+                reviews = body.get("reviews") if isinstance(body.get("reviews"), dict) else {}
+                r1 = str((reviews.get("first") or {}).get("by") or body.get("reviewer1") or "").strip()
+                r2 = str((reviews.get("second") or {}).get("by") or body.get("reviewer2") or "").strip()
+                clean, reasons, hits = _visual_bank_contamination(bid, coords, gt)
+                if len(r1) < 2 or len(r2) < 2 or r1.lower() == r2.lower():
+                    clean = False
+                    reasons.append("falta la doble revisión con dos personas distintas")
+                if reviews.get("agreement") is False:
+                    clean = False
+                    reasons.append("las dos revisiones no coinciden")
+                name = str(body.get("name") or "Azotea")
+                if "qa" in name.lower() or "qa" in bid.lower() or "prueba" in name.lower():
+                    clean = False
+                    reasons.append("registro marcado como QA/prueba")
+                snap = _visual_sanitize_snapshot(body.get("snapshot"))
+                with _MEMORY_LOCK:
+                    prev = VISUAL_HOLDOUT.get("buildings", {}).get(bid) or {}
+                    rec = dict(prev)
+                    rec.update({
+                        "buildingId": bid,
+                        "osm_id": body.get("osm_id") or prev.get("osm_id"),
+                        "name": name,
+                        "coordinates": coords,
+                        "roofPolygon": body.get("roofPolygon") if isinstance(body.get("roofPolygon"), list) and len(body.get("roofPolygon") or []) >= 3 else prev.get("roofPolygon"),
+                        "tileSource": str(body.get("tileSource") or prev.get("tileSource") or "sin-fuente")[:80],
+                        "captureDate": str(body.get("captureDate") or prev.get("captureDate") or "")[:20],
+                        "season": str(body.get("season") or prev.get("season") or "sin-estacion")[:40],
+                        "viewZoom": int(body.get("viewZoom") or prev.get("viewZoom") or 20),
+                        "canary": bool(body.get("canary", prev.get("canary", False))),
+                        "generation": int(body.get("generation") or prev.get("generation") or 1),
+                        "groundTruth": gt,
+                        "reviews": {
+                            "first": {"by": r1, "at": int(reviews.get("first", {}).get("at") or time.time())},
+                            "second": {"by": r2, "at": int(reviews.get("second", {}).get("at") or time.time())},
+                            "agreement": bool(reviews.get("agreement", True)),
+                        },
+                        "eligibility": {"clean": clean, "reasons": reasons, "hits": hits},
+                        "updatedAt": int(time.time()),
+                    })
+                    rec.setdefault("lockedAt", int(time.time()))
+                    rec["hardNegatives"] = list(prev.get("hardNegatives") or [])
+                    rec["snapshots"] = list(prev.get("snapshots") or [])
+                    if snap.get("units"):
+                        rec["snapshots"].append(snap)
+                        rec["snapshots"] = rec["snapshots"][-10:]
+                    VISUAL_HOLDOUT.setdefault("buildings", {})[bid] = rec
+                save_visual_holdout()
+                self._send_json(200, {
+                    "status": "success", "buildingId": bid, "eligible": clean,
+                    "reasons": reasons, "groundTruthCount": len(gt),
+                    "snapshotUnitsCount": len(snap.get("units") or []),
+                    "buildingsCount": len(VISUAL_HOLDOUT.get("buildings") or {}),
+                })
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/visual-qa/snapshot":
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                snap = _visual_sanitize_snapshot(body.get("snapshot"))
+                if not bid or not snap.get("units"):
+                    self._send_json(400, {"status": "error", "message": "buildingId y al menos un candidato son obligatorios"})
+                    return
+                with _MEMORY_LOCK:
+                    prev = VISUAL_HOLDOUT.get("buildings", {}).get(bid) or {}
+                    rec = dict(prev)
+                    rec.update({
+                        "buildingId": bid,
+                        "name": str(body.get("name") or prev.get("name") or "Azotea"),
+                        "coordinates": body.get("coordinates") or prev.get("coordinates") or {},
+                        "tileSource": str(body.get("tileSource") or prev.get("tileSource") or snap.get("tileSource") or "sin-fuente")[:80],
+                        "captureDate": str(body.get("captureDate") or prev.get("captureDate") or snap.get("captureDate") or "")[:20],
+                        "season": str(body.get("season") or prev.get("season") or snap.get("season") or "sin-estacion")[:40],
+                        "viewZoom": int(body.get("viewZoom") or snap.get("viewZoom") or 20),
+                        "generation": int(body.get("generation") or snap.get("generation") or 1),
+                        "updatedAt": int(time.time()),
+                    })
+                    rec.setdefault("eligibility", {"clean": False, "reasons": ["aún sin bloqueo/etiquetas"], "hits": {}})
+                    rec.setdefault("lockedAt", None)
+                    rec["groundTruth"] = list(prev.get("groundTruth") or [])
+                    rec["hardNegatives"] = list(prev.get("hardNegatives") or [])
+                    rec["snapshots"] = list(prev.get("snapshots") or []) + [snap]
+                    rec["snapshots"] = rec["snapshots"][-10:]
+                    VISUAL_HOLDOUT.setdefault("buildings", {})[bid] = rec
+                save_visual_holdout()
+                self._send_json(200, {
+                    "status": "success", "buildingId": bid,
+                    "snapshotUnitsCount": len(snap["units"]),
+                    "generation": rec["generation"],
+                    "totalSnapshots": len(rec["snapshots"]),
+                })
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/visual-qa/hard-negative":
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                if not bid:
+                    self._send_json(400, {"status": "error", "message": "buildingId es obligatorio"})
+                    return
+                raw_items = body.get("items") or []
+                items = []
+                for idx, raw in enumerate(raw_items[:100]):
+                    if not isinstance(raw, dict):
+                        continue
+                    lat, lon = _vqa_latlon(raw.get("lat")), _vqa_latlon(raw.get("lon"))
+                    if lat is None or lon is None:
+                        continue
+                    items.append({
+                        "id": str(raw.get("id") or f"hn-{idx + 1}-{int(time.time())}"),
+                        "lat": round(lat, 6), "lon": round(lon, 6),
+                        "class": _vqa_class(raw.get("class") or raw.get("equipmentClass")),
+                        "note": str(raw.get("note") or "")[:200],
+                        "viewZoom": int(body.get("viewZoom") or 20),
+                        "tileSource": str(body.get("tileSource") or "sin-fuente")[:80],
+                        "capturedAt": int(time.time()),
+                        "eligibleForPromotion": not _is_holdout_building(bid, lat, lon),
+                        "promoted": False,
+                    })
+                if not items:
+                    self._send_json(400, {"status": "error", "message": "No hay negativos válidos con coordenadas"})
+                    return
+                with _MEMORY_LOCK:
+                    prev = VISUAL_HOLDOUT.get("buildings", {}).get(bid) or {}
+                    rec = dict(prev)
+                    rec.setdefault("buildingId", bid)
+                    rec.setdefault("name", str(body.get("name") or "Azotea"))
+                    rec.setdefault("coordinates", body.get("coordinates") or {})
+                    rec.setdefault("eligibility", {"clean": False, "reasons": ["solo negativos duros"], "hits": {}})
+                    rec["hardNegatives"] = list(prev.get("hardNegatives") or []) + items
+                    rec["hardNegatives"] = rec["hardNegatives"][-500:]
+                    rec["updatedAt"] = int(time.time())
+                    VISUAL_HOLDOUT.setdefault("buildings", {})[bid] = rec
+                save_visual_holdout()
+                self._send_json(200, {
+                    "status": "success", "buildingId": bid,
+                    "addedCount": len(items),
+                    "promotionEligibleCount": sum(1 for x in items if x["eligibleForPromotion"]),
+                })
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/visual-qa/promote":
+            try:
+                promoted = 0
+                skipped = 0
+                with _MEMORY_LOCK:
+                    vh = VISUAL_HOLDOUT
+                    for _bid, rec in (vh.get("buildings") or {}).items():
+                        if not isinstance(rec, dict):
+                            continue
+                        for hn in (rec.get("hardNegatives") or []):
+                            if not isinstance(hn, dict) or hn.get("promoted") or not hn.get("eligibleForPromotion"):
+                                skipped += 1
+                                continue
+                            lat, lon = _vqa_latlon(hn.get("lat")), _vqa_latlon(hn.get("lon"))
+                            if lat is None or lon is None or _is_holdout_building(_bid, lat, lon):
+                                skipped += 1
+                                continue
+                            ok = record_active_learning_sample(
+                                lat, lon, length_ft=10.0, width_ft=6.0,
+                                label="negative", equipment_class=_vqa_class(hn.get("class")),
+                                count_as_session=False, defer_save=True, promote_golden=False,
+                            )
+                            if ok:
+                                hn["promoted"] = True
+                                hn["promotedAt"] = int(time.time())
+                                promoted += 1
+                            else:
+                                skipped += 1
+                    vh["updatedAt"] = int(time.time())
+                save_active_bank()
+                save_visual_holdout()
+                self._send_json(200, {
+                    "status": "success", "promotedCount": promoted, "skippedCount": skipped,
+                    "message": "Los negativos de azoteas limpias se exportaron al banco; los holdout visuales quedan aislados.",
+                })
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/visual-qa/canary":
+            try:
+                self._send_json(200, _compute_visual_canary())
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
         if parsed.path == "/api/active-learn/checkpoint":
             try:
                 _recalibrate_model_self_evolution("checkpoint")
@@ -12640,6 +13486,62 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/api/visual-qa/status":
+            _ensure_visual_schema()
+            with _MEMORY_LOCK:
+                vh = copy.deepcopy(VISUAL_HOLDOUT)
+                generation = int(((ACTIVE_BANK.get("self_evolution") or {}).get("generation") or 1))
+            builds = []
+            for bid, v in (vh.get("buildings") or {}).items():
+                if not isinstance(v, dict):
+                    continue
+                rev = v.get("reviews") or {}
+                builds.append({
+                    "buildingId": bid,
+                    "name": v.get("name"),
+                    "eligible": _visual_building_eligible(v),
+                    "reasons": ((v.get("eligibility") or {}).get("reasons") or []),
+                    "groundTruthCount": len(v.get("groundTruth") or []),
+                    "reviewCount": sum(1 for x in ((rev.get("first") or {}).get("by"), (rev.get("second") or {}).get("by")) if str(x or "").strip()),
+                    "snapshotCount": len(v.get("snapshots") or []),
+                    "hardNegativeCount": len(v.get("hardNegatives") or []),
+                    "canary": bool(v.get("canary")),
+                    "tileSource": v.get("tileSource"),
+                    "season": v.get("season"),
+                })
+            last_bm = vh.get("lastBenchmark") or {}
+            history = vh.get("canaryHistory") or []
+            self._send_json(200, {
+                "status": "success",
+                "version": vh.get("version"),
+                "count": len(builds),
+                "agreedCount": sum(1 for x in builds if x["eligible"]),
+                "canaryCount": sum(1 for x in builds if x["canary"] and x["eligible"]),
+                "hardNegativeCount": sum(x["hardNegativeCount"] for x in builds),
+                "generation": generation,
+                "minBuildingsForMetrics": int((vh.get("settings") or {}).get("minBuildingsForMetrics") or 10),
+                "buildings": builds,
+                "lastCanary": history[-1] if history else None,
+                "message": "Auditoría Visual: métricas externas separadas de las métricas internas del modelo.",
+            })
+            return
+
+        if parsed.path == "/api/visual-qa/benchmark":
+            try:
+                self._send_json(200, _compute_visual_benchmark())
+            except Exception as e:
+                traceback.print_exc()
+                self._send_json(500, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/visual-qa/export":
+            if not _is_authorized_holdout_admin(self.headers, self.client_address):
+                self._send_json(403, {"status": "error", "message": "La exportación requiere token admin o ejecución local directa."})
+                return
+            with _MEMORY_LOCK:
+                self._send_json(200, copy.deepcopy(VISUAL_HOLDOUT))
+            return
+
         if parsed.path == "/api/active-learn/stats":
             _get_al_matrices_and_meta()
             srv_keys = extract_ai_keys(include_maps=True)
@@ -12822,6 +13724,32 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "dsmEngine": "USGS 3DEP LiDAR 3D (Gratis)" if _HAS_LASPY else "CV 2D",
                     "roboflowModel": srv_keys.get("roboflow_model", "hvac-detection/1"),
                 }
+            visual_bm = _compute_visual_benchmark()
+            with _MEMORY_LOCK:
+                _vh_hist = (VISUAL_HOLDOUT.get("canaryHistory") or [])
+                _last_canary = _vh_hist[-1] if _vh_hist else None
+            stats_payload["visualHoldoutMetrics"] = {
+                "external": True,
+                "rankingBasis": "external_holdout_V1",
+                "estimatedCostUsd": 0,
+                "capacityMethod": None,
+                "isValid": visual_bm.get("isValid"),
+                "message": visual_bm.get("message"),
+                "evaluatedBuildings": visual_bm.get("evaluatedBuildings"),
+                "precisionPct": visual_bm.get("precisionPct"),
+                "recallPct": visual_bm.get("recallPct"),
+                "f1Pct": visual_bm.get("f1Pct"),
+                "precisionRangePct": visual_bm.get("precisionRangePct"),
+                "recallRangePct": visual_bm.get("recallRangePct"),
+                "precisionRangeText": visual_bm.get("precisionRangeText"),
+                "recallRangeText": visual_bm.get("recallRangeText"),
+                "detectionRecallPct": visual_bm.get("detectionRecallPct"),
+                "classificationPrecisionPct": visual_bm.get("classificationPrecisionPct"),
+                "thresholdsByView": visual_bm.get("thresholdsByView"),
+                "recommendedThreshold": visual_bm.get("recommendedThreshold"),
+                "needsCanary": (not _last_canary) or (not _last_canary.get("passed")) or int(_last_canary.get("generation") or 0) != int(visual_bm.get("generation") or 1),
+                "disclaimer": visual_bm.get("disclaimer"),
+            }
             self._send_json(200, stats_payload)
             return
 
