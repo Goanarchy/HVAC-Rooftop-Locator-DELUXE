@@ -1,7 +1,7 @@
 /**
  * Motor de Cálculo Fotogramétrico y Estimación de Tonelaje de RTUs
  * Mapea medidas reales en pies y metros (o dimensiones extraídas de satélite)
- * al rango térmico (BTU/h y Toneladas de Refrigeración), marcas probables y costos asociados.
+ * al rango térmico aproximado en Toneladas de Refrigeración, sin inferir marca, BTU puntual, ventiladores ni costos.
  */
 
 const RTUTonnageEngine = {
@@ -160,6 +160,8 @@ const RTUTonnageEngine = {
         measuredFootprint: null,
         probableFans: null,
         candidateBrands: [],
+        catalogCostRef: null,
+        annualPmCatalogRef: null,
         estimatedCostRange: null,
         annualPmEstimate: null
       };
@@ -197,7 +199,6 @@ const RTUTonnageEngine = {
     const minTons = Math.min(...overlapping.map(b => b.tonnage));
     const maxTons = Math.max(...overlapping.map(b => b.tonnage));
     const bracketOverlap = overlapping.length;
-    const midTons = (minTons + maxTons) / 2;
     const baseConf = dimensionsSource === 'manual_circle' ? 42 : 70;
     let derivedConf = baseConf - (bracketOverlap >= 2 ? 16 : 0) - (bracketOverlap >= 3 ? 12 : 0);
     if (areaSqFt < this.TONNAGE_BRACKETS[0].minSqFt || areaSqFt > this.TONNAGE_BRACKETS[this.TONNAGE_BRACKETS.length - 1].maxSqFt) {
@@ -210,10 +211,6 @@ const RTUTonnageEngine = {
 
     const fmtT = (t) => (Number.isInteger(t) ? String(t) : String(t));
     const rangeStr = minTons === maxTons ? `${fmtT(minTons)} TR` : `${fmtT(minTons)}–${fmtT(maxTons)} TR`;
-    const candidateBrands = this._inferCandidateBrands(l_ft, w_ft, midTons);
-    const repBracket = overlapping[Math.floor(overlapping.length / 2)];
-    const costMin = Math.min(...overlapping.map(b => b.costRangeInstalled[0]));
-    const costMax = Math.max(...overlapping.map(b => b.costRangeInstalled[1]));
 
     return {
       minTons,
@@ -227,7 +224,7 @@ const RTUTonnageEngine = {
       dimensionsSource,
       measuredAtIso,
       rangeText: `${rangeStr} · por huella · pendiente de placa`,
-      btuRating: repBracket.btu,
+      btuRating: null,
       measuredFootprint: {
         lengthFt: parseFloat(l_ft.toFixed(1)),
         widthFt: parseFloat(w_ft.toFixed(1)),
@@ -237,123 +234,13 @@ const RTUTonnageEngine = {
         areaM2: parseFloat(areaM2.toFixed(1)),
         aspectRatio: parseFloat(aspectRatio.toFixed(2))
       },
-      probableFans: repBracket.fans,
-      candidateBrands: candidateBrands,
-      catalogCostRef: [costMin, costMax],
-      annualPmCatalogRef: repBracket.annualPmCost,
-      estimatedCostRange: [costMin, costMax],
-      annualPmEstimate: repBracket.annualPmCost
+      probableFans: null,
+      candidateBrands: [],
+      catalogCostRef: null,
+      annualPmCatalogRef: null,
+      estimatedCostRange: null,
+      annualPmEstimate: null
     };
-  },
-
-  /**
-   * Infiere qué marcas OEM (Daikin, Carrier, Lennox, AAON, YORK, Trane) son compatibles por geometría real cenital
-   */
-  _inferCandidateBrands(l_ft, w_ft, tonnage) {
-    const candidates = [];
-    const aspectRatio = l_ft / Math.max(0.5, w_ft);
-    const lIn = l_ft * 12;
-    const wIn = w_ft * 12;
-
-    // Daikin Rebel DPS: proporción notablemente compacta/cuadrada (87x85" o 107x97")
-    if (wIn >= 74 && aspectRatio <= 1.32 && tonnage <= 25) {
-      candidates.push({
-        brand: "Daikin",
-        series: "Rebel DPS (Chasis Cuadrado)",
-        confidence: 86,
-        reason: `Gabinete ancho casi cuadrado (${lIn.toFixed(0)}×${wIn.toFixed(0)}", AR ${aspectRatio.toFixed(2)}x) típico de Daikin Rebel`
-      });
-    } else if (tonnage >= 3 && tonnage <= 15) {
-      candidates.push({
-        brand: "Daikin",
-        series: "DSC / DPG Comercial",
-        confidence: 77,
-        reason: "Chasis rectangular estándar de alto albedo RAL 9002"
-      });
-    } else if (tonnage >= 20) {
-      candidates.push({
-        brand: "Daikin",
-        series: "RoofPak / Rebel DPS",
-        confidence: 78,
-        reason: "Plataforma modular blanca/gris claro de alta capacidad"
-      });
-    }
-
-    // AAON: gabinetes notablemente anchos (w >= 76-80" desde 10T, doble pared)
-    if (wIn >= 74 && tonnage >= 10) {
-      candidates.push({
-        brand: "AAON",
-        series: "RN Series (Doble Pared)",
-        confidence: 84,
-        reason: `Ancho extendido (${w_ft.toFixed(1)} ft) con pasillo central y aluminio/poliuretano`
-      });
-    } else if (tonnage <= 6) {
-      candidates.push({
-        brand: "AAON",
-        series: "RQ Series",
-        confidence: 76,
-        reason: "Chasis compacto de aluminio estucado / gris claro"
-      });
-    }
-
-    // Trane Precedent / Voyager / IntelliPak
-    if (tonnage <= 10) {
-      candidates.push({
-        brand: "Trane",
-        series: "Precedent",
-        confidence: 83,
-        reason: "Huella 1-2 fans y acabado gris pizarra RAL 7005"
-      });
-    } else if (tonnage <= 25) {
-      candidates.push({
-        brand: "Trane",
-        series: "Voyager Commercial",
-        confidence: 84,
-        reason: "Gabinete mediano-grande de bordillo estándar Voyager"
-      });
-    } else {
-      candidates.push({
-        brand: "Trane",
-        series: "IntelliPak",
-        confidence: 82,
-        reason: "Chasis aplicado pesado 30-50+ TR"
-      });
-    }
-
-    // Carrier WeatherMaster / WeatherSeries
-    if (tonnage <= 25) {
-      candidates.push({
-        brand: "Carrier",
-        series: "WeatherMaster 48HC",
-        confidence: 84,
-        reason: "Huella clásica 48HC compatible con bordillos comerciales estándar"
-      });
-    } else {
-      candidates.push({
-        brand: "Carrier",
-        series: "WeatherSeries 48/50PG",
-        confidence: 81,
-        reason: "Configuración matricial 2×2 / 2×3 de alta capacidad"
-      });
-    }
-
-    // Lennox Landmark / Energence / Model L
-    candidates.push({
-      brand: "Lennox",
-      series: tonnage >= 15 ? "Energence / Model L" : "Landmark KGA/KCA",
-      confidence: 80,
-      reason: "Chasis compatible en peso/bordillo con acabado almendra o platino"
-    });
-
-    // YORK Predator / Sun Choice / Sun Premier
-    candidates.push({
-      brand: "YORK",
-      series: tonnage >= 30 ? "Sun Premier" : (tonnage >= 15 ? "Sun Choice" : "Predator ZF/ZR"),
-      confidence: 79,
-      reason: "Panel superior con nervaduras en X (cross-breaks) y compatibilidad Sunline"
-    });
-
-    return candidates.sort((a, b) => b.confidence - a.confidence);
   },
 
   /**

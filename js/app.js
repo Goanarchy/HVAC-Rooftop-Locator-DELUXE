@@ -1270,7 +1270,6 @@ const HVACApp = {
         const capMethod = hasDims ? 'N2' : 'N4';
         const capStatus = hasDims ? 'estimated' : 'unknown';
         const capConf = capEst ? capEst.confidence : 0;
-        const capCands = capEst && capEst.candidateBrands ? capEst.candidateBrands.slice(0, 3) : [];
         const fmtT = (t) => (Number.isInteger(t) ? String(t) : String(t));
         const rngTxt = (capEst && capEst.minTons != null)
           ? `${capEst.minTons === capEst.maxTons ? fmtT(capEst.minTons) : `${fmtT(capEst.minTons)}–${fmtT(capEst.maxTons)}`} TR · por huella · pendiente de placa`
@@ -1280,9 +1279,9 @@ const HVACApp = {
           equipmentClass: "rtu_package",
           confirmed: true,
           label: `${idLbl} (Confirmada vía Captcha del Edificio)`,
-          brand: capCands.length >= 2 ? `Compatible: ${capCands[0].brand} / ${capCands[1].brand}` : "Confirmada (Por verificar placa)",
-          modelSeries: capCands.length ? `Chasis ref. (${capCands[0].series})` : "Chasis comercial",
-          topBrandMatches: capCands.map(c => ({ brand: c.brand, series: c.series, similarityPct: c.confidence, reasons: [c.reason] })),
+          brand: "No requerido (solo rango)",
+          modelSeries: "Sin marca inferida",
+          topBrandMatches: [],
           capacityMethod: capMethod,
           capacityStatus: capStatus,
           capacityConfidence: capConf,
@@ -1292,10 +1291,10 @@ const HVACApp = {
           dimensions: { lengthFt: lFt, widthFt: wFt, heightFt: null, areaSqFt: hasDims ? Math.round(lFt * wFt) : null },
           heightSource: "Por medir",
           circleRadiusFt: hasDims ? Math.max(4.5, Math.min(13.0, Math.hypot(lFt, wFt) * 0.55)) : 6.0,
-          fanCount: it.z21Fans || (capEst ? capEst.probableFans : null),
+          fanCount: it.z21Fans || null,
           fansDetectedVisually: it.z21Fans || 0,
           fanCountSource: it.z21Fans ? "Detectados en Z21" : "Pendiente",
-          fanLayout: (it.z21Fans || (capEst && capEst.probableFans)) ? `${it.z21Fans || capEst.probableFans} Ventilador(es)` : "Pendiente de inspección",
+          fanLayout: it.z21Fans ? `${it.z21Fans} ventilador(es) detectados en Z21` : "Pendiente de inspección",
           refrigerant: "Por confirmar en placa",
           ageRangeEst: "Por confirmar en placa",
           ageYears: null,
@@ -1876,15 +1875,6 @@ const HVACApp = {
     }
 
     const dims = u.dimensions || {};
-    const topMatches = Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [];
-    const oemPills = topMatches.length
-      ? topMatches.slice(0, 3).map((m, idx) => `
-          <span class="text-[9px] px-1.5 py-0.5 rounded ${idx === 0 ? 'bg-cyan-950/80 text-cyan-200 border border-cyan-600/50' : 'bg-slate-800/90 text-slate-300 border border-slate-700/70'} font-semibold"
-                title="${(m.reasons || []).join(' • ')}">
-            ${idx + 1}. ${m.brand} ${m.similarityPct}%${m.modelCode ? ` (${m.modelCode})` : ''}
-          </span>
-        `).join('')
-      : '';
     const uc = this.getUnitCapacityInfo(u);
     const capTxt = uc.text;
     const htTxt = dims.heightFt != null ? ` × ${dims.heightFt}'H` : '';
@@ -1899,14 +1889,12 @@ const HVACApp = {
           <div>
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-mono font-bold text-white text-xs">${u.id}</span>
-              <span class="text-xs text-slate-200 font-semibold">${u.brand || 'Compatible 6 OEM'}</span>
+              <span class="text-[10px] text-slate-400 font-semibold">Solo rango aproximado · sin marca inferida</span>
             </div>
-            <div class="text-[10px] text-slate-400 mt-0.5">${u.modelSeries || 'Clasificación por geometría y vista cenital'} · <span class="font-mono text-cyan-300">${uc.method} (${uc.status} · ${uc.confidence}%)</span></div>
+            <div class="text-[10px] text-slate-400 mt-0.5"><span class="font-mono text-cyan-300">${uc.method} (${uc.status} · ${uc.confidence}%)</span></div>
           </div>
           <span class="font-mono tabular-nums font-extrabold text-[11px] px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 whitespace-nowrap">${capTxt}</span>
         </div>
-
-        ${oemPills ? `<div class="mt-1.5 flex items-center gap-1 flex-wrap">${oemPills}</div>` : ''}
 
         <div class="text-[10px] text-slate-300/90 mt-1.5 px-2 py-1 rounded bg-slate-900/70 border border-slate-800/90">
           <span class="text-slate-400">Aspecto cenital Z21:</span> ${visFinishTxt}${rustNote}
@@ -1928,12 +1916,12 @@ const HVACApp = {
             <span class="text-slate-300 font-mono tabular-nums">${(dims.lengthFt != null && dims.widthFt != null) ? `${dims.lengthFt}'×${dims.widthFt}'${htTxt} (${dims.areaSqFt || Math.round(dims.lengthFt * dims.widthFt)} ft²)` : 'Sin medir'}</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Ventiladores (Vista Arriba):</span>
-            <span class="text-slate-300">${u.fanLayout || (u.fanCount != null ? `${u.fanCount} vent.` : 'Pendiente')}</span>
+            <span class="text-slate-500 block">Rango de capacidad:</span>
+            <span class="text-slate-300">${uc.text}</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Refrig. / Similitud OEM:</span>
-            <span class="text-slate-300">${u.refrigerant || 'Confirmar placa'}${u.externalRefScore ? ` • ${u.externalRefScore}%` : ''}</span>
+            <span class="text-slate-500 block">Refrigerante (placa):</span>
+            <span class="text-slate-300">${u.refrigerant || 'Confirmar placa'}</span>
           </div>
           <div>
             <span class="text-slate-500 block">Costo Reemplazo (Solo N0/N1):</span>

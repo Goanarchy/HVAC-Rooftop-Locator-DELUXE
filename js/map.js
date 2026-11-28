@@ -762,10 +762,10 @@ const HVACMapManager = {
         equipmentClass: u.equipmentClass || 'rtu_package',
         confirmed: !!u.confirmed,
         label: `${u.id} (${u.lengthFt}' × ${u.widthFt}', ${fanCount}F)`,
-        brand: u.candidateBrand || 'Compatible (Ver similitud)',
-        modelSeries: u.candidateModel || 'Confirmar en placa',
-        brandConfidenceStatus: u.brandConfidenceStatus || 'multi_brand_tie',
-        topBrandMatches: Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [],
+        brand: 'No requerido (solo rango)',
+        modelSeries: 'Sin marca inferida',
+        brandConfidenceStatus: 'not_used',
+        topBrandMatches: [],
         capacityMethod: u.capacityMethod || (u.lengthFt > 0 && u.widthFt > 0 ? 'N2' : 'N4'),
         capacityStatus: u.capacityStatus || (u.lengthFt > 0 && u.widthFt > 0 ? 'estimated' : 'unknown'),
         capacityConfidence: Number.isFinite(Number(u.capacityConfidence)) ? Number(u.capacityConfidence) : (Number.isFinite(Number(u.confidence)) ? Number(u.confidence) : 0),
@@ -940,20 +940,10 @@ const HVACMapManager = {
   _buildUnitPopupHtml(u) {
     const isConfirmed = !!u.confirmed;
     const dims = u.dimensions || {};
-    const topMatches = Array.isArray(u.topBrandMatches) ? u.topBrandMatches : [];
-    const matchesLine = topMatches.length
-      ? `<strong>Similitud 6 OEM:</strong> ${topMatches.map(m => `${m.brand} ${m.similarityPct}%`).join(' • ')}<br>`
-      : '';
     const finishLine = u.surfaceFinish
       ? `<strong>Acabado Cenital:</strong> ${u.surfaceFinish}<br>`
       : '';
     const heightStr = dims.heightFt != null ? ` × ${dims.heightFt}' H (${u.heightSource || 'Est.'})` : '';
-    const fansVisTxt = (u.fansDetectedVisually != null && u.fansDetectedVisually === 0)
-      ? `0 visibles en Z21 (${u.fanCount || 1} est. por huella)`
-      : `${u.fansDetectedVisually ?? u.fanCount ?? 1} visibles en Z21 (${u.fanGridObserved || u.fanLayout || 'Estándar'})`;
-    const refLine = u.externalRefScore
-      ? `<strong>Similitud Máxima:</strong> ${u.externalRefScore}% • ${u.esriPersistence ? 'Dual-Source Esri' : 'Z21'}<br>`
-      : '';
     const aiLine = u.aiConsensus
       ? `<strong>Consenso IA:</strong> <span style="color:#059669; font-weight:bold;">${u.aiConsensus}</span><br>`
       : '';
@@ -977,20 +967,18 @@ const HVACMapManager = {
     return `
       <div style="font-family: sans-serif; min-width: 245px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
-          <strong style="color: #0f172a; font-size: 13px;">${u.id}: ${u.brand || 'RTU'}</strong>
+          <strong style="color: #0f172a; font-size: 13px;">${u.id}: RTU · solo rango</strong>
           <span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: ${isConfirmed ? '#dcfce7' : '#e0f2fe'}; color: ${isConfirmed ? '#166534' : '#0369a1'};">
             ${isConfirmed ? '✓ Confirmada • ' : ''}${uCapLabel}
           </span>
         </div>
         <div style="font-size: 11px; color: #475569; margin-bottom: 6px; line-height: 1.4;">
-          <strong>Chasis / Serie Ref.:</strong> ${u.modelSeries || 'Comercial'} (${uMethod})<br>
-          ${matchesLine}
+          <strong>Método:</strong> ${uMethod} · rango aproximado, sin marca inferida<br>
           ${finishLine}
           <strong>Dimensiones:</strong> ${dims.lengthFt != null ? `${dims.lengthFt}' L × ${dims.widthFt}' W${heightStr} (${dims.areaSqFt || 0} sq ft)` : 'Sin medir'}<br>
-          <strong>Ventiladores:</strong> ${fansVisTxt}<br>
-          <strong>Edad / Refrig. Est.:</strong> ${u.ageRangeEst || 'Confirmar placa'} • ${u.refrigerant || 'Confirmar placa'}<br>
+          <strong>Edad / Refrigerante:</strong> ${u.ageRangeEst || 'Confirmar placa'} • ${u.refrigerant || 'Confirmar placa'}<br>
           <strong>Coord:</strong> ${latStr}, ${lonStr}<br>
-          ${refLine}${aiLine}${sotaLine}
+          ${aiLine}${sotaLine}
           <strong>Confianza Capacidad:</strong> ${Number.isFinite(Number(u.capacityConfidence ?? u.confidence)) ? `${u.capacityConfidence ?? u.confidence}%` : 'Pendiente'}
         </div>
         <div style="border-top: 1px solid #e2e8f0; padding-top: 6px; display: flex; justify-content: space-between; font-size: 11px;">
@@ -1482,13 +1470,11 @@ const HVACMapManager = {
         const midLon = (p1.lng + p2.lng) / 2;
 
         const capRangeTxt = estimate.rangeText || 'Sin medir · pendiente de placa';
-        const fansTxt = estimate.probableFans != null ? `${estimate.probableFans} Ventilador(es) • ` : '';
-        const btuTxt = estimate.btuRating ? ` (~${Math.round(estimate.btuRating / 1000)}k BTU est.)` : '';
         const badgeHtml = `
           <div style="background: #0f172a; border: 1px solid #10b981; color: #fff; padding: 6px 10px; border-radius: 6px; font-size: 11px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.6);">
             📏 <strong>${measuredFt.toFixed(1)} ft</strong> (${distance.distanceMeters.toFixed(1)} m)<br>
-            <span style="color: #34d399; font-weight: bold;">⚡ Rango N2: ${capRangeTxt}${btuTxt}</span><br>
-            <span style="color: #94a3b8; font-size: 9px;">${fansTxt}Dinero solo tras placa OEM (N0/N1)</span>
+            <span style="color: #34d399; font-weight: bold;">⚡ Rango N2: ${capRangeTxt}</span><br>
+            <span style="color: #94a3b8; font-size: 9px;">Dinero solo tras placa OEM (N0/N1)</span>
           </div>
         `;
 
@@ -1569,9 +1555,9 @@ const HVACMapManager = {
       equipmentClass: "rtu_package",
       confirmed: true,
       label: `${idLabel} (Círculo Confirmado Manual)`,
-      brand: "Pendiente identificar placa",
-      modelSeries: "Sin medir (requiere medida L×W o placa)",
-      brandConfidenceStatus: "manual_circle",
+      brand: "No requerido (solo rango)",
+      modelSeries: "Sin marca inferida",
+      brandConfidenceStatus: "not_used",
       topBrandMatches: [],
       capacityMethod: "N4",
       capacityStatus: "unknown",

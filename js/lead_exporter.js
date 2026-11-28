@@ -324,11 +324,9 @@ const HVACLeadExporter = {
             <tr>
               <th>ID</th>
               <th>Zona / Servicio</th>
-              <th>Marca y Serie</th>
               <th>Capacidad / Rango TR</th>
               <th>Método / Estado</th>
-              <th>Ventiladores</th>
-              <th>Refrigerante</th>
+              <th>Refrigerante (placa)</th>
               <th>Edad / Estado</th>
               <th>Costo Reemplazo</th>
             </tr>
@@ -340,10 +338,8 @@ const HVACLeadExporter = {
               <tr>
                 <td><strong>${u.id}</strong></td>
                 <td>${u.label}</td>
-                <td>${u.brand} ${u.modelSeries}</td>
                 <td><strong>${uc.rango}</strong></td>
                 <td>${uc.method} • ${uc.status} (${uc.confidence}%)</td>
-                <td>${u.fanCount != null ? u.fanCount : 'Pendiente'} (${u.fanLayout || 'Confirmar'})</td>
                 <td>${u.refrigerant}</td>
                 <td>
                   <span class="badge ${(u.conditionTier || '').includes('Tier 4') ? 'badge-critical' : ((u.conditionTier || '').includes('Tier 3') ? 'badge-aged' : 'badge-ok')}">
