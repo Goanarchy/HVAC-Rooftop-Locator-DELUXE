@@ -9260,7 +9260,7 @@
     "osm_id": 460182296,
     "name": "Edificio Comercial #460182296",
     "badge": "Inmueble Comercial",
-    "address": "Somerset Corridor",
+    "address": "400 PIERCE ST",
     "coordinates": {
       "lat": 40.535618,
       "lon": -74.545275
@@ -9358,7 +9358,12 @@
       ],
       "streetPhotosCount": 0,
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.535618,-74.545275",
-      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner"
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "400 PIERCE ST",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -10256,7 +10261,39 @@
     "rejectedCount": 0,
     "pendingCount": 6,
     "auditStatus": "saved",
-    "updatedAt": 1795821115
+    "updatedAt": 1795914576,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795914576,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.535618,-74.545275&layer=c&cbll=40.535618,-74.545275"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 21 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T23:11:55Z \u00b7 Capacidad: \u2265477.5\u2013520 TR (21 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795914576
+    }
   },
   "osm-204460736": {
     "buildingId": "osm-204460736",
