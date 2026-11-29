@@ -1,12 +1,19 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.4-circle-delete`, borrado exacto y actualización fluida de círculos)<br>
-**Versión:** `1.5.4-circle-delete` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.5-compact-panels`, paneles compactos y etapas del edificio)<br>
+**Versión:** `1.5.5-compact-panels` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interacción v1.5.5] Panel de métricas compacto, menú derecho ágil y etapas ordenadas (2026-11-28)
+- **Problema**: el bloque «📈 Mejora Continua & Hit Rate Real» ocupaba demasiada altura en la cabecera del panel derecho y tapaba contenido del edificio; además, los filtros izquierdos mezclaban etapas del edificio con categorías geográficas/tipo de inmueble.
+- **Métricas plegables**: el bloque pasa a una barra de 35 px con `📈 HIT RATE REAL`, porcentaje y barra de progreso. Al pulsarla se abre un cuadro flotante con `ML OOF`, `Captcha Hit`, `Campo`, `Rechazo F.P.`, `Holdout` y `Contacto Holdout`; se cierra con ✕, clic fuera o `Esc`. Sigue leyendo los mismos datos de `recognitionMetrics`; no cambia umbrales ni entrenamiento.
+- **Menú derecho práctico**: la cabecera del drawer añade accesos directos a `🧾 Flujo`, `📊 Capacidad`, `📇 Contacto`, `❄️ Equipos` y `📑 Exportar`, con desplazamiento dentro del drawer en PC y `scrollIntoView` en móvil. Se añadieron `id` estables a esas secciones.
+- **Etapas primero**: los chips izquierdos quedan en `Todos`, `🆕 Sin Revisar`, `🔧 En trabajo`, `✅ Procesados 3/3` (tercera y cuarta opción respectivamente); se eliminan `💾 Guardados`, `✅ Conteos confirmados` y las categorías `Zona Industrial / Colegios / Iglesias / Salones / Comercial / Oficinas`. «📁 Mis estudios · etapas del edificio» ordena Cola/Sin revisar → En trabajo → Procesados. El botón «📋 Cola de trabajo» mantiene su filtro interno `queue`.
+- **Verificación `TEST: PASS`**: `node --check js/app.js` y `py_compile server.py` correctos; `/api/health` local y público en `1.5.5-compact-panels`. CDP en PC 1440×900 y emulación móvil Pixel 9 Pro XL 448×771/DPR 2.25 con `js/app.js?v=3.25`: barra de 35 px, sin panel antiguo en la cabecera; popup abre con `ML OOF`/`Holdout`, cierre visible y root eliminado; navegación rápida presente (PC `scrollTop` 0→1864, móvil `window.scrollY` 0→2340); chips en orden y posiciones 3/4; `workCount 43`, `processedCount 0`; `workPanelTitles` en orden etapas; 0 errores y 0 alertas; 0 POST nuevos. Sin cambios en detección, Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos de `data/`.
 
 ### [Interacción v1.5.4] Borrado exacto de círculos y actualización fluida (2026-11-28)
 - **Causa raíz**: 18 de 43 auditorías guardadas tienen IDs repetidos (`RTU-xx` dos o más veces). Como `deleteMistakenRTU()`/`rejectFalsePositiveRTU()` buscaban solo por id, al pulsar ✕/🗑 se borraban todas las unidades con ese id del resumen pero `_unitLayers` (indexado por id) solo removía una capa: quedaban círculos huérfanos que parecían “bloqueados”. Además, el lock `${b.id}::${unitId}` impedía actuar sobre otro círculo con el mismo id mientras el primero estaba en vuelo.
