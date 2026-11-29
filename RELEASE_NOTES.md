@@ -1,12 +1,19 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.3-api-resilience`, conexión real y calibración viva de las APIs)<br>
-**Versión:** `1.5.3-api-resilience` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.4-circle-delete`, borrado exacto y actualización fluida de círculos)<br>
+**Versión:** `1.5.4-circle-delete` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interacción v1.5.4] Borrado exacto de círculos y actualización fluida (2026-11-28)
+- **Causa raíz**: 18 de 43 auditorías guardadas tienen IDs repetidos (`RTU-xx` dos o más veces). Como `deleteMistakenRTU()`/`rejectFalsePositiveRTU()` buscaban solo por id, al pulsar ✕/🗑 se borraban todas las unidades con ese id del resumen pero `_unitLayers` (indexado por id) solo removía una capa: quedaban círculos huérfanos que parecían “bloqueados”. Además, el lock `${b.id}::${unitId}` impedía actuar sobre otro círculo con el mismo id mientras el primero estaba en vuelo.
+- **Identidad exacta**: `HVACMapManager.unitLocator()` (`lat,lon` a 6 decimales) y `unitKey()` (`id@lat,lon`) identifican cada círculo. Los botones del popup, del control inline, de las tarjetas del drawer y de los círculos de aprendizaje pasan ese localizador; `focusUnitById()` también lo acepta para acercar el círculo correcto.
+- **Borrado correcto**: `deleteRTUUnit()` usa `splice()` del índice localizado (ya no `filter` masivo) y `removeUnitLayerInPlace()` quita solo las capas de ese círculo; si no las encuentra, hace un repintado de respaldo. Los marcadores auxiliares usan `_auxLayers` y se eliminan in-place, sin reconstruir toda la azotea. Los locks ahora son `${b.id}::${unitId}::${localizador}`, así dos círculos con el mismo id ya no se bloquean entre sí.
+- **Fluidez**: `confirmRTUUnit` ya no llama a `renderProspectDrawer()` de forma sincrónica; drawer, lista y stats se agrupan en un único `_scheduleUnitUiRefresh()` en el siguiente frame. El borrado visual sigue siendo inmediato (<5 ms) y no espera a `/api/active-learn/delete`.
+- **Verificación `TEST: PASS`**: `node --check js/app.js` y `node --check js/map.js` correctos; CDP en PC 1440×900 y Pixel 9 Pro XL (448×771, DPR 2.25) con 3 RTUs con el mismo id y 2 marcadores auxiliares: borrar el del medio deja exactamente los otros dos, `_unitLayers.size` baja de 3 a 2 y `_drawUnitCirclesOnMap` no se llama (0 repintados completos); borrar el auxiliar deja 1 y tampoco repinta. Dos acciones simultáneas sobre ids repetidos con `fetch` de IA retardado ambas completan. Medida aislada con 60 círculos: borrado in-place `0,9 ms` en PC y `0,7 ms` en móvil, frente a `9,7 ms`/`22,2 ms` del repintado completo que antes se disparaba. 0 errores y 0 alertas. Sin cambios en detección, umbrales, holdout, LiDAR, dinero/PM ni archivos de `data/`.
 
 ### [APIs v1.5.3] Conexión real, calibración viva y resiliencia ante límites (2026-11-28)
 - **Conexión segura**: se conectó a las 7 integraciones desde el servidor local (`POST /api/test-ai-keys` y `/api/optimize-ai-configs` sobre `127.0.0.1:8089`), usando la bóveda del servidor. El navegador nunca recibió llaves; la telemetría pública sigue mostrando solo máscaras (`••••bBtg`, `••••CGDe`, `••••cf35`, `••••PNzw`, `••••OktU`, `••••1n29`) y `Pública $0`.
