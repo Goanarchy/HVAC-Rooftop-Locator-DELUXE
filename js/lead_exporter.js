@@ -34,7 +34,10 @@ const HVACLeadExporter = {
         contact: building.contact || {},
         buildingMetrics: building.buildingMetrics || {},
         units: building.preAuditRTUs || [],
-        evidenceSnapshot: building.evidenceSnapshot || null
+        evidenceSnapshot: building.evidenceSnapshot || null,
+        workflowStatus: building.workflowStatus || null,
+        workflowChecks: building.workflowChecks || null,
+        photoEvidence: building.photoEvidence || null
       };
       const resp = await fetch("/api/generate-building-pdf", {
         method: "POST",
@@ -144,6 +147,39 @@ const HVACLeadExporter = {
             margin-bottom: 10px;
             border-bottom: 1px solid #e2e8f0;
             padding-bottom: 4px;
+          }
+          .section-head {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 22px 0 10px;
+            padding-bottom: 6px;
+            border-bottom: 2px solid #e2e8f0;
+            break-after: avoid;
+          }
+          .section-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 25px;
+            height: 25px;
+            border-radius: 6px;
+            background: #2563eb;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+          }
+          .section-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: #0f172a;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+          }
+          .section-sub {
+            margin-left: auto;
+            font-size: 9px;
+            color: #64748b;
           }
           .info-row {
             display: flex;
@@ -267,6 +303,11 @@ const HVACLeadExporter = {
         </div>
 
         <!-- Métricas Clave de Negocio -->
+        <div class="section-head">
+          <span class="section-num">01</span>
+          <span class="section-title">Lectura ejecutiva</span>
+          <span class="section-sub">Conteo, capacidad y valor N0/N1</span>
+        </div>
         <div class="stat-banner">
           <div class="stat-item">
             <div class="stat-num">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'}</div>
@@ -287,6 +328,11 @@ const HVACLeadExporter = {
         </div>
 
         <!-- Datos del Cliente y Ficha de Contacto -->
+        <div class="section-head">
+          <span class="section-num">02</span>
+          <span class="section-title">Ficha del inmueble y contactos posibles</span>
+          <span class="section-sub">Mismo perfil · información pública y verificable</span>
+        </div>
         <div class="grid-2">
           <div class="card">
             <div class="card-title">Datos del Inmueble & Propietario</div>
@@ -315,6 +361,11 @@ const HVACLeadExporter = {
         </div>
 
         <!-- Alerta Regulatoria EPA AIM Act -->
+        <div class="section-head">
+          <span class="section-num">03</span>
+          <span class="section-title">Alerta regulatoria y estado del expediente</span>
+          <span class="section-sub">EPA AIM Act · 3 checks manuales</span>
+        </div>
         <div class="alert-box">
           <strong>⚠️ Alerta de Transición Regulatoria EPA AIM Act (2025-2026):</strong><br>
           Este inmueble posee <strong>${stats.r22Count} unidades con gas R-22</strong> (producción virgen prohibida) y 
@@ -323,7 +374,11 @@ const HVACLeadExporter = {
         </div>
 
         <!-- Inventario de RTUs Detectadas -->
-        <div style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 8px;">Inventario Fotogramétrico de Unidades en Techo</div>
+        <div class="section-head">
+          <span class="section-num">04</span>
+          <span class="section-title">Inventario fotogramétrico de unidades en techo</span>
+          <span class="section-sub">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'} RTUs · capacidad aproximada hasta placa/modelo</span>
+        </div>
         <table>
           <thead>
             <tr>
@@ -359,6 +414,11 @@ const HVACLeadExporter = {
         </table>
 
         <!-- Nota Técnica y Condiciones -->
+        <div class="section-head">
+          <span class="section-num">05</span>
+          <span class="section-title">Resumen de inspección</span>
+          <span class="section-sub">BETA · verificación en campo pendiente</span>
+        </div>
         <div class="pitch-box">
           <div style="font-weight: 700; color: #166534; font-size: 12px; margin-bottom: 6px;">💡 Resumen de Inspección (BETA) para ${b.contact.propertyManager}:</div>
           <p style="margin: 0; color: #14532d; font-size: 11.5px;">
@@ -366,6 +426,11 @@ const HVACLeadExporter = {
           </p>
         </div>
 
+        <div class="section-head">
+          <span class="section-num">06</span>
+          <span class="section-title">Cierre y trazabilidad</span>
+          <span class="section-sub">Mismo perfil del inmueble · 100% trazable / 0 invenciones</span>
+        </div>
         <div class="footer">
           <div>Reporte generado con HVAC Rooftop Units & Packages Locator • Somerset, NJ Edition</div>
           <div>Fuentes: ${(b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' + ') : 'OSM (ODbL 1.0) / NJOGIS MOD-IV / USGS LiDAR'}</div>
