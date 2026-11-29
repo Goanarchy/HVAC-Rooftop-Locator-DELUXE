@@ -124,7 +124,7 @@ const HVACApp = {
           roofPolygon: au.roofPolygon || null,
           roofPartsPolygons: au.roofPartsPolygons || null,
           innerPolygons: au.innerPolygons || [],
-          contact: au.contact || {},
+          contact: { ...(au.contact || {}), outreachContacts: this._normalizeOutreachContacts((au.contact || {}).outreachContacts) },
           buildingMetrics: au.buildingMetrics || { totalSqFt: 25000, roofSqFt: 20000, roofMembrane: 'Cubierta Auditada' },
           hvacSummary: au.hvacSummary || { totalUnits: mergedUnits.length, totalTonnage: 0, estimatedPipelineValue: 0, annualMaintenanceContractEst: 0 },
           preAuditRTUs: mergedUnits
@@ -134,7 +134,12 @@ const HVACApp = {
         if (mergedUnits.length > 0 || (au.confirmedUnits && au.confirmedUnits.length === 0 && au.auditStatus === 'saved')) {
           b.preAuditRTUs = mergedUnits;
         }
-        if (au.contact) b.contact = { ...b.contact, ...au.contact };
+        if (au.contact) {
+          b.contact = { ...b.contact, ...au.contact };
+          if (au.contact.outreachContacts !== undefined) {
+            b.contact.outreachContacts = this._normalizeOutreachContacts(au.contact.outreachContacts);
+          }
+        }
         if (au.hvacSummary) b.hvacSummary = { ...b.hvacSummary, ...au.hvacSummary, pendingCVScan: false };
         if (au.roofPolygon) b.roofPolygon = au.roofPolygon;
         if (au.roofPartsPolygons) b.roofPartsPolygons = au.roofPartsPolygons;
@@ -215,6 +220,92 @@ const HVACApp = {
     });
     const street = String(src.streetViewUrl || '').trim();
     return { photos: photos.slice(0, 24), streetViewUrl: /^https?:\/\//i.test(street) ? street : '' };
+  },
+
+  _normalizeOutreachContacts(raw) {
+    const out = [];
+    (Array.isArray(raw) ? raw : []).forEach(item => {
+      if (!item || typeof item !== 'object') return;
+      const str = v => String(v == null ? '' : v).trim().slice(0, 200);
+      const rec = {
+        id: str(item.id) || `manual-${Date.now()}-${out.length}`,
+        category: str(item.category) || 'Otro',
+        name: str(item.name),
+        role: str(item.role),
+        email: str(item.email),
+        phone: str(item.phone),
+        website: str(item.website),
+        note: str(item.note),
+        source: str(item.source) || 'Añadido manualmente',
+        createdAt: Number.isFinite(Number(item.createdAt)) ? Number(item.createdAt) : null
+      };
+      if (!rec.name && !rec.email && !rec.phone && !rec.website) return;
+      if (out.some(x => this._outreachKey(x) === this._outreachKey(rec))) return;
+      out.push(rec);
+    });
+    return out.slice(0, 24);
+  },
+
+  _outreachKey(entry) {
+    return [
+      String((entry && entry.email) || '').trim().toLowerCase(),
+      String((entry && entry.phone) || '').replace(/\D/g, ''),
+      String((entry && entry.name) || '').trim().toLowerCase()
+    ].filter(Boolean).join('|');
+  },
+
+  /** Contactos posibles para acercamiento: derivados de fuentes reales + añadidos a mano. Nunca inventa datos. */
+  buildOutreachContacts(b) {
+    const c = (b && b.contact) || {};
+    const fp = c.fieldProvenance || {};
+    const out = [];
+    const add = entry => {
+      if (!this._outreachKey(entry)) return;
+      const idx = out.findIndex(x => this._outreachKey(x) === this._outreachKey(entry));
+      if (idx >= 0) {
+        // Un contacto añadido a mano prevalece sobre el mismo dato detectado.
+        if (entry.manual) out[idx] = entry;
+        return;
+      }
+      out.push(entry);
+    };
+    const usable = v => {
+      const s = String(v || '').trim();
+      return s && !/pendiente|buscando|no listado|no encontrado|consultar|directorio somerset|audit-prospect/i.test(s);
+    };
+    if (usable(c.propertyManager) && !/administrador de planta/i.test(c.propertyManager)) {
+      add({ category: 'Personas', name: c.propertyManager, role: c.decisionMakerTitle || 'Responsable / propietario', source: (fp.ownerName && fp.ownerName.source) || 'Base local / OSM' });
+    }
+    if (usable(c.leasingCompany) && !/propietario comercial/i.test(c.leasingCompany)) {
+      add({ category: 'Organizaciones', name: c.leasingCompany, role: 'Propietario / operador', source: (fp.operator && fp.operator.source) || 'Catastro NJ / OSM' });
+    }
+    (Array.isArray(c.decisionMakers) ? c.decisionMakers : []).forEach(dm => {
+      if (!dm || !usable(dm.name)) return;
+      add({
+        category: 'Personas', name: dm.name, role: dm.title || 'Contacto',
+        source: dm.source || 'Sitio web / datos públicos',
+        verified: !!dm.verified, needsReview: !!dm.needsHumanReview, profileUrl: dm.profileUrl || ''
+      });
+    });
+    if (usable(c.email) && String(c.email).includes('@')) {
+      add({ category: 'Correos electrónicos', name: '', email: c.email, role: 'Correo detectado', source: (fp.email && fp.email.source) || 'Fuentes públicas' });
+    }
+    [c.phone, c.altPhone].forEach((p, i) => {
+      if (!usable(p)) return;
+      add({ category: 'Teléfonos', name: '', phone: p, role: i === 0 ? 'Teléfono principal' : 'Línea alterna', source: (fp.phone && fp.phone.source) || 'Fuentes públicas' });
+    });
+    if (usable(c.website) && /^https?:\/\//i.test(c.website)) {
+      add({ category: 'Web y enlaces', name: '', website: c.website, role: 'Sitio web / ficha', source: (fp.website && fp.website.source) || 'Fuentes públicas' });
+    }
+    this._normalizeOutreachContacts(c.outreachContacts).forEach(item => {
+      add({ ...item, category: item.category || 'Añadidos a mano', source: item.source || 'Añadido manualmente', manual: true });
+    });
+    const order = ['Personas', 'Organizaciones', 'Correos electrónicos', 'Teléfonos', 'Web y enlaces', 'Añadidos a mano'];
+    return out.sort((a, b2) => {
+      const oa = order.indexOf(a.category);
+      const ob = order.indexOf(b2.category);
+      return (oa < 0 ? 99 : oa) - (ob < 0 ? 99 : ob);
+    });
   },
 
   _workflowApprovedCount(b) {
@@ -1790,6 +1881,174 @@ const HVACApp = {
     }
   },
 
+  _htmlEsc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  },
+
+  /** Tarjetas agrupadas por tipo: contactos detectados + contactos añadidos a mano. */
+  renderOutreachProfileHTML(b) {
+    const list = this.buildOutreachContacts(b);
+    const esc = s => this._htmlEsc(s);
+    const manualList = this._normalizeOutreachContacts((b.contact || {}).outreachContacts);
+    const groups = [];
+    list.forEach(entry => {
+      let g = groups.find(x => x.name === (entry.category || 'Otro'));
+      if (!g) { g = { name: entry.category || 'Otro', items: [] }; groups.push(g); }
+      g.items.push(entry);
+    });
+    const cards = groups.map(g => `
+      <div class="pt-1.5">
+        <div class="text-[10px] font-bold text-indigo-300 mb-1">${esc(g.name)} (${g.items.length})</div>
+        <div class="space-y-1.5">
+          ${g.items.map(entry => {
+            const idx = manualList.findIndex(m => this._outreachKey(m) === this._outreachKey(entry));
+            const manual = !!entry.manual;
+            const value = entry.email || entry.phone || entry.website || entry.name || 'Sin dato';
+            const link = entry.email ? `mailto:${entry.email}` : (entry.phone ? `tel:${String(entry.phone).replace(/[^0-9+]/g, '')}` : (/^https?:\/\//i.test(entry.website || '') ? entry.website : ''));
+            return `<div class="rounded-lg border ${manual ? 'border-amber-700/50 bg-amber-950/20' : 'border-slate-800 bg-slate-950/60'} px-2 py-1.5 text-[10px] text-slate-300">
+              <div class="flex items-start justify-between gap-2 flex-wrap">
+                <div class="min-w-0 flex-1">
+                  <div class="font-semibold ${entry.email ? 'text-emerald-300' : (entry.phone ? 'text-cyan-300' : 'text-slate-200')} truncate">
+                    ${link ? `<a href="${esc(link)}" ${entry.website ? 'target="_blank" rel="noopener noreferrer"' : ''} class="hover:underline">${esc(value)}</a>` : esc(value)}
+                  </div>
+                  <div class="text-[9px] text-slate-400">${[entry.name, entry.role].filter(Boolean).map(esc).join(' · ') || 'Dato de contacto'}</div>
+                  <div class="text-[9px] text-slate-500 truncate">Fuente: ${esc(entry.source || 'No registrada')}${entry.verified ? ' · ✅ verificado' : ''}${entry.needsReview ? ' · 👁️ pendiente de placa' : ''}${entry.note ? ' · ' + esc(entry.note) : ''}</div>
+                </div>
+                ${manual ? `<div class="flex gap-1 shrink-0">
+                  <button type="button" onclick="HVACApp.editManualOutreachContact(${idx})" class="px-1.5 py-0.5 rounded border border-slate-700 text-slate-300 hover:bg-slate-700">✏️</button>
+                  <button type="button" onclick="HVACApp.removeManualOutreachContact(${idx})" class="px-1.5 py-0.5 rounded border border-rose-800/50 text-rose-300 hover:bg-rose-950/40">🗑️</button>
+                </div>` : ''}
+              </div>
+              ${entry.profileUrl ? `<div class="pt-1"><a href="${esc(entry.profileUrl)}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline">💼 Perfil público →</a></div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`).join('');
+    const catOpts = ['Personas', 'Organizaciones', 'Correos electrónicos', 'Teléfonos', 'Web y enlaces', 'Otro'];
+    return `<div class="rounded-xl border border-indigo-800/40 bg-indigo-950/20 p-2.5 space-y-1.5">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="text-[11px] font-bold text-indigo-200">👥 Contactos posibles para acercamiento (${list.length})</div>
+        <button type="button" onclick="HVACApp.refreshContactInfo()" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-cyan-300 border border-slate-700" title="Repite la búsqueda pública de contacto sin tocar el conteo ni la IA">🔄 Actualizar contacto</button>
+      </div>
+      <div class="text-[9px] text-slate-400 leading-snug">Agrupados por tipo y fuente. Son contactos posibles para acercamiento, no clientes confirmados; ninguno habilita dinero ni reemplaza los 3 checks.</div>
+      ${cards || '<div class="text-[10px] text-amber-300">Sin contactos detectados todavía. Pulsa «Actualizar contacto» o añade uno a mano.</div>'}
+      <div class="pt-1.5 border-t border-indigo-900/60 space-y-1.5">
+        <div class="text-[10px] font-bold text-emerald-300">➕ Añadir contacto a mano</div>
+        <input id="outreachName" type="text" placeholder="Nombre o empresa" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+        <div class="grid grid-cols-2 gap-1.5">
+          <select id="outreachCategory" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">${catOpts.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
+          <input id="outreachRole" type="text" placeholder="Rol / cargo" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <input id="outreachEmail" type="email" placeholder="correo@empresa.com" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          <input id="outreachPhone" type="tel" placeholder="Teléfono" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+        </div>
+        <input id="outreachWebsite" type="url" placeholder="https://..." class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+        <input id="outreachNote" type="text" placeholder="Nota / fuente (ej. placa en sitio)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+        <input id="outreachEditIndex" type="hidden" value="-1">
+        <button type="button" onclick="HVACApp.saveManualOutreachContact()" class="w-full px-2 py-1.5 rounded-md bg-emerald-700/70 hover:bg-emerald-600 text-[10px] font-bold text-white">💾 Guardar contacto</button>
+      </div>
+    </div>`;
+  },
+
+  async refreshContactInfo() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    if (!b.coordinates || b.coordinates.lat == null || b.coordinates.lon == null) {
+      HVACMapManager._showToast('⚠️ El edificio no tiene coordenadas para repetir la búsqueda.');
+      return;
+    }
+    HVACMapManager._showToast('🔄 Repitiendo búsqueda pública de contacto...');
+    try {
+      const osm = b.osm_id ? `&osm_id=${encodeURIComponent(b.osm_id)}` : '';
+      const nm = b.name ? `&name=${encodeURIComponent(b.name)}` : '';
+      const r = await fetch(`/api/lookup-business?lat=${b.coordinates.lat}&lon=${b.coordinates.lon}${osm}${nm}`);
+      const res = r.ok ? await r.json() : null;
+      this._applyLookupInfoToBuilding(b, res);
+      HVACMapManager._showToast(res && res.status === 'success' ? '✅ Contacto actualizado desde fuentes públicas.' : '⚠️ No se obtuvo nueva información pública.');
+    } catch (_) {
+      HVACMapManager._showToast('⚠️ No se pudo repetir la búsqueda de contacto.');
+    }
+  },
+
+  async saveManualOutreachContact() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    const val = id => {
+      const el = document.getElementById(id);
+      return el ? String(el.value || '').trim() : '';
+    };
+    const rec = {
+      id: `manual-${Date.now()}`,
+      category: val('outreachCategory') || 'Otro',
+      name: val('outreachName'), role: val('outreachRole'),
+      email: val('outreachEmail'), phone: val('outreachPhone'), website: val('outreachWebsite'),
+      note: val('outreachNote'), source: 'Añadido manualmente',
+      createdAt: Math.floor(Date.now() / 1000)
+    };
+    if (!rec.name && !rec.email && !rec.phone && !rec.website) {
+      HVACMapManager._showToast('⚠️ Escribe al menos un nombre, correo, teléfono o web.');
+      return;
+    }
+    b.contact = b.contact || {};
+    const list = this._normalizeOutreachContacts(b.contact.outreachContacts);
+    const editIdx = parseInt(val('outreachEditIndex'), 10);
+    if (Number.isInteger(editIdx) && editIdx >= 0 && editIdx < list.length) {
+      list[editIdx] = { ...rec, id: list[editIdx].id, createdAt: list[editIdx].createdAt };
+    } else {
+      list.push(rec);
+    }
+    b.contact.outreachContacts = this._normalizeOutreachContacts(list);
+    const ok = await this._persistOutreachContacts(b);
+    HVACMapManager._showToast(ok ? `✅ Contacto guardado (${b.contact.outreachContacts.length}).` : '⚠️ Guardado en pantalla; el servidor no respondió.');
+    this.renderProspectDrawer(b);
+  },
+
+  editManualOutreachContact(index) {
+    const b = this.currentBuilding;
+    if (!b) return;
+    const m = this._normalizeOutreachContacts((b.contact || {}).outreachContacts)[index];
+    if (!m) return;
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    set('outreachName', m.name); set('outreachCategory', m.category); set('outreachRole', m.role);
+    set('outreachEmail', m.email); set('outreachPhone', m.phone); set('outreachWebsite', m.website);
+    set('outreachNote', m.note); set('outreachEditIndex', String(index));
+    const first = document.getElementById('outreachName');
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  },
+
+  async removeManualOutreachContact(index) {
+    const b = this.currentBuilding;
+    if (!b) return;
+    b.contact = b.contact || {};
+    const list = this._normalizeOutreachContacts(b.contact.outreachContacts);
+    if (index < 0 || index >= list.length) return;
+    list.splice(index, 1);
+    b.contact.outreachContacts = list;
+    const ok = await this._persistOutreachContacts(b);
+    HVACMapManager._showToast(ok ? '🗑️ Contacto retirado.' : '⚠️ Retirado en pantalla; el servidor no respondió.');
+    this.renderProspectDrawer(b);
+  },
+
+  async _persistOutreachContacts(b) {
+    try {
+      const r = await fetch('/api/set-outreach-contacts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buildingId: b.id, name: b.name, osm_id: b.osm_id || null,
+          coordinates: b.coordinates || null,
+          contacts: this._normalizeOutreachContacts((b.contact || {}).outreachContacts)
+        })
+      });
+      return r.ok;
+    } catch (_) {
+      return false;
+    }
+  },
+
   /**
    * Pueblan todos los datos comerciales y de ingeniería del inmueble en el drawer derecho
    */
@@ -1941,7 +2200,7 @@ const HVACApp = {
         <div class="mt-1.5 flex gap-1 overflow-x-auto pb-0.5 select-none" title="Ir directo a una sección del edificio">
           <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionWorkflow')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-amber-200 border border-slate-700">🧾 Flujo</button>
           <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionPotential')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">📊 Capacidad</button>
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionContact')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-cyan-200 border border-slate-700">📇 Contacto</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionContact')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-cyan-200 border border-slate-700">👥 Contactos</button>
           <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionUnits')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">❄️ Equipos</button>
           <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionExport')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-slate-200 border border-slate-700">📑 Exportar</button>
         </div>
@@ -1980,15 +2239,17 @@ const HVACApp = {
         </div>
       </div>
 
-      <!-- Ficha de Contacto de Decisión Comercial (B2B Lead Profile) -->
+      <!-- Perfil único del inmueble: contactos posibles + fotos + contexto -->
       <div id="drawerSectionContact" class="drawer-section">
         <div class="section-title flex-wrap gap-1.5">
-          <span class="shrink-0">Contacto de Decisión Comercial</span>
+          <span class="shrink-0">Contactos posibles para acercamiento · perfil del inmueble</span>
           ${contactStatusBadge}
         </div>
         ${(b.contact && b.contact.sources && b.contact.sources.length) ? `<div class="text-[9.5px] text-slate-400 mb-1.5 leading-snug">Fuentes: ${b.contact.sources.join(' • ')}${((b.contact.licenseMatrix || (evSnap && evSnap.licenseMatrix) || []).length) ? ` <span class="text-slate-500">• ⚖️ ${(b.contact.licenseMatrix || evSnap.licenseMatrix).filter(l => l.requiresAttribution).map(l => l.attribution).filter((v,i,a) => a.indexOf(v) === i).slice(0,3).join(', ') || 'Public Domain / ODbL'}</span>` : ''}</div>` : ''}
 
-        <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs">
+        ${this.renderOutreachProfileHTML(b)}
+
+        <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs mt-1.5">
           <div class="flex items-center justify-between pb-2 border-b border-slate-800">
             <div>
               <div class="font-bold text-white text-sm">${(b.contact && b.contact.propertyManager) || 'Administrador de Planta'}</div>
@@ -2062,17 +2323,6 @@ const HVACApp = {
               ${conflicts.length ? `<div class="mt-1 rounded border border-amber-700/40 bg-amber-950/35 px-1.5 py-1 text-[9px] text-amber-200"><strong>⚠️ Discrepancia entre fuentes (${conflicts.length}):</strong> ${conflicts.slice(0, 3).map(c => `${c.field}: <span class="text-emerald-300">${c.winner.value}</span> (${c.winner.source}) vs <span class="text-slate-400">${c.alternative.value}</span> (${c.alternative.source})`).join(' • ')}</div>` : ''}
             </div>`;
           })()}
-          ${(b.contact && b.contact.decisionMakers && b.contact.decisionMakers.length > 0)
-            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] space-y-1">
-                <div class="font-bold text-indigo-300">👔 Directivos / Encargados Detectados:</div>
-                ${b.contact.decisionMakers.map(dm => `
-                  <div class="flex items-center justify-between gap-2 text-slate-300">
-                    <span>${dm.verified ? '✅' : '👁️'} <strong>${dm.name}</strong> <span class="text-slate-400">— ${dm.title || 'Contacto'}</span>${dm.needsHumanReview ? ' <span class="text-[8.5px] text-amber-300">(Pendiente de confirmar en placa/sitio)</span>' : ''}</span>
-                    ${dm.profileUrl ? `<a href="${dm.profileUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-400 hover:underline shrink-0">LinkedIn →</a>` : ''}
-                  </div>
-                `).join('')}
-              </div>`
-            : ''}
           ${(cvf && ((cvf.warnings && cvf.warnings.length > 0) || cvf.emailDomainMatch || cvf.mxVerified))
             ? `<div class="pt-1 border-t border-slate-800/70 text-[9px] space-y-0.5">
                 <div class="flex items-center gap-1.5 flex-wrap text-slate-300">
@@ -2090,18 +2340,25 @@ const HVACApp = {
               </div>`
             : ''}
           ${(() => {
-            const photos = (b.contact && b.contact.buildingPhotos) || [];
-            if (!photos.length) return '';
+            const esc = s => this._htmlEsc(s);
+            const auto = (b.contact && Array.isArray(b.contact.buildingPhotos) ? b.contact.buildingPhotos : [])
+              .filter(ph => ph && /^https?:\/\//i.test(String(ph.url || '')))
+              .map(ph => ({ url: ph.url, source: ph.source || ph.title || 'Web' }));
+            const manual = this._normalizePhotoEvidence(b.photoEvidence).photos.map(url => ({ url, source: 'Evidencia de campo' }));
+            const photos = [...auto, ...manual].slice(0, 24);
+            const street = this._normalizePhotoEvidence(b.photoEvidence).streetViewUrl || this._defaultStreetViewUrl(b);
+            if (!photos.length && !street) return '';
             return `<div class="pt-1.5 border-t border-slate-800/70">
-              <div class="text-[10px] font-bold text-emerald-300 mb-1">📸 Fotos de Negocio / Fachada (${photos.length})</div>
-              <div class="flex gap-1.5 overflow-x-auto pb-1">
+              <div class="text-[10px] font-bold text-emerald-300 mb-1">📸 Fotos del perfil (${photos.length})${street ? ' · Street View disponible' : ''}</div>
+              ${photos.length ? `<div class="flex gap-1.5 overflow-x-auto pb-1">
                 ${photos.map(ph => `
-                  <a href="${ph.url}" target="_blank" rel="noopener noreferrer" class="shrink-0 block w-24 rounded-lg overflow-hidden border border-slate-700 bg-slate-950" title="${ph.title || ph.source}">
-                    <img src="${ph.url}" class="w-24 h-16 object-cover" loading="lazy" alt="${ph.source || 'Foto'}">
-                    <div class="text-[8.5px] text-slate-400 px-1 py-0.5 truncate">${ph.source || 'Web'}</div>
+                  <a href="${esc(ph.url)}" target="_blank" rel="noopener noreferrer" class="shrink-0 block w-24 rounded-lg overflow-hidden border border-slate-700 bg-slate-950" title="${esc(ph.source)}">
+                    <img src="${esc(ph.url)}" class="w-24 h-16 object-cover" loading="lazy" alt="${esc(ph.source)}">
+                    <div class="text-[8.5px] text-slate-400 px-1 py-0.5 truncate">${esc(ph.source)}</div>
                   </a>
                 `).join('')}
-              </div>
+              </div>` : ''}
+              ${street ? `<div class="pt-1"><a href="${esc(street)}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">🌐 Abrir Street View →</a></div>` : ''}
             </div>`;
           })()}
           ${(b.contact && b.contact.streetSignage && b.contact.streetSignage.length > 0)
@@ -3021,14 +3278,14 @@ const HVACApp = {
         <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">Tú apruebas cada check; ningún dato queda bloqueado y esto no entrena IA. Fotos exige 5 URLs http(s) distintas + Street View. «Auditoría + IA» es una acción aparte.</p>
 
         <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[11px] font-bold text-cyan-300">2 · Información de contacto (editable con fuentes propias)</div>
+          <div class="text-[11px] font-bold text-cyan-300">2 · Contactos posibles para acercamiento (editable con fuentes propias)</div>
           <div class="grid grid-cols-2 gap-1.5">
             ${input('wfPhone', 'Teléfono', c.phone || '', 'Teléfono o «no listado»')}
             ${input('wfEmail', 'Email', c.email || '', 'name@company.com')}
             ${input('wfWebsite', 'Sitio web', c.website || '', 'https://...')}
             ${input('wfOwner', 'Propietario', c.ownerName || '', 'Owner / dueño')}
             ${input('wfOperator', 'Operador', c.operator || '', 'Operador')}
-            ${input('wfDecision', 'Decision makers', c.decisionMakers || '', 'Facilities / manager')}
+            ${input('wfDecision', 'Personas / cargos', c.decisionMakers || '', 'Facilities / manager')}
           </div>
           ${area('wfContactNotes', 'Fuente / nota de contacto', c.notes || '', 2, 'Ej.: teléfono de API; owner confirmado en investigación propia')}
         </div>

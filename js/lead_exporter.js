@@ -299,13 +299,18 @@ const HVACLeadExporter = {
           </div>
 
           <div class="card">
-            <div class="card-title">Contacto de Decisión Comercial</div>
-            <div class="info-row"><span class="info-label">Tomador de Decisión:</span><span class="info-val">${b.contact.propertyManager}</span></div>
-            <div class="info-row"><span class="info-label">Cargo:</span><span class="info-val">${b.contact.decisionMakerTitle}</span></div>
+            <div class="card-title">Contactos posibles para acercamiento</div>
+            <div class="info-row"><span class="info-label">Responsable:</span><span class="info-val">${b.contact.propertyManager}</span></div>
+            <div class="info-row"><span class="info-label">Rol / cargo:</span><span class="info-val">${b.contact.decisionMakerTitle}</span></div>
             <div class="info-row"><span class="info-label">Teléfono Directo:</span><span class="info-val">${b.contact.phone}</span></div>
             <div class="info-row"><span class="info-label">Línea Secundaria:</span><span class="info-val">${b.contact.altPhone}</span></div>
             <div class="info-row"><span class="info-label">Correo Electrónico:</span><span class="info-val">${b.contact.email}</span></div>
             <div class="info-row"><span class="info-label">Sitio Web:</span><span class="info-val">${b.contact.website}</span></div>
+            ${(() => {
+              const extra = Array.isArray(b.contact.outreachContacts) ? b.contact.outreachContacts.slice(0, 8) : [];
+              if (!extra.length) return '';
+              return `<div class="info-row"><span class="info-label">Contactos del perfil (${extra.length}):</span><span class="info-val">${extra.map(x => [x.name, x.role, x.email, x.phone, x.source].filter(Boolean).join(' · ')).join(' | ')}</span></div>`;
+            })()}
           </div>
         </div>
 
@@ -387,7 +392,7 @@ const HVACLeadExporter = {
   exportBuildingsToCSV(buildingsList) {
     if (!buildingsList || buildingsList.length === 0) return;
 
-    let csv = "\uFEFF" + "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias,Verificacion_Tier,Fuente_Telefono,Fecha_Fuente,Conflicto,Estado_Evidencia,Metodo_Capacidad,Rango_TR,Confianza_Capacidad,Estado_Capacidad\n";
+    let csv = "\uFEFF" + "ID,Nombre Edificio,Categoria,Direccion,Ciudad,Estado,Codigo Postal,Telefono,Email,Sitio Web,Tomador de Decision,Cargo,Superficie Edificio (sqft),Superficie Techo (sqft),Total RTUs,Total Toneladas,Unidades Criticas,Valor Pipeline Estimado ($),Contrato PM Estimado ($),PAMS_PIN,Verificacion_Contacto,Fuentes_Licencias,Verificacion_Tier,Fuente_Telefono,Fecha_Fuente,Conflicto,Estado_Evidencia,Metodo_Capacidad,Rango_TR,Confianza_Capacidad,Estado_Capacidad,Contactos_Acercamiento\n";
 
     buildingsList.forEach(b => {
       const stats = this._calculateBuildingSummary(b);
@@ -443,7 +448,8 @@ const HVACLeadExporter = {
         this._safeCsvCell(stats.capacityMethod),
         this._safeCsvCell(stats.tonnageHeadline),
         stats.capacityConfidence,
-        this._safeCsvCell(stats.capacityStatus)
+        this._safeCsvCell(stats.capacityStatus),
+        this._safeCsvCell((Array.isArray(c.outreachContacts) ? c.outreachContacts : []).slice(0, 12).map(x => [x.name, x.role, x.email, x.phone, x.source].filter(Boolean).join(' · ')).join(' | '))
       ];
       csv += row.join(",") + "\n";
     });

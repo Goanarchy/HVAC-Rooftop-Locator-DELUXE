@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.5.8-advanced-menu"
+APP_VERSION = "1.5.9-contact-profile"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -11572,7 +11572,7 @@ def generate_building_pdf_report(payload):
         Paragraph(f"<b>Estado Imagen Aérea:</b> {xml_escape(roof_tel.get('condition', 'Nítida HD'))}", s_cell),
     ]
     right_info = [
-        Paragraph("<b>CONTACTO COMERCIAL & PROPIETARIO</b>", s_cell_hdr),
+        Paragraph("<b>CONTACTOS POSIBLES PARA ACERCAMIENTO</b>", s_cell_hdr),
         Paragraph(f"<b>Responsable:</b> {xml_escape(manager)} ({xml_escape(role_title)})", s_cell),
         Paragraph(f"<b>Empresa / Operador:</b> {xml_escape(leasing)}", s_cell),
         Paragraph(f"<b>Teléfono Directo:</b> {xml_escape(phone)}", s_cell),
@@ -11586,6 +11586,19 @@ def generate_building_pdf_report(payload):
             note = " (Pendiente de confirmar en placa/sitio)" if dm.get("needsHumanReview", True) else " (Verificado)"
             dm_strs.append(f"{dm.get('name')} — {dm.get('title') or 'Contacto'}{note}")
         right_info.append(Paragraph(f"<b>Directivos Detectados:</b> {xml_escape(' | '.join(dm_strs))}", s_cell))
+    outreach = _normalize_outreach_contacts(contact.get("outreachContacts"))
+    if outreach:
+        o_strs = []
+        for oc in outreach[:6]:
+            head = oc.get("name") or oc.get("email") or oc.get("phone") or oc.get("website")
+            detail = " · ".join(x for x in (
+                oc.get("role"),
+                oc.get("email") if oc.get("name") else "",
+                oc.get("phone") if oc.get("name") else "",
+                oc.get("source"),
+            ) if x)
+            o_strs.append(f"{head} ({detail})")
+        right_info.append(Paragraph(f"<b>Contactos para acercamiento ({len(outreach)}):</b> {xml_escape(' | '.join(o_strs))}", s_cell))
     if tenants:
         right_info.append(Paragraph(f"<b>Inquilinos / POIs:</b> {xml_escape(', '.join(str(t) for t in tenants[:5]))}", s_cell))
     right_info.append(Paragraph(f"<b>Fuentes:</b> {xml_escape(' + '.join(str(s) for s in sources))}", s_small))
@@ -11908,6 +11921,44 @@ def _lazy_backfill_audit_record(rec):
 
 _WORKFLOW_CHECK_KEYS = ("count", "contact", "photos")
 _CONTACT_PATCH_KEYS = ("phone", "email", "website", "ownerName", "operator", "decisionMakers", "address", "notes")
+_OUTREACH_CONTACT_KEYS = ("id", "category", "name", "role", "email", "phone", "website", "note", "source", "createdAt")
+_OUTREACH_CATEGORIES = ("Personas", "Organizaciones", "Correos electrónicos", "Teléfonos", "Web y enlaces", "Otro")
+
+
+def _normalize_outreach_contacts(raw):
+    """Contactos posibles para acercamiento: solo datos aportados o detectados, sin inventar."""
+    if not isinstance(raw, list):
+        return []
+    out = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        rec = {}
+        for key in _OUTREACH_CONTACT_KEYS:
+            val = item.get(key)
+            if key == "createdAt":
+                rec[key] = int(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else None
+            else:
+                rec[key] = str(val or "").strip()[:200]
+        if not rec["name"] and not rec["email"] and not rec["phone"] and not rec["website"]:
+            continue
+        if rec["category"] not in _OUTREACH_CATEGORIES:
+            rec["category"] = "Otro"
+        if not rec["source"]:
+            rec["source"] = "Añadido manualmente"
+        if not rec["id"]:
+            rec["id"] = "manual-%d-%d" % (int(time.time()), len(out))
+        ident = "|".join(x for x in (
+            rec["email"].lower(), "".join(ch for ch in rec["phone"] if ch.isdigit()), rec["name"].lower()
+        ) if x)
+        if not ident or ident in seen:
+            continue
+        seen.add(ident)
+        out.append(rec)
+        if len(out) >= 24:
+            break
+    return out
 
 
 def _normalize_workflow_checks(raw):
@@ -12477,9 +12528,9 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                         ACTIVE_BANK["training_sessions_count"] = int(ACTIVE_BANK.get("training_sessions_count", 0)) + 1
                         try:
                             _recalibrate_model_self_evolution("audit_saved", hard_corr=trained_neg, ai_agree=trained_pos)
-                        except Exception as re:
-                            training_warning = training_warning or str(re)
-                            print("[SaveAudit] Aviso en recalibración:", re)
+                        except Exception as recalib_err:
+                            training_warning = training_warning or str(recalib_err)
+                            print("[SaveAudit] Aviso en recalibración:", recalib_err)
                         _invalidate_al_cache()
                     try:
                         save_active_bank()
@@ -12506,6 +12557,11 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 ai_hits = sum(1 for u in confirmed_units if "manual" not in str((u or {}).get("engine") or "").lower())
                 manual_added = sum(1 for u in confirmed_units if "manual" in str((u or {}).get("engine") or "").lower())
                 c_body = dict(body.get("contact") or {})
+                # Los contactos del perfil se gestionan aparte; una auditoría posterior no los borra.
+                prev_contact_record = SAVED_AUDITS.get(building_id) or {}
+                prev_outreach = (prev_contact_record.get("contact") or {}).get("outreachContacts")
+                if "outreachContacts" not in c_body and isinstance(prev_outreach, list):
+                    c_body["outreachContacts"] = _normalize_outreach_contacts(prev_outreach)
                 c_verif = body.get("contactVerification") or c_body.get("contactVerification") or None
                 f_prov = body.get("fieldProvenance") or c_body.get("fieldProvenance") or {}
                 c_conf = body.get("conflictSources") if isinstance(body.get("conflictSources"), list) else (c_body.get("conflictSources") or [])
@@ -12771,6 +12827,49 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                     "status": "success",
                     "buildingId": bid,
                     "noEquipment": want_no_equip,
+                    "savedAuditsCount": aud_c,
+                    "trainedSamplesAdded": 0,
+                    "estimatedCostUsd": 0,
+                })
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/set-outreach-contacts":
+            # Perfil de contactos: solo la lista de contactos del edificio. No entrena IA,
+            # no toca holdout, no cambia el conteo ni calcula dinero/PM/tonelaje.
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                if not bid:
+                    raise ValueError("buildingId requerido")
+                if not isinstance(body.get("contacts"), list):
+                    raise ValueError("contacts debe ser una lista")
+                contacts_norm = _normalize_outreach_contacts(body.get("contacts"))
+                with _MEMORY_LOCK:
+                    prev = SAVED_AUDITS.get(bid)
+                    if isinstance(prev, dict):
+                        rec = dict(prev)
+                        contact = dict(rec.get("contact") or {})
+                    else:
+                        rec = {
+                            "buildingId": bid,
+                            "name": str(body.get("name") or "")[:200],
+                            "osm_id": body.get("osm_id"),
+                            "coordinates": body.get("coordinates") or {},
+                            "auditStatus": "unreviewed",
+                            "confirmedUnits": [],
+                        }
+                        contact = {}
+                    contact["outreachContacts"] = contacts_norm
+                    rec["contact"] = contact
+                    rec["updatedAt"] = int(time.time())
+                    SAVED_AUDITS[bid] = rec
+                    aud_c = len(SAVED_AUDITS)
+                save_saved_audits()
+                self._send_json(200, {
+                    "status": "success",
+                    "buildingId": bid,
+                    "outreachContactsCount": len(contacts_norm),
                     "savedAuditsCount": aud_c,
                     "trainedSamplesAdded": 0,
                     "estimatedCostUsd": 0,
