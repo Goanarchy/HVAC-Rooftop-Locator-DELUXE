@@ -66972,7 +66972,12 @@
       "clientSummary": "",
       "updatedAt": 1795923829
     },
-    "updatedAt": 1795923829
+    "updatedAt": 1795924018,
+    "countConfirmed": true,
+    "countConfirmedAt": 1795924018,
+    "confirmedCount": 2,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 2 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "osm-1572100942": {
     "buildingId": "osm-1572100942",
