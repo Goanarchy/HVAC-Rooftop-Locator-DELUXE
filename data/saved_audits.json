@@ -73212,5 +73212,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1795923127
+  },
+  "area-40.53629--74.55171": {
+    "buildingId": "area-40.53629--74.55171",
+    "name": "\u00c1rea Seleccionada (40.53629, -74.55171)",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1795923133
   }
 }
