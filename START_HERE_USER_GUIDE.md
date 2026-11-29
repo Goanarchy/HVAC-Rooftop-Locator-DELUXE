@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.9-contact-profile
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.10-unprocessed-stage
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -49,3 +49,10 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 3. Para añadir uno, completa el formulario **➕ Añadir contacto a mano** (nombre o empresa, categoría, rol, correo, teléfono, web y nota de origen) y pulsa **💾 Guardar contacto**. Cada tarjeta manual tiene **✏️** para editar y **🗑️** para retirarlo. Todo se guarda en el servidor local y se conserva al guardar la auditoría.
 4. Debajo de los contactos están las fotos del perfil (automáticas + las que subiste como evidencia) y el enlace **🌐 Abrir Street View**. Los mismos contactos aparecen en el PDF, el HTML y el CSV exportados.
 5. Esta sección **no** sustituye los 3 checks manuales, no entrena IA, no toca holdout y no habilita dinero, PM ni tonelaje. Nada se inventa ni se obtiene con scraping de LinkedIn/Facebook o proveedores de pago.
+
+## 9. Etapas excluyentes: Sin Procesar → En trabajo → Procesados (v1.5.10)
+1. El chip **🆕 Sin Revisar** ahora se llama **🆕 Sin Procesar**. Contiene solo edificios con **0 checks aprobados**, tengan o no auditoría guardada.
+2. Abre un edificio de Sin Procesar y aprueba el check **☑ 1 Conteo**: el edificio desaparece de Sin Procesar y pasa a **🔧 En trabajo (1/3)** en el chip, en la tarjeta, en «📁 Mis estudios» y en el contador «En trabajo». Ya no aparece simultáneamente en dos etapas.
+3. Aprobando los checks 2 y 3 se completa 3/3 y el edificio pasa a **✅ Procesados 3/3**. **🚫 Sin equipos** sigue siendo una categoría aparte.
+4. Guardar una auditoría o confirmar un conteo **sin aprobar checks no mueve** el edificio a En trabajo. Si retiras el check 1, vuelve automáticamente a Sin Procesar. El botón «📋 Cola de trabajo» reúne las etapas pendientes, pero cada edificio pertenece a una sola etapa.
+5. Nada de esto entrena IA, toca holdout, cambia el conteo de círculos ni habilita dinero, PM o tonelaje.
