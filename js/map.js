@@ -29,6 +29,7 @@ const HVACMapManager = {
   layers: {},
   currentFilter: 'sharp',
   _unitLayers: new Map(),
+  _auxLayers: new Map(),
   _suppressMapClickUntil: 0,
   _hasFocusedOnce: false,
   _scanSeq: 0,
@@ -539,6 +540,7 @@ const HVACMapManager = {
     this.activeLayerGroup.clearLayers();
     this.boundingBoxLayerGroup.clearLayers();
     this._unitLayers.clear();
+    this._auxLayers.clear();
     this.caliperPoints = [];
     this.caliperLayerGroup.clearLayers();
 
@@ -751,6 +753,7 @@ const HVACMapManager = {
   _renderCVDetections(cvUnits, roofPolygon, roofAreaSqFt, buildingInfo = null, innerPolygons = null, engineUsed = 'cv-v6', imageTelemetry = null, consensusPhases = null, roofPartsPolygons = null, renderOpts = {}) {
     this.boundingBoxLayerGroup.clearLayers();
     this._unitLayers.clear();
+    this._auxLayers.clear();
     this.activeLayerGroup.clearLayers();
 
     // 1. CAPA DECORATIVA DE DELIMITACIÓN DE AZOTEA (no intercepta clics ni duplica tooltips)
@@ -977,6 +980,7 @@ const HVACMapManager = {
 
   _buildUnitPopupHtml(u) {
     const isConfirmed = !!u.confirmed;
+    const loc = this.unitLocator(u);
     const dims = u.dimensions || {};
     const finishLine = u.surfaceFinish
       ? `<strong>Acabado Cenital:</strong> ${u.surfaceFinish}<br>`
@@ -1024,9 +1028,9 @@ const HVACMapManager = {
           <strong style="color: #059669;">${uMoneyStr}</strong>
         </div>
         <div style="display: flex; gap: 5px; margin-top: 8px;">
-          ${!isConfirmed ? `<button onclick="HVACApp.confirmRTUUnit('${u.id}')" style="flex:1; background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:4px; padding:4px 5px; font-size:10px; font-weight:bold; cursor:pointer;">✓ Confirmar</button>` : ''}
-          <button onclick="HVACApp.rejectFalsePositiveRTU('${u.id}')" style="flex:1; background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; border-radius:4px; padding:4px 5px; font-size:10px; font-weight:bold; cursor:pointer;">✕ Falso Pos.</button>
-          <button onclick="HVACApp.deleteMistakenRTU('${u.id}')" title="Quitar círculo puesto por error y revertir muestra si existía" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:4px 6px; font-size:10px; font-weight:bold; cursor:pointer;">🗑️</button>
+          ${!isConfirmed ? `<button onclick="HVACApp.confirmRTUUnit('${u.id}', null, '${loc}')" style="flex:1; background:#dcfce7; color:#166534; border:1px solid #86efac; border-radius:4px; padding:4px 5px; font-size:10px; font-weight:bold; cursor:pointer;">✓ Confirmar</button>` : ''}
+          <button onclick="HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}')" style="flex:1; background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; border-radius:4px; padding:4px 5px; font-size:10px; font-weight:bold; cursor:pointer;">✕ Falso Pos.</button>
+          <button onclick="HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}')" title="Quitar círculo puesto por error y revertir muestra si existía" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:4px; padding:4px 6px; font-size:10px; font-weight:bold; cursor:pointer;">🗑️</button>
         </div>
       </div>
     `;
@@ -1034,6 +1038,7 @@ const HVACMapManager = {
 
   _createCtrlIcon(u) {
     const isConfirmed = !!u.confirmed;
+    const loc = this.unitLocator(u);
     const isCoarse = (typeof window !== 'undefined') && (window.innerWidth <= 767 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
     const capInfo = (window.HVACApp && typeof window.HVACApp.getUnitCapacityInfo === 'function') ? window.HVACApp.getUnitCapacityInfo(u) : null;
     const badgeTxt = (capInfo && capInfo.allowMoney && capInfo.minTons != null)
@@ -1043,13 +1048,13 @@ const HVACMapManager = {
         : (u.estimatedTonnage ? `${u.estimatedTonnage}T` : '?T');
     const ctrlHtml = isConfirmed
       ? `<div class="rtu-circle-ctrl confirmed" title="${u.id} Confirmada — Arrastra para mover">
-           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">✓ ${badgeTxt}</span>
-           <button type="button" class="rtu-ctrl-btn reject" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}');">🗑</button>
+           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">✓ ${badgeTxt}</span>
+           <button type="button" class="rtu-ctrl-btn reject" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}');">🗑</button>
          </div>`
       : `<div class="rtu-circle-ctrl pending" title="${u.id} — Arrastra para ajustar área o pulsa ✓/✕">
-           <span class="rtu-ctrl-ton" data-unit-focus="${u.id}">${badgeTxt}</span>
-           <button type="button" class="rtu-ctrl-btn check" title="Confirmar unidad real (pasa a Confirmados)" onclick="event.stopPropagation(); HVACApp.confirmRTUUnit('${u.id}');">✓</button>
-           <button type="button" class="rtu-ctrl-btn reject" title="Falso positivo — Eliminar y entrenar IA" onclick="event.stopPropagation(); HVACApp.rejectFalsePositiveRTU('${u.id}');">✕</button>
+           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">${badgeTxt}</span>
+           <button type="button" class="rtu-ctrl-btn check" title="Confirmar unidad real (pasa a Confirmados)" onclick="event.stopPropagation(); HVACApp.confirmRTUUnit('${u.id}', null, '${loc}');">✓</button>
+           <button type="button" class="rtu-ctrl-btn reject" title="Falso positivo — Eliminar y entrenar IA" onclick="event.stopPropagation(); HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}');">✕</button>
          </div>`;
 
     return L.divIcon({
@@ -1079,13 +1084,13 @@ const HVACMapManager = {
         });
       });
     });
-    const tonEl = el.querySelector('.rtu-ctrl-ton[data-unit-focus]');
+    const tonEl = el.querySelector('.rtu-ctrl-ton[data-unit-key]');
     if (tonEl) {
       L.DomEvent.disableClickPropagation(tonEl);
       L.DomEvent.on(tonEl, 'click', (ev) => {
         L.DomEvent.stopPropagation(ev);
-        const uid = tonEl.getAttribute('data-unit-focus');
-        const entry = uid && this._unitLayers ? this._unitLayers.get(uid) : null;
+        const key = tonEl.getAttribute('data-unit-key');
+        const entry = key && this._unitLayers ? this._unitLayers.get(key) : null;
         if (entry && entry.circle && performance.now() >= (this._suppressMapClickUntil || 0)) {
           if (entry.circle.isPopupOpen()) entry.circle.closePopup();
           else entry.circle.openPopup();
@@ -1118,21 +1123,68 @@ const HVACMapManager = {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 
-  focusUnitById(unitId) {
+  /**
+   * Identidad estable de un círculo: id + coordenadas. Los auditorios guardados
+   * pueden traer ids repetidos (RTU-07 dos veces), así que el id solo no basta
+   * para saber qué círculo se está borrando.
+   */
+  unitLocator(u) {
+    const c = (u && u.coordinates) || {};
+    const lat = Number.isFinite(Number(c.lat)) ? Number(c.lat).toFixed(6) : 'na';
+    const lon = Number.isFinite(Number(c.lon)) ? Number(c.lon).toFixed(6) : 'na';
+    return `${lat},${lon}`;
+  },
+
+  markerLocator(m) {
+    const lat = Number.isFinite(Number(m && m.lat)) ? Number(m.lat).toFixed(6) : 'na';
+    const lon = Number.isFinite(Number(m && m.lon)) ? Number(m.lon).toFixed(6) : 'na';
+    return `${lat},${lon}`;
+  },
+
+  unitKey(u) {
+    return `${String((u && u.id) || '')}@${this.unitLocator(u)}`;
+  },
+
+  focusUnitById(unitId, locator = null) {
     if (!this.activeBuilding || !Array.isArray(this.activeBuilding.preAuditRTUs)) return;
-    const u = this.activeBuilding.preAuditRTUs.find(item => item.id === unitId);
+    const list = this.activeBuilding.preAuditRTUs;
+    const u = (locator && list.find(item => String(item.id) === String(unitId) && this.unitLocator(item) === String(locator)))
+      || list.find(item => String(item.id) === String(unitId));
     if (!u || !u.coordinates) return;
     this._scrollToMapIfMobile();
     this._focusUnitLatLng(u.coordinates.lat, u.coordinates.lon);
   },
 
-  removeUnitLayerInPlace(unitId) {
+  removeUnitLayerInPlace(unitId, locator = null) {
     if (!this._unitLayers || !this.boundingBoxLayerGroup) return false;
-    const entry = this._unitLayers.get(unitId);
+    const key = locator ? `${String(unitId)}@${String(locator)}` : null;
+    const entry = key ? this._unitLayers.get(key) : null;
+    if (entry) {
+      if (entry.circle) this.boundingBoxLayerGroup.removeLayer(entry.circle);
+      if (entry.marker) this.boundingBoxLayerGroup.removeLayer(entry.marker);
+      this._unitLayers.delete(key);
+      return true;
+    }
+    // Compatibilidad: si no hay localizador, limpia todas las capas con ese id
+    // en vez de dejar círculos huérfanos que parecen "bloqueados".
+    let removed = false;
+    for (const [k, e] of Array.from(this._unitLayers.entries())) {
+      if (String(k).split('@')[0] !== String(unitId)) continue;
+      if (e.circle) this.boundingBoxLayerGroup.removeLayer(e.circle);
+      if (e.marker) this.boundingBoxLayerGroup.removeLayer(e.marker);
+      this._unitLayers.delete(k);
+      removed = true;
+    }
+    return removed;
+  },
+
+  removeAuxMarkerInPlace(locator) {
+    if (!this._auxLayers || !this.boundingBoxLayerGroup || !locator) return false;
+    const entry = this._auxLayers.get(String(locator));
     if (!entry) return false;
     if (entry.circle) this.boundingBoxLayerGroup.removeLayer(entry.circle);
     if (entry.marker) this.boundingBoxLayerGroup.removeLayer(entry.marker);
-    this._unitLayers.delete(unitId);
+    this._auxLayers.delete(String(locator));
     return true;
   },
 
@@ -1164,7 +1216,7 @@ const HVACMapManager = {
 
   updateUnitInPlace(u) {
     if (!u || !this._unitLayers) return false;
-    const entry = this._unitLayers.get(u.id);
+    const entry = this._unitLayers.get(this.unitKey(u));
     if (!entry) return false;
     const isConfirmed = !!u.confirmed;
     if (entry.circle) {
@@ -1189,6 +1241,7 @@ const HVACMapManager = {
   _drawUnitCirclesOnMap() {
     this.boundingBoxLayerGroup.clearLayers();
     this._unitLayers.clear();
+    this._auxLayers.clear();
     if (!this.activeBuilding) return;
 
     const units = this.activeBuilding.preAuditRTUs || [];
@@ -1263,7 +1316,7 @@ const HVACMapManager = {
       ctrlMarker.addTo(this.boundingBoxLayerGroup);
       this._bindCtrlMarkerEvents(ctrlMarker);
 
-      this._unitLayers.set(u.id, { unit: u, circle: unitCircle, marker: ctrlMarker });
+      this._unitLayers.set(this.unitKey(u), { unit: u, circle: unitCircle, marker: ctrlMarker });
     });
 
     // Círculos auxiliares para entrenar IA (Ventiladores, Condensadores, Tragaluces) — eliminables si se ponen por error
@@ -1275,6 +1328,7 @@ const HVACMapManager = {
     };
     auxMarkers.forEach((m, auxIdx) => {
       const cfg = auxColors[m.equipmentClass] || auxColors.exhaust_fan;
+      const auxLoc = this.markerLocator(m);
       const auxCircle = L.circle([m.lat, m.lon], {
         renderer: this.canvasRenderer,
         radius: 1.45,
@@ -1287,7 +1341,7 @@ const HVACMapManager = {
         `<div style="font-family:sans-serif;font-size:11px;min-width:170px;">
           <strong>${cfg.tag} (Aprendizaje IA)</strong><br>
           <span style="color:#64748b;">Coord: ${m.lat.toFixed(5)}, ${m.lon.toFixed(5)}</span><br>
-          <button onclick="HVACApp.deleteLearningMarker(${auxIdx})" style="margin-top:6px;width:100%;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:4px 6px;font-weight:bold;cursor:pointer;">🗑️ Eliminar círculo de aprendizaje</button>
+          <button onclick="HVACApp.deleteLearningMarker(${auxIdx}, null, '${auxLoc}')" style="margin-top:6px;width:100%;background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:4px 6px;font-weight:bold;cursor:pointer;">🗑️ Eliminar círculo de aprendizaje</button>
         </div>`,
         { autoPan: false }
       );
@@ -1304,7 +1358,7 @@ const HVACMapManager = {
           className: 'rtu-circle-ctrl-wrapper',
           html: `<div class="rtu-circle-ctrl aux" style="border-color:${cfg.color};">
                    <span>${cfg.tag}</span>
-                   <button type="button" class="rtu-ctrl-btn reject" title="Eliminar este círculo de aprendizaje" onclick="event.stopPropagation(); HVACApp.deleteLearningMarker(${auxIdx});">✕</button>
+                   <button type="button" class="rtu-ctrl-btn reject" title="Eliminar este círculo de aprendizaje" onclick="event.stopPropagation(); HVACApp.deleteLearningMarker(${auxIdx}, null, '${auxLoc}');">✕</button>
                  </div>`,
           iconSize: [100, 36],
           iconAnchor: [-12, 18]
@@ -1312,6 +1366,7 @@ const HVACMapManager = {
         interactive: true
       }).addTo(this.boundingBoxLayerGroup);
       this._bindCtrlMarkerEvents(auxMarker);
+      this._auxLayers.set(auxLoc, { circle: auxCircle, marker: auxMarker });
     });
   },
 

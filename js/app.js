@@ -2051,7 +2051,7 @@ const HVACApp = {
                 const icon = m.equipmentClass === 'exhaust_fan' ? '🌀 Fan' : (m.equipmentClass === 'condenser' ? '⚙️ Cond' : '🪟 FP');
                 return `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200">
                   <span>${icon}</span>
-                  <button onclick="HVACApp.deleteLearningMarker(${idx})" class="text-red-400 hover:text-red-300 font-bold ml-0.5" title="Eliminar círculo de aprendizaje">✕</button>
+                  <button onclick="HVACApp.deleteLearningMarker(${idx}, null, '${HVACMapManager.markerLocator(m)}')" class="text-red-400 hover:text-red-300 font-bold ml-0.5" title="Eliminar círculo de aprendizaje">✕</button>
                 </span>`;
               }).join('')}
             </div>
@@ -2091,6 +2091,7 @@ const HVACApp = {
   },
 
   _renderRTUCardHTML(u) {
+    const loc = HVACMapManager.unitLocator(u);
     let tierClass = "tier-operational";
     let badgeColor = "bg-cyan-500/10 text-cyan-400 border-cyan-500/30";
     const tierStr = u.conditionTier || "";
@@ -2165,10 +2166,10 @@ const HVACApp = {
             ${u.confirmed ? '✓ Confirmada' : `${ageBadgeTxt} • Pendiente`}
           </span>
           <div class="flex items-center gap-1.5">
-            <button onclick="HVACMapManager.focusUnitById('${u.id}')" class="text-cyan-400 hover:underline mr-1 font-bold" title="Acercar en Zoom 21">Zoom 21</button>
-            ${!u.confirmed ? `<button onclick="HVACApp.confirmRTUUnit('${u.id}')" class="px-1.5 py-0.5 rounded bg-emerald-950/60 hover:bg-emerald-800/60 text-emerald-300 border border-emerald-700/40 font-bold" title="Confirmar unidad real (pasa a Equipos Confirmados)">✓</button>` : ''}
-            <button onclick="HVACApp.rejectFalsePositiveRTU('${u.id}')" class="px-1.5 py-0.5 rounded bg-red-950/60 hover:bg-red-800/60 text-red-300 border border-red-700/40 font-bold" title="Eliminar falso positivo y entrenar IA Activa">✕</button>
-            <button onclick="HVACApp.deleteMistakenRTU('${u.id}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold" title="Borrar círculo colocado por error">🗑️</button>
+            <button onclick="HVACMapManager.focusUnitById('${u.id}', '${loc}')" class="text-cyan-400 hover:underline mr-1 font-bold" title="Acercar en Zoom 21">Zoom 21</button>
+            ${!u.confirmed ? `<button onclick="HVACApp.confirmRTUUnit('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-emerald-950/60 hover:bg-emerald-800/60 text-emerald-300 border border-emerald-700/40 font-bold" title="Confirmar unidad real (pasa a Equipos Confirmados)">✓</button>` : ''}
+            <button onclick="HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-red-950/60 hover:bg-red-800/60 text-red-300 border border-red-700/40 font-bold" title="Eliminar falso positivo y entrenar IA Activa">✕</button>
+            <button onclick="HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold" title="Borrar círculo colocado por error">🗑️</button>
           </div>
         </div>
       </div>
@@ -2191,6 +2192,37 @@ const HVACApp = {
     clearTimeout(this._listRefreshTimer);
     this._listRefreshTimer = setTimeout(() => {
       requestAnimationFrame(() => {
+        this.renderBuildingsList();
+        this.renderGlobalStats();
+      });
+    }, delayMs);
+  },
+
+  /**
+   * Localiza un círculo de forma exacta aunque el auditorio tenga ids repetidos.
+   * El localizador es "lat,lon" (6 decimales) y viaja en los botones del mapa/drawer.
+   */
+  _findUnitIndex(b, unitId, locator = null) {
+    const list = (b && Array.isArray(b.preAuditRTUs)) ? b.preAuditRTUs : null;
+    if (!list) return -1;
+    if (locator) {
+      const loc = String(locator);
+      const idx = list.findIndex(u => String(u.id) === String(unitId) && HVACMapManager.unitLocator(u) === loc);
+      if (idx >= 0) return idx;
+    }
+    return list.findIndex(u => String(u.id) === String(unitId));
+  },
+
+  _unitLockKey(b, unitId, locator = null) {
+    return `${b ? b.id : '?'}::${unitId}::${locator || ''}`;
+  },
+
+  /** Repinta el drawer + lista + stats una sola vez, en el siguiente frame. */
+  _scheduleUnitUiRefresh(b, delayMs = 60) {
+    clearTimeout(this._unitUiTimer);
+    this._unitUiTimer = setTimeout(() => {
+      requestAnimationFrame(() => {
+        if (b && this.currentBuilding === b) this.renderProspectDrawer(b);
         this.renderBuildingsList();
         this.renderGlobalStats();
       });
@@ -2271,13 +2303,14 @@ const HVACApp = {
     }
   },
 
-  async confirmRTUUnit(unitId, targetBuilding = null) {
+  async confirmRTUUnit(unitId, targetBuilding = null, locator = null) {
     const b = targetBuilding || this.currentBuilding;
     if (!b || !Array.isArray(b.preAuditRTUs)) return;
-    const lockKey = `${b.id}::${unitId}`;
+    const lockKey = this._unitLockKey(b, unitId, locator);
     if (this._unitActionLocks.has(lockKey)) return;
 
-    const u = b.preAuditRTUs.find(item => item.id === unitId);
+    const idx = this._findUnitIndex(b, unitId, locator);
+    const u = idx >= 0 ? b.preAuditRTUs[idx] : null;
     if (!u || u.confirmed) return;
 
     this._unitActionLocks.add(lockKey);
@@ -2290,10 +2323,7 @@ const HVACApp = {
           HVACMapManager._drawUnitCirclesOnMap();
         }
       }
-      if (this.currentBuilding === b) {
-        this.renderProspectDrawer(b);
-      }
-      this._scheduleBuildingsListRefresh(350);
+      this._scheduleUnitUiRefresh(b);
       HVACMapManager._showToast(`✅ ${u.id} confirmada — entrenando IA...`);
 
       const dims = u.dimensions || {};
@@ -2314,13 +2344,14 @@ const HVACApp = {
     }
   },
 
-  async rejectFalsePositiveRTU(unitId, targetBuilding = null) {
+  async rejectFalsePositiveRTU(unitId, targetBuilding = null, locator = null) {
     const b = targetBuilding || this.currentBuilding;
     if (!b || !Array.isArray(b.preAuditRTUs)) return;
-    const lockKey = `${b.id}::${unitId}`;
+    const lockKey = this._unitLockKey(b, unitId, locator);
     if (this._unitActionLocks.has(lockKey)) return;
 
-    const u = b.preAuditRTUs.find(item => item.id === unitId);
+    const idx = this._findUnitIndex(b, unitId, locator);
+    const u = idx >= 0 ? b.preAuditRTUs[idx] : null;
     if (!u) return;
 
     this._unitActionLocks.add(lockKey);
@@ -2339,7 +2370,7 @@ const HVACApp = {
         });
       }
       // Remover del mapa y resumen al instante sin esperar al servidor ni redibujar 1,636 edificios
-      this.deleteRTUUnit(unitId, b);
+      this.deleteRTUUnit(unitId, b, locator);
       HVACMapManager._showToast(`✕ ${unitId} descartada — IA aprendió.`);
 
       if (lat !== null && lon !== null) {
@@ -2357,10 +2388,12 @@ const HVACApp = {
     }
   },
 
-  deleteRTUUnit(unitId, targetBuilding = null) {
+  deleteRTUUnit(unitId, targetBuilding = null, locator = null) {
     const b = targetBuilding || this.currentBuilding;
-    if (!b || !Array.isArray(b.preAuditRTUs)) return;
-    b.preAuditRTUs = b.preAuditRTUs.filter(u => u.id !== unitId);
+    if (!b || !Array.isArray(b.preAuditRTUs)) return null;
+    const idx = this._findUnitIndex(b, unitId, locator);
+    if (idx < 0) return null;
+    const removed = b.preAuditRTUs.splice(idx, 1)[0];
     const delSum = this.summarizeBuildingCapacity(b);
     b.hvacSummary = {
       ...b.hvacSummary,
@@ -2374,30 +2407,30 @@ const HVACApp = {
       capacityStatus: delSum.bestStatus
     };
     if (HVACMapManager.activeBuilding === b) {
-      if (!HVACMapManager.removeUnitLayerInPlace(unitId)) {
+      if (!HVACMapManager.removeUnitLayerInPlace(unitId, locator || HVACMapManager.unitLocator(removed))) {
         HVACMapManager._drawUnitCirclesOnMap();
       }
     }
-    if (this.currentBuilding === b) {
-      this.renderProspectDrawer(b);
-    }
-    this._scheduleBuildingsListRefresh(320);
+    this._scheduleUnitUiRefresh(b);
+    return removed;
   },
 
-  async deleteMistakenRTU(unitId, targetBuilding = null) {
+  async deleteMistakenRTU(unitId, targetBuilding = null, locator = null) {
     const b = targetBuilding || this.currentBuilding;
     if (!b || !Array.isArray(b.preAuditRTUs)) return;
-    const lockKey = `${b.id}::${unitId}`;
+    const lockKey = this._unitLockKey(b, unitId, locator);
     if (this._unitActionLocks.has(lockKey)) return;
 
-    const u = b.preAuditRTUs.find(item => item.id === unitId);
+    const idx = this._findUnitIndex(b, unitId, locator);
+    const u = idx >= 0 ? b.preAuditRTUs[idx] : null;
     if (!u) return;
 
     this._unitActionLocks.add(lockKey);
     try {
       const coords = u.coordinates ? { lat: u.coordinates.lat, lon: u.coordinates.lon } : null;
+      const loc = locator || HVACMapManager.unitLocator(u);
       // Borrado visual instantáneo (<5ms)
-      this.deleteRTUUnit(unitId, b);
+      this.deleteRTUUnit(unitId, b, loc);
       HVACMapManager._showToast(`🗑️ Círculo ${unitId} eliminado.`);
 
       if (coords) {
@@ -2416,30 +2449,31 @@ const HVACApp = {
     }
   },
 
-  async deleteLearningMarker(idx, targetBuilding = null) {
+  async deleteLearningMarker(idx, targetBuilding = null, locator = null) {
     const b = targetBuilding || this.currentBuilding;
     const list = (b && b.trainingMarkers) ? b.trainingMarkers : (HVACMapManager.trainingMarkers || []);
     const target = list[idx];
     if (!target) return;
-    const lockKey = `aux::${b ? b.id : 'global'}::${target.lat}::${target.lon}`;
+    const loc = locator || HVACMapManager.markerLocator(target);
+    const lockKey = `aux::${b ? b.id : 'global'}::${loc}`;
     if (this._unitActionLocks.has(lockKey)) return;
 
     this._unitActionLocks.add(lockKey);
     try {
       if (b && Array.isArray(b.trainingMarkers)) {
-        b.trainingMarkers.splice(idx, 1);
+        b.trainingMarkers = b.trainingMarkers.filter(m => HVACMapManager.markerLocator(m) !== loc);
       }
       if (Array.isArray(HVACMapManager.trainingMarkers)) {
         HVACMapManager.trainingMarkers = HVACMapManager.trainingMarkers.filter(
-          m => !(Math.abs(m.lat - target.lat) < 1e-5 && Math.abs(m.lon - target.lon) < 1e-5)
+          m => HVACMapManager.markerLocator(m) !== loc
         );
       }
       if (!b || HVACMapManager.activeBuilding === b) {
-        HVACMapManager._drawUnitCirclesOnMap();
+        if (!HVACMapManager.removeAuxMarkerInPlace(loc)) {
+          HVACMapManager._drawUnitCirclesOnMap();
+        }
       }
-      if (b && this.currentBuilding === b) {
-        this.renderProspectDrawer(b);
-      }
+      this._scheduleUnitUiRefresh(b);
       HVACMapManager._showToast(`🗑️ Marca eliminada del mapa.`);
       fetch('/api/active-learn/delete', {
         method: 'POST',
