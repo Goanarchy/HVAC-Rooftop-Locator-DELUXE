@@ -3145,6 +3145,14 @@ const HVACApp = {
       });
     }
 
+    // Cerrar el menú del mapa al elegir una herramienta: evita clics accidentales consecutivos.
+    const mapToolsPopover = document.getElementById("mapToolsPopover");
+    if (mapToolsPopover) {
+      mapToolsPopover.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => this.toggleMapToolsPopover(false));
+      });
+    }
+
     // Botón Calibrador
     const caliperBtn = document.getElementById("toolBtnCaliper");
     if (caliperBtn) {
@@ -3584,6 +3592,21 @@ const HVACApp = {
     if (forceState === true) pop.classList.remove("hidden");
     else if (forceState === false) pop.classList.add("hidden");
     else pop.classList.toggle("hidden");
+  },
+
+  /** Submenú lateral de herramientas poco usadas: plegado por defecto. */
+  toggleAdvancedTools(forceState = null) {
+    const panel = document.getElementById("advancedToolsPanel");
+    const btn = document.getElementById("advancedToolsBtn");
+    if (!panel) return;
+    const open = forceState === null ? panel.classList.contains("hidden") : !!forceState;
+    panel.classList.toggle("hidden", !open);
+    if (btn) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.textContent = open
+        ? "⚙️ Avanzado · ocultar ▴"
+        : "⚙️ Avanzado · herramientas poco usadas ▾";
+    }
   },
 
   wizardStep: 1,

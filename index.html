@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.5.7-no-equipment — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.8-advanced-menu — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -112,17 +112,34 @@
           <span class="search-icon">🔍</span>
           <input type="text" id="buildingSearchInput" placeholder="Buscar por empresa, dirección, tipo...">
         </div>
-        <button id="zonesBtnOpen" type="button" class="sidebar-module-btn w-full mt-2 py-2 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[12px] font-bold border border-cyan-800/50 transition-colors">
-          🔥 Radar de Zonas · ver dónde hay más equipos
-        </button>
-        <button id="visualQaBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[12px] font-bold border border-emerald-800/50 transition-colors">
-          🔬 Auditoría Visual · métricas externas
+        <button id="advancedToolsBtn" type="button" aria-expanded="false" onclick="HVACApp.toggleAdvancedTools()" class="sidebar-module-btn w-full mt-2 py-2 px-2 rounded-lg bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 text-[12px] font-bold border border-slate-700 transition-colors">
+          ⚙️ Avanzado · herramientas poco usadas ▾
         </button>
         <button id="workPanelBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[12px] font-bold border border-indigo-800/50 transition-colors">
           📁 Mis estudios · etapas del edificio
         </button>
         <button id="workQueueBtn" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[12px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
           📋 Cola de trabajo · sin procesar por potencial
+        </button>
+      </div>
+
+      <!-- Herramientas poco usadas: plegadas y fuera del menú flotante del mapa -->
+      <div id="advancedToolsPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-1.5">
+        <div class="text-[9px] text-slate-500 leading-tight">Herramientas poco usadas. No cambian el conteo ni los 3 checks.</div>
+        <button id="zonesBtnOpen" type="button" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[12px] font-bold border border-cyan-800/50 transition-colors">
+          🔥 Radar de Zonas · ver dónde hay más equipos
+        </button>
+        <button id="visualQaBtnOpen" type="button" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[12px] font-bold border border-emerald-800/50 transition-colors">
+          🔬 Auditoría Visual · métricas externas
+        </button>
+        <button id="toolBtnHeatmap" type="button" onclick="HVACApp.toggleWeatheringLayer()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 text-[12px] font-bold border border-amber-800/40 transition-colors">
+          🔥 Desgaste · mapa de calor por estado
+        </button>
+        <button id="toolBtnSomersetBounds" type="button" onclick="HVACMapManager.toggleSomersetBounds()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-300 text-[12px] font-bold border border-slate-700 transition-colors active">
+          🗺️ Límite Somerset
+        </button>
+        <button type="button" onclick="HVACMapManager.fitSomersetZone()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-cyan-300 text-[12px] font-bold border border-slate-700 transition-colors">
+          🎯 Ver Toda Zona
         </button>
       </div>
 
@@ -387,15 +404,8 @@
               <button id="toolBtnCaliper" class="tool-btn justify-start"><span>📏</span><span>Calibrador</span></button>
               <button onclick="HVACMapManager.openGoogle3DView()"
                 class="tool-btn text-cyan-400 justify-start"><span>🛰️</span><span>Vista 3D</span></button>
-              <button id="toolBtnHeatmap" onclick="HVACApp.toggleWeatheringLayer()"
-                class="tool-btn justify-start"><span>🔥</span><span>Desgaste</span></button>
-              <button id="toolBtnZones" class="tool-btn justify-start"><span>🔥</span><span>Zonas</span></button>
-              <button id="toolBtnVisualQa" class="tool-btn justify-start"><span>🔬</span><span>Auditoría Visual</span></button>
-              <button id="toolBtnSomersetBounds" onclick="HVACMapManager.toggleSomersetBounds()"
-                class="tool-btn active justify-start"><span>🗺️</span><span>Límite Somerset</span></button>
-              <button onclick="HVACMapManager.fitSomersetZone()"
-                class="tool-btn text-cyan-300 justify-start"><span>🎯</span><span>Ver Toda Zona</span></button>
             </div>
+            <div class="text-[8px] text-slate-600 leading-tight">Radar de Zonas, Auditoría Visual y otras herramientas poco usadas están en ⚙️ Avanzado, en la barra lateral.</div>
           </div>
         </div>
       </div>
@@ -923,7 +933,7 @@
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.27"></script>
+  <script src="js/app.js?v=3.28"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>
