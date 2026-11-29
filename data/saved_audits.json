@@ -73226,11 +73226,11 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795920954,
+    "updatedAt": 1795925359,
     "workflowChecks": {
       "count": {
         "approved": true,
-        "approvedAt": 1795920948,
+        "approvedAt": 1795925359,
         "source": "manual",
         "note": ""
       },
@@ -73257,7 +73257,7 @@
       "appNotes": "Conteo c\u00edrculos: 21 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-29T02:43:43Z \u00b7 Capacidad: \u2265155\u2013210 TR (21 pendientes de placa)",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1795920954
+      "updatedAt": 1795925359
     }
   },
   "somerset-davidson-300": {
