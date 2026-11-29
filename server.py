@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.5.9-contact-profile"
+APP_VERSION = "1.5.10-unprocessed-stage"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -11978,9 +11978,12 @@ def _normalize_workflow_checks(raw):
 
 
 def _workflow_status(checks, has_record=True):
-    if not has_record:
-        return "unreviewed"
+    # Etapas excluyentes: 0 checks = Sin Procesar, 1-2 = En trabajo, 3 = Procesado.
+    # Aprobaciones posteriores mueven el edificio de etapa; guardar una auditoría
+    # sin aprobar checks NO lo pone en trabajo.
     approved = sum(1 for key in _WORKFLOW_CHECK_KEYS if checks.get(key, {}).get("approved"))
+    if not has_record or approved == 0:
+        return "unreviewed"
     return "processed" if approved == 3 else "in_progress"
 
 

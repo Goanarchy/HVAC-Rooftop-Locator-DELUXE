@@ -170,7 +170,9 @@ const HVACApp = {
       b.countNote = au.countNote || '';
       // Flujo comercial: 3 aprobaciones manuales. Procesado = 3/3, si no, En trabajo.
       b.workflowChecks = this._normalizeWorkflowChecks(au.workflowChecks);
-      b.workflowStatus = au.workflowStatus || this._deriveWorkflowStatus(b.workflowChecks, true);
+      // La etapa se recalcula desde los checks: un registro legado con 0 aprobaciones
+      // no debe quedar «en trabajo» aunque guarde workflowStatus antiguo.
+      b.workflowStatus = this._deriveWorkflowStatus(b.workflowChecks, true);
       b.processed = b.workflowStatus === 'processed';
       const wfTimes = Object.values(b.workflowChecks).map(x => x.approvedAt || 0);
       b.processedAt = wfTimes.length ? (Math.max(...wfTimes, b.updatedAt || 0) || null) : null;
@@ -202,9 +204,20 @@ const HVACApp = {
   },
 
   _deriveWorkflowStatus(checks, hasRecord) {
-    if (!hasRecord) return 'unreviewed';
     const n = Object.values(checks || {}).filter(x => x && x.approved).length;
+    // Etapas excluyentes: sin aprobaciones no se está «en trabajo», aunque haya auditoría guardada.
+    if (!hasRecord || n === 0) return 'unreviewed';
     return n === 3 ? 'processed' : 'in_progress';
+  },
+
+  /** Etapa única y excluyente de cada edificio para chips, tarjetas y «Mis estudios». */
+  _stageOf(b) {
+    if (!b) return 'all';
+    if (b.noEquipment) return 'noequipment';
+    if (b.processed || b.workflowStatus === 'processed') return 'processed';
+    const checks = this._normalizeWorkflowChecks(b.workflowChecks);
+    if (b.workflowStatus === 'in_progress' || Object.values(checks).some(x => x.approved)) return 'work';
+    return 'unprocessed';
   },
 
   _normalizePhotoEvidence(raw) {
@@ -1148,14 +1161,14 @@ const HVACApp = {
       const approvedN = this._workflowApprovedCount(b);
       const potential = this._potentialUnits(b);
 
-      const statusLabel = b.noEquipment
-        ? '🚫 Sin equipos'
-        : (b.processed
-          ? '✅ Procesado (3/3)'
-          : (b.workflowStatus === 'in_progress'
-            ? `🔧 En trabajo (${approvedN}/3)`
-            : (isCounted ? `✅ Conteo listo (${readyCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar')))));
-      const statusCls = b.noEquipment ? 'text-slate-500' : (b.processed ? 'text-emerald-300' : (b.workflowStatus === 'in_progress' ? 'text-amber-300' : (isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400')))));
+      const stage = this._stageOf(b);
+      const statusLabel = stage === 'noequipment' ? '🚫 Sin equipos'
+        : stage === 'processed' ? '✅ Procesado (3/3)'
+        : stage === 'work' ? `🔧 En trabajo (${approvedN}/3)`
+        : '🆕 Sin Procesar';
+      const statusCls = stage === 'noequipment' ? 'text-slate-500'
+        : stage === 'processed' ? 'text-emerald-300'
+        : stage === 'work' ? 'text-amber-300' : 'text-amber-400';
 
       return `
         <div class="building-card ${activeId === b.id ? 'active' : ''}" id="card-${b.id}" data-idx="${idx}">
@@ -2101,9 +2114,14 @@ const HVACApp = {
     const imgBadge = tel
       ? `<span class="text-[10px] px-2 py-0.5 rounded border font-semibold ${tel.correctionApplied ? 'bg-amber-950/50 text-amber-300 border-amber-600/40' : 'bg-emerald-950/40 text-emerald-300 border-emerald-700/40'}" title="Sobreexposición: ${tel.overexpPct || 0}% | Nitidez Laplacian: ${tel.blurScore || 0}">📷 ${tel.condition}</span>`
       : '';
-    const auditBadge = b.auditStatus === 'saved'
-      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-bold">💾 Guardado</span>`
-      : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">${b.auditStatus === 'scanned' ? '🔍 Escaneado' : (b.auditStatus === 'count_confirmed' ? '✅ Conteo listo' : '🆕 Sin Revisar')}</span>`;
+    const drawerStage = this._stageOf(b);
+    const auditBadge = drawerStage === 'processed'
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-bold">✅ Procesado (3/3)</span>`
+      : drawerStage === 'work'
+        ? `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-950/40 text-amber-300 border border-amber-700/40 font-bold">🔧 En trabajo (${this._workflowApprovedCount(b)}/3)</span>`
+        : drawerStage === 'noequipment'
+          ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-semibold">🚫 Sin equipos</span>`
+          : `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 font-semibold">🆕 Sin Procesar</span>`;
     const countBadge = b.countConfirmed
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-200 border border-cyan-500/40 font-bold" title="Conteo automático de círculos en azotea${b.countConfirmedAt ? ' guardado el ' + new Date(b.countConfirmedAt * 1000).toLocaleString() : ''}">✅ Conteo ${b.confirmedCount}</span>`
       : '';
@@ -2903,22 +2921,25 @@ const HVACApp = {
 
     this.filteredBuildings = this.allBuildings.filter(b => {
       if (b.noEquipment && !showNoEq) return false;
+      const stage = this._stageOf(b);
       let catOk = (cat === "all");
       if (!catOk) {
         if (cat === "noequipment") {
-          catOk = !!b.noEquipment;
+          catOk = stage === 'noequipment';
         } else if (cat === "unreviewed") {
-          catOk = !b.auditStatus || b.auditStatus === 'unreviewed';
+          // «Sin Procesar» excluye a quien ya tiene 1 o más checks aprobados.
+          catOk = stage === 'unprocessed';
         } else if (cat === "saved") {
           catOk = b.auditStatus === 'saved';
         } else if (cat === "counted") {
           catOk = !!b.countReady;
         } else if (cat === "work") {
-          catOk = b.workflowStatus === 'in_progress' && !b.processed;
+          catOk = stage === 'work';
         } else if (cat === "processed") {
-          catOk = b.processed === true;
+          catOk = stage === 'processed';
         } else if (cat === "queue") {
-          catOk = !b.processed;
+          // Cola general: sigue mostrando todo lo pendiente, pero las etapas son excluyentes.
+          catOk = stage === 'unprocessed' || stage === 'work';
         } else if (cat === "office") {
           catOk = ["office", "medical", "medical_hospitality", "hospitality"].includes(b.category);
         } else if (cat === "hall") {
@@ -2998,9 +3019,9 @@ const HVACApp = {
     const recent = (x, y) => Number(y.processedAt || y.updatedAt || y.countConfirmedAt || 0) - Number(x.processedAt || x.updatedAt || x.countConfirmedAt || 0);
     const noEquip = allList.filter(b => b.noEquipment).sort(recent);
     const byPotential = (x, y) => this._potentialUnits(y).mid - this._potentialUnits(x).mid;
-    const processed = list.filter(b => b.processed).sort(recent);
-    const working = list.filter(b => b.workflowStatus === 'in_progress' && !b.processed).sort(recent);
-    const pending = list.filter(b => !b.processed && b.workflowStatus !== 'in_progress');
+    const processed = list.filter(b => this._stageOf(b) === 'processed').sort(recent);
+    const working = list.filter(b => this._stageOf(b) === 'work').sort(recent);
+    const pending = list.filter(b => this._stageOf(b) === 'unprocessed');
     // Los 8 registros históricos con demo:true son leads reales para el usuario:
     // se asegura su presencia en la cola aunque su potencial sea bajo.
     const queue = [
@@ -3017,13 +3038,13 @@ const HVACApp = {
     const dateOf = b => b.processedAt || b.updatedAt ? new Date((b.processedAt || b.updatedAt) * 1000).toLocaleDateString() : 'sin fecha';
     host.innerHTML = `
       <div>
-        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin revisar / Cola · mayor potencial (${queue.length})</div>
+        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin Procesar · sin checks aprobados · mayor potencial (${queue.length})</div>
         <div class="space-y-1">${queue.length
           ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
           : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
       </div>
       <div>
-        <div class="text-[9px] font-bold text-amber-300 mb-1">🔧 En trabajo (${working.length})</div>
+        <div class="text-[9px] font-bold text-amber-300 mb-1">🔧 En trabajo · 1 o más checks aprobados (${working.length})</div>
         <div class="space-y-1">${working.length
           ? working.slice(0, 30).map(b => row(b, `${this._workflowApprovedCount(b)}/3 checks · ${dateOf(b)} · ${(b.address || '').slice(0, 34)}`)).join('')
           : '<div class="text-[9px] text-slate-500">Ninguno en trabajo.</div>'}</div>
@@ -3955,7 +3976,7 @@ const HVACApp = {
       1: {
         badge: "PASO 1 DE 4 • SELECCIÓN",
         title: "1. Selecciona cualquier edificio o haz clic directo en un techo",
-        text: "Explora los más de 1,600 edificios de Somerset NJ en la lista izquierda (con filtros Sin Revisar / Guardados), haz clic sobre cualquier techo en el mapa o desplaza el visor hacia cualquier propiedad."
+        text: "Explora los más de 1,600 edificios de Somerset NJ en la lista izquierda (con filtros Sin Procesar / En trabajo), haz clic sobre cualquier techo en el mapa o desplaza el visor hacia cualquier propiedad."
       },
       2: {
         badge: "PASO 2 DE 4 • ESTADO REAL DE LA IA",
