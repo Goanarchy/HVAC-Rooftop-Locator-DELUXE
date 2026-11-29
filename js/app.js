@@ -898,10 +898,11 @@ const HVACApp = {
   },
 
   /**
-   * Renderiza las estadísticas globales en la cabecera (solo reales verificados, excluye demos y proxies)
+   * Renderiza las estadísticas globales en la cabecera. Incluye los antiguos registros demo
+   * como leads procesables; el dinero sigue habilitado solo por N0/N1.
    */
   renderGlobalStats() {
-    const list = (this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE).filter(b => !b.demo);
+    const list = (this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE);
     let totalRTUs = 0;
     let verifiedTonsMin = 0;
     let verifiedTonsMax = 0;
@@ -2636,7 +2637,6 @@ const HVACApp = {
     };
     this.filteredBuildings.forEach(potOf);
     this.filteredBuildings.sort((a, b) => {
-      if (!!a.demo !== !!b.demo) return a.demo ? 1 : -1;
       if (sortMode === 'recent') {
         const ta = Number(a.processedAt || a.updatedAt || a.countConfirmedAt || 0);
         const tb = Number(b.processedAt || b.updatedAt || b.countConfirmedAt || 0);
@@ -2669,7 +2669,7 @@ const HVACApp = {
   renderWorkPanel() {
     const host = document.getElementById("workPanelList");
     if (!host) return;
-    const list = (this.allBuildings || []).filter(b => !b.demo);
+    const list = (this.allBuildings || []);
     const keyOf = b => String(b.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     const counts = {};
     list.forEach(b => { const k = keyOf(b); counts[k] = (counts[k] || 0) + 1; });
@@ -2683,7 +2683,13 @@ const HVACApp = {
     const byPotential = (x, y) => this._potentialUnits(y).mid - this._potentialUnits(x).mid;
     const processed = list.filter(b => b.processed).sort(recent);
     const working = list.filter(b => b.workflowStatus === 'in_progress' && !b.processed).sort(recent);
-    const queue = list.filter(b => !b.processed && b.workflowStatus !== 'in_progress').sort(byPotential).slice(0, 12);
+    const pending = list.filter(b => !b.processed && b.workflowStatus !== 'in_progress');
+    // Los 8 registros históricos con demo:true son leads reales para el usuario:
+    // se asegura su presencia en la cola aunque su potencial sea bajo.
+    const queue = [
+      ...pending.filter(b => !b.demo).sort(byPotential).slice(0, 12),
+      ...pending.filter(b => b.demo).sort(byPotential)
+    ];
     const row = (b, meta) => `<div class="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1 flex items-start justify-between gap-1.5">
       <div class="min-w-0">
         <div class="text-[10px] text-slate-200 truncate">${this._wfEsc(b.name || 'Inmueble')} ${flag(b)}</div>
@@ -2694,7 +2700,7 @@ const HVACApp = {
     const dateOf = b => b.processedAt || b.updatedAt ? new Date((b.processedAt || b.updatedAt) * 1000).toLocaleDateString() : 'sin fecha';
     host.innerHTML = `
       <div>
-        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin revisar / Cola · mayor potencial (top ${queue.length})</div>
+        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin revisar / Cola · mayor potencial (${queue.length})</div>
         <div class="space-y-1">${queue.length
           ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
           : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
