@@ -67050,5 +67050,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1795920110
+  },
+  "osm-241402498": {
+    "buildingId": "osm-241402498",
+    "name": "Best Buy Piscataway Warehouse",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1795920136
   }
 }
