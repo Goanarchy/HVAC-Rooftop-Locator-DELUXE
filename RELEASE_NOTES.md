@@ -1,12 +1,20 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.2-internal-tuning`, ajustes internos autocalibrados y cachés locales)<br>
-**Versión:** `1.5.2-internal-tuning` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.3-api-resilience`, conexión real y calibración viva de las APIs)<br>
+**Versión:** `1.5.3-api-resilience` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [APIs v1.5.3] Conexión real, calibración viva y resiliencia ante límites (2026-11-28)
+- **Conexión segura**: se conectó a las 7 integraciones desde el servidor local (`POST /api/test-ai-keys` y `/api/optimize-ai-configs` sobre `127.0.0.1:8089`), usando la bóveda del servidor. El navegador nunca recibió llaves; la telemetría pública sigue mostrando solo máscaras (`••••bBtg`, `••••CGDe`, `••••cf35`, `••••PNzw`, `••••OktU`, `••••1n29`) y `Pública $0`.
+- **Resultado real del test ligero**: 6/6 proveedores configurados con llave válida (`gemini`, `groq`, `openrouter`, `mistral`, `moondream`, `roboflow`). `mapillary` sigue opcional y sin token, con KartaView como alternativa gratuita ya activa.
+- **Calibración en vivo con recorte Z21 real**: Gemini → Rol A, `gemini-3.5-flash-lite`; Groq → Rol B, `qwen/qwen3.8-27b` (429 temporal en la primera corrida, 200 en la segunda); OpenRouter → Rol C, `nvidia/nemotron-3.5-super-vl:free`; Mistral → Rol D con `mistral-medium-latest` (sin plan/cuota: 402/429, el fallback local sigue activo); Moondream → soporte con `moondream3.1-9B-A2B` (voto `APPROVE`, 82%, 2 fans); Roboflow → red de seguridad con `rooftop-hvac-mvp/1` (neutral, sin falsos bbox). USGS LiDAR 3D y catastro NJ MOD-IV permanecen activos a `$0`.
+- **Decisión por evidencia**: se compararon los 4 modelos gratuitos alternativos de OpenRouter con la misma muestra Z21; los Gemma devolvieron HTTP 429 y el nano-reasoning falló; `openrouter/free` dio la misma latencia (~5,3 s) y el mismo resultado. Se conserva `nemotron-3.5-super-vl:free` por ser el mejor válido, sin cambiar detección.
+- **Mejoras aplicadas**: (1) los HTTP 429 ahora respetan `Retry-After` del proveedor (ventana 10–300 s) en Gemini y en los proveedores OpenAI-compatible, en vez de fijar 180/240 s: recupera antes cuando el proveedor lo permite y deja de insistir cuando pide esperar; (2) `confidenceThreshold`/`overlapThreshold` de Roboflow se leen de la configuración calibrada (25/45) en lugar de constantes ocultas, y la calibración guarda los valores realmente usados; (3) la UI separa «Ver estado real» de «Calibrar & Optimizar APIs», por lo que consultar el estado ya no limpia cooldowns.
+- **Verificación `TEST: PASS`**: `py_compile server.py` correcto; prueba aislada del parser `Retry-After` (numérico, fecha HTTP, clamp y fallback), cooldown de 30 s respetado en Gemini y OpenAI-compatible, y URL de Roboflow con `confidence=33&overlap=55` al calibrar esos valores. `/api/health` local y público en `1.5.3-api-resilience`; `GET /api/active-learn/stats` sin secretos. CDP en Chrome headless 1440×900 y Pixel 9 Pro XL (448×771, DPR 2.25): wizard muestra 5 operativas + Mistral limitado, `verifyStateNewPosts: []`, `calibrateNewPosts: ['/api/optimize-ai-configs']`, 0 errores y 0 alertas. Sin cambios en pipeline Z20→Z21, filtros físicos, LiDAR, holdout, capacidades, dinero/PM ni archivos protegidos de `data/` (solo escrituras app-managed por la calibración).
 
 ### [Rendimiento v1.5.2] Ajustes internos visibles, cachés locales y estado sin recalibrar (2026-11-28)
 - **Investigación completa**: se inventariaron los parámetros internos de Z21, ONNX/RBF, LiDAR USGS y catastro NJ. Conclusión: casi todos los que afectan precisión están **protegidos** (pipeline Z20→Z21, filtros físicos, LiDAR, CAPTCHA/golden atlas, holdout, `singleShotMode`, radios y dinero/PM) o **ya se autoscalibran** desde `data/active_learning_bank.json` con auditoría, Captcha y consenso. Moverlos a mano sería arriesgado y está fuera de las reglas; por eso **no se cambió ningún umbral ni dato protegido**.

@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.5.2-internal-tuning"
+APP_VERSION = "1.5.3-api-resilience"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
