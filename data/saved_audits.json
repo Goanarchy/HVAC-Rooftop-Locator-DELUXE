@@ -17487,7 +17487,7 @@
     "osm_id": 998933356,
     "name": "Pierce Street",
     "badge": "Inmueble Comercial",
-    "address": "637 Pierce Street",
+    "address": "625 PIERCE ST",
     "coordinates": {
       "lat": 40.538443,
       "lon": -74.551054
@@ -17655,7 +17655,12 @@
       ],
       "streetPhotosCount": 0,
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.538443,-74.551054",
-      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner"
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "625 PIERCE ST",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -18544,7 +18549,39 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795821409
+    "updatedAt": 1795917347,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795917347,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.538443,-74.551054&layer=c&cbll=40.538443,-74.551054"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 19 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T23:16:49Z \u00b7 Capacidad: \u2265285\u2013312.5 TR (19 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795917347
+    }
   },
   "osm-460182337": {
     "buildingId": "osm-460182337",
