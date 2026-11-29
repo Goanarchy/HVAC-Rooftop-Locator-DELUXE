@@ -73392,5 +73392,15 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1795923776
+  },
+  "area-40.53876--74.54199": {
+    "buildingId": "area-40.53876--74.54199",
+    "name": "\u00c1rea Seleccionada (40.53876, -74.54199)",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1795925391
   }
 }
