@@ -1,12 +1,21 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.0-instrument-panel`, interfaz Instrument Panel + flujo primero + rendimiento)<br>
-**Versión:** `1.5.0-instrument-panel` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.1-api-status`, estado real de APIs — ya configuradas en servidor)<br>
+**Versión:** `1.5.1-api-status` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Fix v1.5.1] El wizard deja de pedir APIs ya activas y muestra su estado real (2026-11-28)
+- **Duda del usuario**: el «Paso 2 de 4» decía «Conecta tus APIs gratuitas» y el modal decía «Agrega una o varias APIs». Sin embargo `GET /api/active-learn/stats` confirma que la bóveda del servidor ya tiene **6/7 proveedores configurados** y compartidos con el móvil: `gemini`, `moondream`, `roboflow` activos; `groq` y `openrouter` con `HTTP 429` temporal; `mistral` con `HTTP 402` (sin plan). `mapillary` es opcional y sigue sin token; `usgs_lidar` y `njogis_mod4` son públicos `$0` y están activos.
+- **Corrección de texto**: el Paso 2 pasa a «La IA ya está configurada en el servidor — no pegues claves» y muestra un panel derivado de `apiTelemetry` en vivo: `✅ Operativas ahora`, `⚠️ Con límite o plan` (con fallback local), `⚪ Opcional sin token` y `📐 Públicas $0 activas`. El botón ahora dice «✨ Ver detalle / rotar mis llaves (opcional) →».
+- **Corrección funcional**: `saveAllAiKeys()` ya no muestra el `alert` «Ingrese al menos una API Key…» cuando los campos están vacíos pero la bóveda del servidor tiene llaves (`replace:false` las conserva). El toast pasa a «⚡ Usando llaves activas de la bóveda del servidor (móvil incluido)» y el badge deja de mostrar `0 Roles IA`. El modal indica que los inputs vacíos son por seguridad y que el placeholder `🔒 Activa en servidor` es el estado real.
+- **Guía rápida**: la sección 2 deja de recomendar claves “gratuitas o de pago” ni Google Maps con facturación; ahora explica que no hay que configurar nada para escanear y que solo se pueden rotar llaves **gratuitas** de forma opcional.
+- **Honestidad del estado**: cada proveedor de la bóveda muestra su `statusText` real con `✅` o `⚠️` (429/402), no un genérico «activa»; el badge tras «Usar servidor» cuenta solo **6 llaves** de proveedores, no 8 (USGS LiDAR y catastro NJ son fuentes públicas `$0`, no llaves). El botón de la barra superior pasa a «Ver estado real de las APIs…».
+- **Sin cambios de pipeline**: no se tocan claves, bóveda, detección Z20→Z21, LiDAR, holdout ni flujo de 3 checks. Cache-buster `js/app.js?v=3.21`; versión `1.5.1-api-status` en `/api/health`.
+- **Verificación `TEST: PASS` (2026-11-28)**: en Pixel 9 Pro XL por CDP y en Chrome headless 1440×900, el Paso 2 muestra el panel vivo, los estados `429/402` se marcan con `⚠️`, los campos de llave muestran `🔒 Activa en servidor`, «Usar servidor» no lanza `alert`, el toast es «⚡ Usando llaves activas de la bóveda…» y el badge dice `6 llaves configuradas en servidor`. `0` errores de consola y `0` alertas; los POST (`/api/sync-ai-keys`, `/api/optimize-ai-configs`) se interceptaron en el navegador para no alterar la bóveda. Sintaxis `node --check js/app.js` y `py_compile server.py` correctos.
 
 ### [Interfaz v1.5.0] Instrument Panel, flujo primero y filtrado fluido (2026-11-28)
 - **Estilo elegido A — *Instrument Panel***: grafito + cobalto. Fondo `#0B0E13`, superficie `#11151C`, tarjeta `#171C24`, acento `#6E9BF5`, secundario `#5AD1C1`, texto `#E6E8EB` / `#9AA3AE`, success `#4CC38A`, warning `#E8B35C`, danger `#F07A7A` (contraste AA holgado). El cobalto no compite con verde/ámbar/coral, que siguen siendo **estado** de auditoría. Se mantienen Plus Jakarta Sans + JetBrains Mono con `tabular-nums`, y se suben los textos críticos de 8–10 px a 11–12 px.
