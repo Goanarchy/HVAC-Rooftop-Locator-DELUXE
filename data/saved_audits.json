@@ -66942,8 +66942,8 @@
     "_workflowOnly": true,
     "workflowChecks": {
       "count": {
-        "approved": true,
-        "approvedAt": 1795915665,
+        "approved": false,
+        "approvedAt": null,
         "source": "manual",
         "note": ""
       },
@@ -66970,9 +66970,9 @@
       "appNotes": "Conteo c\u00edrculos: 4 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-29T01:26:33Z \u00b7 Capacidad: \u226542.5\u201350 TR (4 pendientes de placa)",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1795915665
+      "updatedAt": 1795923829
     },
-    "updatedAt": 1795915665
+    "updatedAt": 1795923829
   },
   "osm-1572100942": {
     "buildingId": "osm-1572100942",
