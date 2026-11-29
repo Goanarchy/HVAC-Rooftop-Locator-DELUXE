@@ -5211,6 +5211,28 @@ def _inc_perf_counter(key, delta=1):
         _AI_PERF_COUNTERS[key] = int(_AI_PERF_COUNTERS.get(key, 0)) + int(delta)
 
 
+def _retry_after_seconds(headers, default_sec, lo_sec=10, hi_sec=300):
+    """Respeta el Retry-After del proveedor en HTTP 429: recupera antes si dice 'pronto' y no insiste si pide esperar."""
+    try:
+        raw = (headers or {}).get("Retry-After")
+        if raw is None:
+            return float(default_sec)
+        raw = str(raw).strip()
+        if raw.isdigit():
+            return max(float(lo_sec), min(float(hi_sec), float(raw)))
+        from email.utils import parsedate_to_datetime
+        import datetime
+        dt = parsedate_to_datetime(raw)
+        if dt is not None:
+            now_dt = datetime.datetime.now(dt.tzinfo) if dt.tzinfo else datetime.datetime.now()
+            sec = (dt - now_dt).total_seconds()
+            if sec > 0:
+                return max(float(lo_sec), min(float(hi_sec), sec))
+    except Exception:
+        pass
+    return float(default_sec)
+
+
 def _record_provider_live_telemetry(provider_name, model_used="", latency_ms=None, http_code=200, status_text="OK"):
     """Actualiza telemetría viva (latencia, HTTP y modelo activo) tras llamadas reales de escaneo."""
     if not provider_name:
@@ -5474,6 +5496,7 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
     parts = [{"text": prompt}] + [{"inline_data": {"mime_type": "image/jpeg", "data": b}} for b in img_list]
     req_budget = int(thinking_budget) if thinking_budget is not None else (1024 if deep_thinking else 0)
     last_http = None
+    last_retry_headers = None
 
     for k_idx, sub_key in enumerate(key_pool[:4]):
         models = _resolve_gemini_models(sub_key)
@@ -5532,7 +5555,9 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
                 except urllib.error.HTTPError as he:
                     last_http = he.code
                     if he.code in (429, 503):
-                        _GEM_MODEL_COOLDOWN[(k_idx, model_id)] = time.time() + 180.0
+                        wait_s = _retry_after_seconds(he.headers, 180.0)
+                        _GEM_MODEL_COOLDOWN[(k_idx, model_id)] = time.time() + wait_s
+                        last_retry_headers = he.headers
                         consec_429 += 1
                         break
                     if he.code in (400,) and mode_lbl == "schema":
@@ -5543,7 +5568,8 @@ def _call_gemini_vision_json(b64_img, prompt, api_key, deep_thinking=False, cust
             if consec_429 >= 2:
                 break
     if last_http == 429:
-        _mark_provider_cooldown("gemini", 90, http_code=429, reason_txt="Cuota Gemini temporal (HTTP 429)")
+        _mark_provider_cooldown("gemini", _retry_after_seconds(last_retry_headers, 90.0),
+                                http_code=429, reason_txt="Cuota Gemini temporal (HTTP 429)")
         return [], "http-429"
     return [], "gemini-error"
 
@@ -5710,6 +5736,7 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
     now_t = time.time()
     p_tag = (provider_tag or "").lower()
     last_http = None
+    last_retry_headers = None
     for k_idx, sub_key in enumerate(key_pool[:4]):
         headers = {
             "Authorization": f"Bearer {sub_key}",
@@ -5777,8 +5804,10 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
                             _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + 1800.0
                         break
                     if he.code == 429:
+                        wait_s = _retry_after_seconds(he.headers, 240.0)
                         with _PROVIDER_COOLDOWN_LOCK:
-                            _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + 240.0
+                            _MODEL_COOLDOWN[(p_tag, k_idx, model_id)] = time.time() + wait_s
+                        last_retry_headers = he.headers
                         consec_429 += 1
                         break
                     if he.code in (400, 422) and payload is not attempts[-1][1]:
@@ -5792,7 +5821,8 @@ def _call_openai_compat_vision(url, models_list, b64_img, prompt, api_key, extra
         _mark_provider_cooldown(provider_tag, 1800, http_code=last_http, reason_txt=f"Sin saldo/plan activo (HTTP {last_http})")
         return [], f"http-{last_http}"
     if last_http == 429:
-        _mark_provider_cooldown(provider_tag, 180, http_code=429, reason_txt="Límite temporal de tasa (HTTP 429)")
+        _mark_provider_cooldown(provider_tag, _retry_after_seconds(last_retry_headers, 180.0),
+                                http_code=429, reason_txt="Límite temporal de tasa (HTTP 429)")
         return [], "http-429"
     return [], "error"
 
@@ -7215,6 +7245,17 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
     if not b64:
         return {"provider": "roboflow", "ok": False, "vote": "uncertain", "error": "Error codificando JPEG"}
 
+    with _MEMORY_LOCK:
+        rf_cfg = dict((ACTIVE_BANK.get("ai_provider_configs") or {}).get("roboflow") or {})
+    try:
+        conf_thr = max(1, min(99, int(float(rf_cfg.get("confidenceThreshold", 25)))))
+    except Exception:
+        conf_thr = 25
+    try:
+        ovl_thr = max(1, min(99, int(float(rf_cfg.get("overlapThreshold", 45)))))
+    except Exception:
+        ovl_thr = 45
+
     t_rf = time.time()
     try_slugs = [model_id] + [s for s in ("hvac-detection/1", "hvac/1", "ac-unit-detection/1") if s != model_id]
     data = None
@@ -7223,7 +7264,7 @@ def _query_roboflow_support(crop_bgr, api_key, model_id="hvac-detection/1"):
     for slug in try_slugs[:2]:
         url = (
             f"https://serverless.roboflow.com/{urllib.parse.quote(slug, safe='/')}"
-            f"?api_key={urllib.parse.quote(api_key)}&confidence=25&overlap=45"
+            f"?api_key={urllib.parse.quote(api_key)}&confidence={conf_thr}&overlap={ovl_thr}"
         )
         req = urllib.request.Request(
             url,
@@ -7581,7 +7622,8 @@ def _optimize_single_provider(prov, api_key, test_b64, extra_model=""):
                 "assignedRole": role_tags["roboflow"],
                 "preferredModel": rf_model,
                 "availableModels": [rf_model],
-                "confidenceThreshold": 28,
+                "confidenceThreshold": 25,
+                "overlapThreshold": 45,
                 "cropMaxDim": 512,
                 "latencyMs": int((time.time() - t0) * 1000),
                 "calibratedAt": int(time.time()),
