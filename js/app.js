@@ -16,6 +16,7 @@ const HVACApp = {
   _fullScanAbortController: null,
   _lastDrawerBuildingId: null,
   _unitActionLocks: new Set(),
+  _hitRateEscHandler: null,
 
   async init() {
     console.log("Iniciando HVAC Locator Tool con Capa Arquitectónica + Visión CV...");
@@ -323,19 +324,51 @@ const HVACApp = {
     } catch (e) {}
   },
 
-  _renderContinuousHitRateHTML() {
+  _hitRateFigures() {
     const st = this.activeStats || {};
     const rm = st.recognitionMetrics || {};
     const ev = st.selfEvolution || {};
     const overall = Number(rm.overallAccuracyPct ?? ev.estimatedAccuracyPct ?? 74.0);
     const baseline = Number(rm.baselinePct ?? 62.0);
     const delta = Number(rm.improvementDeltaPct ?? Math.max(0, overall - baseline)).toFixed(1);
-    const mlAcc = Number(rm.mlAccuracyPct ?? overall);
-    const capHit = Number(rm.captchaHitRatePct ?? overall);
-    const fieldHit = rm.fieldHitRatePct;
-    const negRej = Number(rm.negRejectionPct ?? 80.0);
-    const sess = st.trainingSessionsCount || 0;
-    const barW = Math.max(12, Math.min(100, Math.round(overall)));
+    return {
+      overall,
+      delta,
+      barW: Math.max(12, Math.min(100, Math.round(overall))),
+      mlAcc: Number(rm.mlAccuracyPct ?? overall),
+      capHit: Number(rm.captchaHitRatePct ?? overall),
+      fieldHit: rm.fieldHitRatePct,
+      negRej: Number(rm.negRejectionPct ?? 80.0),
+      sess: st.trainingSessionsCount || 0,
+      rm,
+      ev
+    };
+  },
+
+  _renderContinuousHitRateHTML() {
+    const f = this._hitRateFigures();
+    return `
+      <button type="button" onclick="HVACApp.toggleHitRateCard(this)"
+        class="mt-2 w-full min-h-[34px] flex items-center gap-2 px-2 py-1 rounded-lg bg-slate-900/95 hover:bg-slate-800 border border-emerald-500/35 text-left transition-colors"
+        title="Consultar detalle de Mejora Continua &amp; Hit Rate Real">
+        <span class="text-[12px] text-emerald-300 shrink-0">📈</span>
+        <span class="flex-1 min-w-0">
+          <span class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wide text-emerald-300 truncate">Hit Rate Real</span>
+            <span class="text-[10px] font-extrabold font-mono text-white tabular-nums whitespace-nowrap">${f.overall.toFixed(1)}% <span class="text-emerald-400">(+${f.delta}%)</span></span>
+          </span>
+          <span class="block h-1.5 mt-1 bg-slate-800 rounded-full overflow-hidden border border-slate-700/70">
+            <span class="block h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-sky-400 transition-all duration-500" style="width: ${f.barW}%"></span>
+          </span>
+        </span>
+        <span class="text-[10px] text-slate-400 shrink-0">▾</span>
+      </button>
+    `;
+  },
+
+  _renderHitRateDetailHTML() {
+    const f = this._hitRateFigures();
+    const rm = f.rm;
     const ho = rm.holdout || {};
     const hoCnt = Number(ho.count || 0);
     const hoBm = ho.lastBenchmark || null;
@@ -346,42 +379,90 @@ const HVACApp = {
     const chBm = this._lastContactBenchmark || ch.lastBenchmark || null;
     const chReady = chCnt >= 10;
     const chRangeTxt = (chReady && chBm && chBm.precisionRangeText) ? chBm.precisionRangeText : `${chCnt}/10 marcados · medición pendiente`;
-    const hoRow = `
-      <div class="pt-1 border-t border-slate-800/80 space-y-1 text-[9.5px]">
-        <div class="flex items-center justify-between gap-1.5 flex-wrap">
-          <span class="font-mono text-slate-300">
-            ${hoIsValid
-              ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
-              : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong>${(hoBm && hoBm.evaluatedBuildings > 0) ? ' <span class="text-slate-500">(prueba interna QA, no válida)</span>' : ' (fuera de entrenamiento)'}`}
-          </span>
-          ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
-        </div>
-        <div class="flex items-center justify-between gap-1.5 flex-wrap">
-          <span class="font-mono text-slate-300">
-            🎯 Contacto Holdout: <strong class="${chReady ? 'text-emerald-300' : 'text-amber-300'}">${chCnt}/10</strong>${chReady ? ` · <span class="text-cyan-300">${chRangeTxt}</span>` : ' marcados · medición pendiente'}
-          </span>
-          ${chReady ? `<button type="button" onclick="HVACApp.runContactHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-teal-950/80 hover:bg-teal-800/70 border border-teal-500/40 text-teal-200 font-bold text-[9px]">${this._isRunningContactHoldout ? '⏳ Midiendo...' : '🧪 Medir contacto'}</button>` : ''}
-        </div>
-      </div>
-    `;
     return `
-      <div class="mt-2 bg-slate-900/95 border border-emerald-500/35 rounded-xl p-2.5 space-y-1.5">
+      <div class="p-3 space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">📈 Mejora Continua &amp; Hit Rate Real</span>
-          <span class="text-xs font-extrabold font-mono text-white tabular-nums">${overall.toFixed(1)}% <span class="text-[10px] text-emerald-400">(+${delta}% vs v1)</span></span>
+          <button type="button" onclick="HVACApp.closeHitRateCard()" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
         </div>
+        <div class="text-xs font-extrabold font-mono text-white tabular-nums">${f.overall.toFixed(1)}% <span class="text-[10px] text-emerald-400">(+${f.delta}% vs v1)</span></div>
         <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700/70">
-          <div class="h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-sky-400 transition-all duration-500" style="width: ${barW}%"></div>
+          <div class="h-full bg-gradient-to-r from-emerald-500 via-cyan-400 to-sky-400" style="width: ${f.barW}%"></div>
         </div>
-        <div class="flex items-center justify-between gap-1.5 flex-wrap text-[9.5px] font-mono text-slate-300">
-          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">ML OOF: <strong class="text-cyan-300">${mlAcc.toFixed(1)}%</strong></span>
-          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Captcha Hit: <strong class="text-emerald-300">${capHit.toFixed(1)}%</strong></span>
-          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Campo: <strong class="text-amber-300">${fieldHit != null ? fieldHit.toFixed(1) + '%' : `${sess} ses.`}</strong></span>
-          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Rechazo F.P.: <strong class="text-teal-300">${negRej.toFixed(1)}%</strong></span>
+        <div class="grid grid-cols-2 gap-1 text-[9.5px] font-mono text-slate-300">
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">ML OOF: <strong class="text-cyan-300">${f.mlAcc.toFixed(1)}%</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Captcha Hit: <strong class="text-emerald-300">${f.capHit.toFixed(1)}%</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Campo: <strong class="text-amber-300">${f.fieldHit != null ? f.fieldHit.toFixed(1) + '%' : `${f.sess} ses.`}</strong></span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-800">Rechazo F.P.: <strong class="text-teal-300">${f.negRej.toFixed(1)}%</strong></span>
         </div>
-        ${hoRow}
+        <div class="pt-2 border-t border-slate-800/80 space-y-2 text-[9.5px]">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <span class="font-mono text-slate-300">
+              ${hoIsValid
+                ? `🎯 Holdout (${hoBm.evaluatedBuildings} edif.): <strong class="text-emerald-300">Recall ${hoBm.recallPct}%</strong> · <strong class="text-cyan-300">Prec ${hoBm.precisionPct}%</strong> · F1 ${hoBm.f1Pct}%`
+                : `🎯 Censo Holdout: <strong class="text-amber-300">${hoCnt} edificio(s)</strong>${(hoBm && hoBm.evaluatedBuildings > 0) ? ' <span class="text-slate-500">(prueba QA, no válida)</span>' : ' (fuera de entrenamiento)'}`}
+            </span>
+            ${hoCnt > 0 ? `<button type="button" onclick="HVACApp.runHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-indigo-950/80 hover:bg-indigo-800/70 border border-indigo-500/40 text-indigo-200 font-bold text-[9px]">${this._isRunningHoldout ? '⏳ Evaluando...' : '🧪 Medir Recall'}</button>` : ''}
+          </div>
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <span class="font-mono text-slate-300">
+              🎯 Contacto Holdout: <strong class="${chReady ? 'text-emerald-300' : 'text-amber-300'}">${chCnt}/10</strong>${chReady ? ` · <span class="text-cyan-300">${chRangeTxt}</span>` : ' marcados · medición pendiente'}
+            </span>
+            ${chReady ? `<button type="button" onclick="HVACApp.runContactHoldoutBenchmarkNow()" class="px-1.5 py-0.5 rounded bg-teal-950/80 hover:bg-teal-800/70 border border-teal-500/40 text-teal-200 font-bold text-[9px]">${this._isRunningContactHoldout ? '⏳ Midiendo...' : '🧪 Medir contacto'}</button>` : ''}
+          </div>
+        </div>
+        <div class="text-[8.5px] text-slate-600 leading-tight">Métricas internas de reconocimiento. No cambian detección, umbrales ni cálculo comercial.</div>
       </div>
     `;
+  },
+
+  toggleHitRateCard(anchor) {
+    const existing = document.getElementById("hitRatePopoverRoot");
+    if (existing) {
+      this.closeHitRateCard();
+      return;
+    }
+    const rect = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    const root = document.createElement("div");
+    root.id = "hitRatePopoverRoot";
+    root.innerHTML = `
+      <div class="fixed inset-0 z-[1190]" onclick="HVACApp.closeHitRateCard()"></div>
+      <div id="hitRateCard" class="fixed z-[1200] w-[min(360px,calc(100vw-24px))] max-h-[min(70vh,460px)] overflow-y-auto bg-slate-950/[0.98] border border-emerald-500/45 rounded-xl shadow-2xl"
+        onclick="event.stopPropagation()">${this._renderHitRateDetailHTML()}</div>
+    `;
+    document.body.appendChild(root);
+    const card = document.getElementById("hitRateCard");
+    const w = card.offsetWidth || Math.min(360, window.innerWidth - 24);
+    const h = card.offsetHeight || 300;
+    const left = rect ? Math.max(12, Math.min(rect.right - w, window.innerWidth - w - 12)) : Math.max(12, window.innerWidth - w - 12);
+    let top = rect ? rect.bottom + 8 : 72;
+    if (rect && top + h > window.innerHeight - 12) top = Math.max(12, rect.top - h - 8);
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+    this._hitRateEscHandler = (e) => { if (e.key === "Escape") this.closeHitRateCard(); };
+    document.addEventListener("keydown", this._hitRateEscHandler);
+  },
+
+  closeHitRateCard() {
+    const root = document.getElementById("hitRatePopoverRoot");
+    if (root) root.remove();
+    if (this._hitRateEscHandler) {
+      document.removeEventListener("keydown", this._hitRateEscHandler);
+      this._hitRateEscHandler = null;
+    }
+  },
+
+  scrollDrawerSection(sectionId) {
+    const host = document.getElementById("prospectDrawerContent") || document.querySelector(".drawer-prospect");
+    const section = document.getElementById(sectionId);
+    if (!host || !section) return;
+    if (host.scrollHeight <= host.clientHeight + 2) {
+      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const hostTop = host.getBoundingClientRect().top;
+    const targetTop = section.getBoundingClientRect().top;
+    host.scrollTo({ top: host.scrollTop + (targetTop - hostTop) - 12, behavior: "smooth" });
   },
 
   async toggleCurrentBuildingHoldout() {
@@ -1805,13 +1886,20 @@ const HVACApp = {
         </button>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
+        <div class="mt-1.5 flex gap-1 overflow-x-auto pb-0.5 select-none" title="Ir directo a una sección del edificio">
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionWorkflow')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-amber-200 border border-slate-700">🧾 Flujo</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionPotential')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">📊 Capacidad</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionContact')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-cyan-200 border border-slate-700">📇 Contacto</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionUnits')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">❄️ Equipos</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionExport')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-slate-200 border border-slate-700">📑 Exportar</button>
+        </div>
       </div>
 
       <!-- v1.5.0: el flujo de trabajo va primero, con progreso y siguiente paso -->
       ${this._renderWorkflowSectionHTML(b)}
 
       <!-- Métricas Clave de Negocio -->
-      <div class="drawer-section">
+      <div id="drawerSectionPotential" class="drawer-section">
         <div class="section-title">
           <span>Potencial de Servicio HVAC</span>
           <span class="text-emerald-400 text-[11px]">BETA · rango estimado</span>
@@ -1841,7 +1929,7 @@ const HVACApp = {
       </div>
 
       <!-- Ficha de Contacto de Decisión Comercial (B2B Lead Profile) -->
-      <div class="drawer-section">
+      <div id="drawerSectionContact" class="drawer-section">
         <div class="section-title flex-wrap gap-1.5">
           <span class="shrink-0">Contacto de Decisión Comercial</span>
           ${contactStatusBadge}
@@ -2010,7 +2098,7 @@ const HVACApp = {
         const confirmedTons = confirmedUnits.reduce((acc, u) => acc + (u.estimatedTonnage || 0), 0);
         const auxMarkers = (b.trainingMarkers || HVACMapManager.trainingMarkers || []);
         return `
-      <div class="drawer-section">
+      <div id="drawerSectionUnits" class="drawer-section">
         <div class="section-title">
           <span class="text-emerald-400">✅ Equipos Confirmados — Rooftop (${confirmedUnits.length})</span>
           <span class="text-emerald-300 font-mono tabular-nums text-[10px] font-bold">${confirmedTons} TR confirmadas</span>
@@ -2063,7 +2151,7 @@ const HVACApp = {
       <!-- El flujo de trabajo se renderiza justo después de la cabecera (v1.5.0) -->
 
       <!-- Acciones y Exportaciones -->
-      <div class="drawer-section">
+      <div id="drawerSectionExport" class="drawer-section">
         <div class="section-title">
           <span>Exportación & Informe Técnico PDF</span>
         </div>
@@ -2606,10 +2694,10 @@ const HVACApp = {
     const dateOf = b => b.processedAt || b.updatedAt ? new Date((b.processedAt || b.updatedAt) * 1000).toLocaleDateString() : 'sin fecha';
     host.innerHTML = `
       <div>
-        <div class="text-[9px] font-bold text-emerald-300 mb-1">✅ Procesados 3/3 (${processed.length})</div>
-        <div class="space-y-1">${processed.length
-          ? processed.slice(0, 30).map(b => row(b, `3/3 · ${dateOf(b)} · ${this._potentialUnits(b).basis}`)).join('')
-          : '<div class="text-[9px] text-slate-500">Aún no hay edificios con los 3 checks aprobados.</div>'}</div>
+        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin revisar / Cola · mayor potencial (top ${queue.length})</div>
+        <div class="space-y-1">${queue.length
+          ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
+          : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
       </div>
       <div>
         <div class="text-[9px] font-bold text-amber-300 mb-1">🔧 En trabajo (${working.length})</div>
@@ -2618,10 +2706,10 @@ const HVACApp = {
           : '<div class="text-[9px] text-slate-500">Ninguno en trabajo.</div>'}</div>
       </div>
       <div>
-        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Cola · mayor potencial (top ${queue.length})</div>
-        <div class="space-y-1">${queue.length
-          ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
-          : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
+        <div class="text-[9px] font-bold text-emerald-300 mb-1">✅ Procesados 3/3 (${processed.length})</div>
+        <div class="space-y-1">${processed.length
+          ? processed.slice(0, 30).map(b => row(b, `3/3 · ${dateOf(b)} · ${this._potentialUnits(b).basis}`)).join('')
+          : '<div class="text-[9px] text-slate-500">Aún no hay edificios con los 3 checks aprobados.</div>'}</div>
       </div>
     `;
   },
@@ -2852,7 +2940,7 @@ const HVACApp = {
     const streetUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
     const photoOk = pe.photos.length >= 5 && !!streetUrl;
     return `
-      <div class="drawer-section wf-section">
+      <div id="drawerSectionWorkflow" class="drawer-section wf-section">
         <div class="section-title">
           <span>🧾 Flujo de trabajo · 3 aprobaciones manuales</span>
           <span class="text-[11px] font-bold ${b.processed ? 'text-emerald-300' : 'text-amber-300'}">${b.processed ? '✅ Procesado (3/3)' : `🔧 En trabajo (${n}/3)`}</span>

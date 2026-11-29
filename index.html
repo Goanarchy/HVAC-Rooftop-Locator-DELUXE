@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.5.4-circle-delete — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.5-compact-panels — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -119,25 +119,17 @@
           🔬 Auditoría Visual · métricas externas
         </button>
         <button id="workPanelBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[12px] font-bold border border-indigo-800/50 transition-colors">
-          📁 Mis estudios · En trabajo / Procesados
+          📁 Mis estudios · etapas del edificio
         </button>
         <button id="workQueueBtn" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[12px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
           📋 Cola de trabajo · sin procesar por potencial
         </button>
       </div>
 
-      <!-- Filtros por Categoría y Estado de Revisión -->
+      <!-- Filtros por etapa del edificio: sin revisar → en trabajo → procesado -->
       <div class="filter-chips select-none">
         <button class="filter-chip active" data-category="all">Todos</button>
         <button class="filter-chip" data-category="unreviewed">🆕 Sin Revisar</button>
-        <button class="filter-chip" data-category="saved">💾 Guardados</button>
-        <button class="filter-chip" data-category="counted">✅ Conteos confirmados</button>
-        <button class="filter-chip" data-category="industrial">Zona Industrial</button>
-        <button class="filter-chip" data-category="school">Colegios</button>
-        <button class="filter-chip" data-category="church">Iglesias</button>
-        <button class="filter-chip" data-category="hall">Salones / Cívicos</button>
-        <button class="filter-chip" data-category="retail">Comercial / Retail</button>
-        <button class="filter-chip" data-category="office">Oficinas / Biotech</button>
         <button class="filter-chip" data-category="work">🔧 En trabajo</button>
         <button class="filter-chip" data-category="processed">✅ Procesados 3/3</button>
       </div>
@@ -926,7 +918,7 @@
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.23"></script>
+  <script src="js/app.js?v=3.25"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>
