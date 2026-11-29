@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.7-no-equipment
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.8-advanced-menu
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -37,3 +37,8 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 2. El edificio sale de la cola, de «🔧 En trabajo», de «✅ Procesados 3/3» y del contador de edificios. Aparece solo en el filtro izquierdo **🚫 Sin equipos** y en la sección **🚫 Sin equipos** de «📁 Mis estudios», desde donde puedes volver a abrirlo.
 3. Para verlos sin cambiar nada, marca la casilla **Ver sin equipos** junto a «Ordenar»: vuelven a «Todos», al mapa y a las estadísticas mientras la casilla esté activa.
 4. Para reintegrarlo de forma permanente, abre el edificio y pulsa **↩️ Quitar marca · volver a la cola**. La marca se guarda en el servidor local; no entrena IA, no toca holdout ni genera dinero, PM o tonelaje.
+
+## 7. Herramientas poco usadas (v1.5.8)
+1. En la barra lateral pulsa **⚙️ Avanzado · herramientas poco usadas ▾**. Ahí quedan, plegadas, **🔥 Radar de Zonas**, **🔬 Auditoría Visual**, **🔥 Desgaste**, **🗺️ Límite Somerset** y **🎯 Ver Toda Zona**.
+2. Ya no están en el menú **🛠️ Herramientas** del mapa: ahí solo quedan las capas y filtros de imagen, edificios/parqueos, lupa 4x, calibrador y Vista 3D. Ese menú se cierra automáticamente al elegir una herramienta para evitar clics accidentales.
+3. Pulsa de nuevo **⚙️ Avanzado · ocultar ▴** para cerrar el panel. Ninguna de estas herramientas cambia el conteo ni aprueba los 3 checks.

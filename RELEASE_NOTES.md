@@ -1,12 +1,17 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.7-no-equipment`, categoría sin equipos)<br>
-**Versión:** `1.5.7-no-equipment` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.8-advanced-menu`, herramientas poco usadas en submenú lateral)<br>
+**Versión:** `1.5.8-advanced-menu` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interacción v1.5.8] Herramientas poco usadas fuera del cuadro del mapa (2026-11-28)
+- **Problema**: Radar de Zonas, Auditoría Visual y otras herramientas poco usadas estaban en el menú flotante **🛠️ Herramientas** del mapa, en la esquina superior izquierda. Se pulsaban por error y no estaba claro qué hacían ni dónde quedaban.
+- **Cambio**: nuevo submenú **⚙️ Avanzado · herramientas poco usadas ▾** en la barra lateral, plegado por defecto. Ahí quedan **🔥 Radar de Zonas**, **🔬 Auditoría Visual**, **🔥 Desgaste**, **🗺️ Límite Somerset** y **🎯 Ver Toda Zona**. El menú del mapa conserva solo imagen/capas, edificios/parqueos, lupa 4x, calibrador y Vista 3D, y se cierra automáticamente al elegir una herramienta. El panel avanzado avisa de que ninguna de esas herramientas cambia el conteo ni aprueba los 3 checks.
+- **Verificación `TEST: PASS`**: `node --check js/app.js` y `py_compile server.py` correctos; `/api/health` local **y público** en `1.5.8-advanced-menu` (solo GET). CDP en PC 1440×900 y emulación móvil 448×771/DPR 2.25 con `js/app.js?v=3.28`: submenú presente, plegado al inicio (`aria-expanded=false`), se abre y cierra con su botón; el popover del mapa ya no contiene las herramientas poco usadas y se cierra solo al pulsar «Edificios»; «Radar de Zonas» y «Auditoría Visual» abren sus paneles desde el nuevo submenú. 0 errores, 0 alertas y 0 POST. Sin cambios en detección, Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
 
 ### [Interacción v1.5.7] Categoría «sin equipos» para que los inmuebles sin RTUs no estorben (2026-11-28)
 - **Problema**: tras revisar una azotea y confirmar que no hay unidades, el inmueble seguía apareciendo en la cola, en «Mis estudios» y en las estadísticas globales, estorbando el trabajo diario.
