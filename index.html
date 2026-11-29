@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.5.1-api-status — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.2-internal-tuning — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -571,15 +571,17 @@
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-[11px] font-bold text-emerald-300">📡 Telemetría Real en Vivo (Servidor ↔ Móvil)</span>
               <button type="button" onclick="HVACApp.verifyLiveApisNow()"
-                class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-500/40 transition">⚡
-                Verificar Ahora</button>
+                class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-500/40 transition">🔄
+                Ver estado real</button>
             </div>
             <div id="liveApiTelemetryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px]">
               <div class="text-slate-400">Cargando estado real de APIs del servidor...</div>
             </div>
             <div class="text-[9.5px] text-slate-400 leading-snug">
               🔒 Por seguridad las llaves secretas no se envían en claro al celular; arriba ves la máscara real en
-              bóveda (<code class="text-cyan-300">••••</code>), el modelo activo y su latencia verificada.
+              bóveda (<code class="text-cyan-300">••••</code>), el modelo activo y su latencia verificada.<br>
+              «Ver estado real» solo consulta el servidor: no recalibra ni reinicia las pausas por HTTP 429/402. Para
+              recalibrar de forma explícita usa «Calibrar &amp; Optimizar APIs».
             </div>
           </div>
 
@@ -924,7 +926,7 @@
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.21"></script>
+  <script src="js/app.js?v=3.22"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>

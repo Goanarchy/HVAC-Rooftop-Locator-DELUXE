@@ -303,11 +303,15 @@ const HVACApp = {
           const mlLine = tm.trained
             ? `Modelo ML Supervisado: <strong>${tm.accuracyPct}%</strong> bal. • Rechazo Falsos Pos.: <strong>${tm.negRejectionPct}%</strong> (${tm.posSamples}+/${tm.negSamples}- → ${tm.augmentedTotal} parches${tm.hardNegCount ? ` · ${tm.hardNegCount} neg. duros 2.5×` : ''}${tm.optimalThreshold ? ` · τ=${Number(tm.optimalThreshold).toFixed(2)}` : ''})<br>`
             : '';
+          const traps = Array.isArray(ev.trapWarnings) && ev.trapWarnings.length ? ev.trapWarnings.join(' · ') : 'sin trampas registradas';
           evoEl.innerHTML = `
+            <div class="font-bold text-emerald-300 mb-0.5">Ajustes internos autocalibrados — no se editan a mano</div>
             Gen v${ev.generation || 1} • Madurez: <strong>${ev.maturityPct || 0}%</strong> • Precisión est.: <strong>${ev.estimatedAccuracyPct || 74}%</strong> • Sesiones: <strong>${trainCount}</strong><br>
             ${mlLine}
-            Pesos adaptativos → Fans×${aw.fan_weight || 1.0} | Sombra×${aw.shadow_weight || 1.0} | Similitud×${aw.al_similarity_gain || 1.0} | Umbral:${aw.score_threshold_offset >= 0 ? '+' : ''}${aw.score_threshold_offset || 0}<br>
-            <span class="text-slate-400">Bóveda persistente: ${data.vaultPath || 'Local + Perfil Usuario'}</span>
+            Pesos → Fans×${aw.fan_weight || 1.0} | Sombra×${aw.shadow_weight || 1.0} | Rect×${aw.rect_weight || 1.0} | Contraste×${aw.contrast_weight || 1.0} | Similitud×${aw.al_similarity_gain || 1.0}<br>
+            Umbral adaptativo: ${aw.score_threshold_offset >= 0 ? '+' : ''}${aw.score_threshold_offset || 0} | Área aprendida: ${aw.learned_area_mean || 68}±${aw.learned_area_std || 42} ft² | Rechazo neg. ≥${aw.min_similarity_neg || 0.72}<br>
+            Trampas: ${traps}<br>
+            <span class="text-slate-400">Se recalculan solos con auditoría, Captcha y consenso. Bóveda: ${data.vaultPath || 'Local + Perfil Usuario'}</span>
           `;
         }
 
@@ -531,8 +535,7 @@ const HVACApp = {
 
   async verifyLiveApisNow() {
     const grid = document.getElementById('liveApiTelemetryGrid');
-    if (grid) grid.innerHTML = `<div class="col-span-full text-cyan-300 font-semibold">⏳ Ejecutando prueba real en vivo contra las APIs del servidor...</div>`;
-    await this.optimizeAllAiApis(false);
+    if (grid) grid.innerHTML = `<div class="col-span-full text-cyan-300 font-semibold">⏳ Leyendo el estado real del servidor (sin recalibrar ni reiniciar pausas)...</div>`;
     await this.refreshActiveLearningStats();
     this.openGeminiModal();
   },
