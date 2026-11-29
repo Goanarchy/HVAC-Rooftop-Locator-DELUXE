@@ -274,6 +274,10 @@ _TILE_RAM_MAX = 512
 _TILE_RAM_LOCK = threading.Lock()
 _TILE_DL_LOCKS_GUARD = threading.Lock()
 _TILE_DL_LOCKS = {}
+# Caché solo de orquestación: recortes Z21 idénticos se reutilizan sin recalcular ni redescargar tiles.
+_Z21_CROP_CACHE = OrderedDict()
+_Z21_CROP_MAX = 128
+_Z21_CROP_LOCK = threading.Lock()
 
 _AL_CACHE = {
     "valid": False,
@@ -2346,6 +2350,13 @@ def fetch_z21_crop(lat, lon, span_ft=28.0):
     if gx2 <= gx1 or gy2 <= gy1:
         return np.zeros((0, 0, 3), dtype=np.uint8), px_per_ft
 
+    cache_key = (gx1, gy1, gx2, gy2, round(px_per_ft, 6))
+    with _Z21_CROP_LOCK:
+        cached = _Z21_CROP_CACHE.get(cache_key)
+        if cached is not None:
+            _Z21_CROP_CACHE.move_to_end(cache_key)
+            return cached.copy(), px_per_ft
+
     tx_min, tx_max = gx1 // 256, (gx2 - 1) // 256
     ty_min, ty_max = gy1 // 256, (gy2 - 1) // 256
 
@@ -2354,26 +2365,32 @@ def fetch_z21_crop(lat, lon, span_ft=28.0):
             tile_bgr = _fetch_tile_bgr(tx_min, ty_min, zoom, "google")
             ox1, ox2 = gx1 - tx_min * 256, gx2 - tx_min * 256
             oy1, oy2 = gy1 - ty_min * 256, gy2 - ty_min * 256
-            return tile_bgr[oy1:oy2, ox1:ox2].copy(), px_per_ft
+            out = tile_bgr[oy1:oy2, ox1:ox2].copy()
         except Exception:
             return np.zeros((gy2 - gy1, gx2 - gx1, 3), dtype=np.uint8), px_per_ft
+    else:
+        out = np.zeros((gy2 - gy1, gx2 - gx1, 3), dtype=np.uint8)
+        for tx in range(tx_min, tx_max + 1):
+            for ty in range(ty_min, ty_max + 1):
+                try:
+                    tile_bgr = _fetch_tile_bgr(tx, ty, zoom, "google")
+                except Exception:
+                    continue
+                ox1 = max(gx1, tx * 256)
+                ox2 = min(gx2, (tx + 1) * 256)
+                oy1 = max(gy1, ty * 256)
+                oy2 = min(gy2, (ty + 1) * 256)
+                if ox2 > ox1 and oy2 > oy1:
+                    out[oy1 - gy1:oy2 - gy1, ox1 - gx1:ox2 - gx1] = tile_bgr[
+                        oy1 - ty * 256:oy2 - ty * 256,
+                        ox1 - tx * 256:ox2 - tx * 256
+                    ]
 
-    out = np.zeros((gy2 - gy1, gx2 - gx1, 3), dtype=np.uint8)
-    for tx in range(tx_min, tx_max + 1):
-        for ty in range(ty_min, ty_max + 1):
-            try:
-                tile_bgr = _fetch_tile_bgr(tx, ty, zoom, "google")
-            except Exception:
-                continue
-            ox1 = max(gx1, tx * 256)
-            ox2 = min(gx2, (tx + 1) * 256)
-            oy1 = max(gy1, ty * 256)
-            oy2 = min(gy2, (ty + 1) * 256)
-            if ox2 > ox1 and oy2 > oy1:
-                out[oy1 - gy1:oy2 - gy1, ox1 - gx1:ox2 - gx1] = tile_bgr[
-                    oy1 - ty * 256:oy2 - ty * 256,
-                    ox1 - tx * 256:ox2 - tx * 256
-                ]
+    with _Z21_CROP_LOCK:
+        _Z21_CROP_CACHE[cache_key] = out.copy()
+        _Z21_CROP_CACHE.move_to_end(cache_key)
+        while len(_Z21_CROP_CACHE) > _Z21_CROP_MAX:
+            _Z21_CROP_CACHE.popitem(last=False)
     return out, px_per_ft
 
 
@@ -2381,6 +2398,14 @@ _WAYBACK_RELS_LOCK = threading.Lock()
 _WAYBACK_RELS_CACHE = None
 _SOLAR_DSM_LOCK = threading.Lock()
 _SOLAR_DSM_CACHE = OrderedDict()
+# Caché negativa de 1 h para azoteas sin cobertura DSM; no modifica la fuente USGS ni sus filtros.
+_SOLAR_DSM_MISS_CACHE = {}
+_SOLAR_DSM_MISS_TTL_SEC = 3600
+_SOLAR_DSM_MISS_MAX = 512
+# Memoización de la altura 3D: query_dsm_height_at es función pura sobre un bundle inmutable.
+_DSM_HEIGHT_CACHE = OrderedDict()
+_DSM_HEIGHT_MAX = 4096
+_DSM_HEIGHT_LOCK = threading.Lock()
 
 
 def _get_esri_wayback_releases():
@@ -2847,7 +2872,7 @@ def parse_dsm_geotiff_bytes(raw_bytes):
         }
 
 
-def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
+def _fetch_solar_dsm_for_roof_uncached(c_lat, c_lon, maps_key=""):
     """[B1] Obtiene altura 3D DSM gratis vía USGS 3DEP LiDAR (NJ_NW6Co_2017) y opcional Google Solar GeoTIFF."""
     key_id = f"{round(float(c_lat), 4)}_{round(float(c_lon), 4)}"
     with _SOLAR_DSM_LOCK:
@@ -2954,7 +2979,28 @@ def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
         return None
 
 
-def query_dsm_height_at(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
+def fetch_solar_dsm_for_roof(c_lat, c_lon, maps_key=""):
+    """Memoiza ausencia de DSM por 1 h; evita repetir el BFS USGS en azoteas sin cobertura."""
+    key_id = f"{round(float(c_lat), 4)}_{round(float(c_lon), 4)}"
+    miss_key = f"{key_id}|{1 if (maps_key or '').strip() else 0}"
+    now_ts = time.time()
+    with _SOLAR_DSM_LOCK:
+        miss_ts = _SOLAR_DSM_MISS_CACHE.get(miss_key)
+        if miss_ts is not None and (now_ts - float(miss_ts)) < _SOLAR_DSM_MISS_TTL_SEC:
+            return None
+        if miss_ts is not None:
+            _SOLAR_DSM_MISS_CACHE.pop(miss_key, None)
+
+    bundle = _fetch_solar_dsm_for_roof_uncached(c_lat, c_lon, maps_key)
+    if bundle is None:
+        with _SOLAR_DSM_LOCK:
+            _SOLAR_DSM_MISS_CACHE[miss_key] = now_ts
+            while len(_SOLAR_DSM_MISS_CACHE) > _SOLAR_DSM_MISS_MAX:
+                _SOLAR_DSM_MISS_CACHE.pop(next(iter(_SOLAR_DSM_MISS_CACHE)))
+    return bundle
+
+
+def _query_dsm_height_at_uncached(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
     """[B1] Calcula ΔZ (metros y pies) del equipo respecto al plano local inmediato del techo."""
     if not dsm_bundle:
         return None, None
@@ -2995,6 +3041,39 @@ def query_dsm_height_at(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
     dz_m = round(max(-1.0, min(6.0, z_core - z_roof)), 2)
     dz_ft = round(dz_m * 3.28084, 1)
     return dz_m, dz_ft
+
+
+def query_dsm_height_at(dsm_bundle, lat, lon, l_ft=10.0, w_ft=6.0):
+    """Memoiza el ΔZ por bundle DSM + coordenada + dimensiones (función pura, sin tocar USGS)."""
+    if not dsm_bundle:
+        return None, None
+    try:
+        cache_key = (
+            id(dsm_bundle),
+            tuple(dsm_bundle["grid"].shape),
+            round(float(dsm_bundle.get("tie_x") or 0.0), 3),
+            round(float(dsm_bundle.get("tie_y") or 0.0), 3),
+            round(float(lat), 5),
+            round(float(lon), 5),
+            round(float(l_ft), 2),
+            round(float(w_ft), 2),
+        )
+    except Exception:
+        return _query_dsm_height_at_uncached(dsm_bundle, lat, lon, l_ft, w_ft)
+
+    with _DSM_HEIGHT_LOCK:
+        cached = _DSM_HEIGHT_CACHE.get(cache_key)
+        if cached is not None:
+            _DSM_HEIGHT_CACHE.move_to_end(cache_key)
+            return cached
+
+    result = _query_dsm_height_at_uncached(dsm_bundle, lat, lon, l_ft, w_ft)
+    with _DSM_HEIGHT_LOCK:
+        _DSM_HEIGHT_CACHE[cache_key] = result
+        _DSM_HEIGHT_CACHE.move_to_end(cache_key)
+        while len(_DSM_HEIGHT_CACHE) > _DSM_HEIGHT_MAX:
+            _DSM_HEIGHT_CACHE.popitem(last=False)
+    return result
 
 
 def fallback_cv_roof_polygon(lat, lon, zoom=20):
