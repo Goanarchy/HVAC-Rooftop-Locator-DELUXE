@@ -1,4 +1,4 @@
-# HVAC Rooftop Locator DELUXE v1.5.8-advanced-menu
+# HVAC Rooftop Locator DELUXE v1.5.9-contact-profile
 
 [![Version](https://img.shields.io/badge/Version-1.3.1--visual--audit%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
@@ -10,11 +10,12 @@
 
 ---
 
-## Arquitectura SOTA v1.5.8-advanced-menu DELUXE
+## Arquitectura SOTA v1.5.9-contact-profile DELUXE
 
 ### Flujo comercial y categoría «sin equipos»
 - **🚫 Sin equipos (v1.5.7)**: desde la ficha del inmueble puedes marcar los edificios donde no hay RTUs. Pasan a su propia categoría en el filtro izquierdo y en «📁 Mis estudios», y dejan de ocupar la cola, las etapas y las estadísticas. Si hay círculos verdes en la azotea, la app pide borrarlos antes de marcar. El interruptor **Ver sin equipos** los devuelve temporalmente a la vista y el botón **↩️ Quitar marca** los reintegra de forma permanente. `POST /api/set-no-equipment` persiste solo esa marca; no entrena IA, no toca holdout ni calcula dinero.
 - **⚙️ Avanzado (v1.5.8)**: Radar de Zonas, Auditoría Visual, Desgaste, Límite Somerset y Ver Toda Zona se agrupan en un submenú plegado de la barra lateral, fuera del menú flotante del mapa. El menú del mapa conserva solo capas/filtros, lupa 4x, calibrador y Vista 3D, y se cierra solo al elegir una herramienta.
+- **👥 Contactos posibles para acercamiento (v1.5.9)**: un solo perfil del inmueble reúne los contactos detectados (personas, organizaciones, correos, teléfonos y web, con fuente) y los añadidos a mano, agrupados por tipo, más la galería de fotos y el enlace de Street View. «Actualizar contacto» repite la búsqueda pública; `POST /api/set-outreach-contacts` persiste solo la lista de contactos en `SAVED_AUDITS`. No entrena IA, no toca holdout ni calcula dinero. Los contactos también aparecen en PDF, HTML y CSV. Se corrigió además un sombreado de la variable `re` que impedía generar el PDF.
 
 ### Pipeline de Visión & Aprendizaje Real
 1. **Aislamiento Exacto de Azotea (`Z20 -> Z21`)**: excluye patios, estacionamientos (`190` zonas de parqueo y `180` patios/jardines) y arreglos solares fotovoltaicos.
@@ -65,7 +66,7 @@ HVAC-Rooftop-Locator-DELUXE/
 │   └── somerset_zones.json
 ├── js/                            # Controladores UI, Mapa Leaflet, Captcha, Guía SVG y PDF/CSV
 ├── server.py                      # Servidor HTTP multihilo + Motor SOTA CV + Multi-IA
-├── index.html                     # Aplicación web principal (v1.5.8-advanced-menu DELUXE)
+├── index.html                     # Aplicación web principal (v1.5.9-contact-profile DELUXE)
 ├── Dockerfile / render.yaml       # Despliegue directo en nube (Docker / Render / Railway)
 ├── start.bat                      # Arranque local rápido en Windows (http://127.0.0.1:8089)
 ├── start-online.bat / .ps1        # Publicador LIVE HTTPS inmediato vía Cloudflare Tunnel
@@ -110,4 +111,4 @@ Genera una URL HTTPS pública en vivo y la guarda en `URL_Online.txt`.
 - Persistencia app-managed en `data/visual_holdout.json` (+ bóveda); no se edita a mano. Los holdout visuales quedan excluidos de entrenamiento; «Promover» niega cualquier negativo perteneciente a un edificio bloqueado. Si se bloqueó por error, el panel muestra **🔓 Desbloquear** y el tooltip de **🔒 Bloquear holdout** lo indica; el desbloqueo usa `remove:true` sin tocar el JSON manualmente.
 
 ---
-*HVAC Rooftop Locator DELUXE v1.5.8-advanced-menu — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*
+*HVAC Rooftop Locator DELUXE v1.5.9-contact-profile — Estándares ASHRAE 90.1 · EPA AIM Act · Fotogrametría Z21.*

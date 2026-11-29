@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.8-advanced-menu
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.9-contact-profile
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -42,3 +42,10 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 1. En la barra lateral pulsa **⚙️ Avanzado · herramientas poco usadas ▾**. Ahí quedan, plegadas, **🔥 Radar de Zonas**, **🔬 Auditoría Visual**, **🔥 Desgaste**, **🗺️ Límite Somerset** y **🎯 Ver Toda Zona**.
 2. Ya no están en el menú **🛠️ Herramientas** del mapa: ahí solo quedan las capas y filtros de imagen, edificios/parqueos, lupa 4x, calibrador y Vista 3D. Ese menú se cierra automáticamente al elegir una herramienta para evitar clics accidentales.
 3. Pulsa de nuevo **⚙️ Avanzado · ocultar ▴** para cerrar el panel. Ninguna de estas herramientas cambia el conteo ni aprueba los 3 checks.
+
+## 8. Contactos posibles para acercamiento y fotos en un mismo perfil (v1.5.9)
+1. Abre un edificio y pulsa **👥 Contactos** en la cabecera del panel derecho. Contactos y fotos viven ahora en una sola sección: **«Contactos posibles para acercamiento · perfil del inmueble»**. No son clientes confirmados: son datos públicos o aportados por ti, con su fuente.
+2. Los contactos detectados se muestran agrupados por tipo (Personas, Organizaciones, Correos electrónicos, Teléfonos, Web y enlaces), con la fuente y, cuando aplica, si están verificados o pendientes de confirmar en placa/sitio. Si faltan datos, pulsa **🔄 Actualizar contacto** para repetir la búsqueda pública; no cambia el conteo ni entrena IA.
+3. Para añadir uno, completa el formulario **➕ Añadir contacto a mano** (nombre o empresa, categoría, rol, correo, teléfono, web y nota de origen) y pulsa **💾 Guardar contacto**. Cada tarjeta manual tiene **✏️** para editar y **🗑️** para retirarlo. Todo se guarda en el servidor local y se conserva al guardar la auditoría.
+4. Debajo de los contactos están las fotos del perfil (automáticas + las que subiste como evidencia) y el enlace **🌐 Abrir Street View**. Los mismos contactos aparecen en el PDF, el HTML y el CSV exportados.
+5. Esta sección **no** sustituye los 3 checks manuales, no entrena IA, no toca holdout y no habilita dinero, PM ni tonelaje. Nada se inventa ni se obtiene con scraping de LinkedIn/Facebook o proveedores de pago.
