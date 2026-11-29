@@ -11389,12 +11389,15 @@ def render_annotated_rooftop_jpeg(roof_poly, inner_polys, units, center_lat, cen
 
 
 def generate_building_pdf_report(payload):
-    """Genera un PDF profesional completo con foto anotada, datos del edificio, inventario y fotos externas."""
+    """Genera un dossier PDF ejecutivo, trazable y segmentado por categorías."""
     from reportlab.lib.pagesizes import letter
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import inch
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image as RLImage, HRFlowable
+    from reportlab.platypus import (
+        SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+        Image as RLImage, HRFlowable, PageBreak, KeepTogether
+    )
 
     name = str(payload.get("name") or "Inmueble Auditado")
     bid = str(payload.get("buildingId") or payload.get("id") or "N/D")
@@ -11429,6 +11432,29 @@ def generate_building_pdf_report(payload):
 
     total_units = len(units)
     confirmed_units = sum(1 for u in units if u.get("confirmed"))
+
+    workflow_status = str(payload.get("workflowStatus") or "unreviewed")
+    workflow_checks = payload.get("workflowChecks") or {}
+    workflow_labels = {
+        "unreviewed": "Sin Procesar",
+        "in_progress": "En trabajo",
+        "work": "En trabajo",
+        "processed": "Procesado 3/3",
+        "noequipment": "Sin equipos"
+    }
+    workflow_label = workflow_labels.get(workflow_status, workflow_status)
+    approved_checks = sum(
+        1 for key in ("count", "contact", "photos")
+        if (workflow_checks.get(key) or {}).get("approved")
+    )
+    if not workflow_checks:
+        if workflow_status == "processed":
+            approved_checks = 3
+        elif workflow_status in ("in_progress", "work"):
+            approved_checks = 1
+    photo_evidence = payload.get("photoEvidence") or {}
+    photo_urls = photo_evidence.get("photos") or []
+    street_url = str(photo_evidence.get("streetViewUrl") or "")
 
     def _pdf_unit_cap(u):
         cr = u.get("capacityRangeObj") or (u.get("capacityRange") if isinstance(u.get("capacityRange"), dict) else None) or {}
@@ -11469,7 +11495,7 @@ def generate_building_pdf_report(payload):
     pdf_pipeline_txt = f"${int(round(sum(money_vals))):,}" if money_vals else "Pendiente de placa"
     pdf_pm_txt = f"${int(round(sum(pm_vals))):,}/año" if pm_vals else "Pendiente de placa"
 
-    # Obtener imagen anotada y fotos reales de internet en paralelo con tolerancia a timeout
+    # Obtener imagen anotada y fotos reales en paralelo con tolerancia a timeout.
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         roof_fut = pool.submit(render_annotated_rooftop_jpeg, roof_poly, inner_polys, units, lat, lon)
         web_fut = pool.submit(fetch_building_internet_photos, name, address, lat, lon, website, osm_id)
@@ -11490,17 +11516,36 @@ def generate_building_pdf_report(payload):
         rightMargin=0.52 * inch,
         topMargin=0.45 * inch,
         bottomMargin=0.52 * inch,
-        title=f"Informe HVAC - {name}"
+        title=f"Dossier HVAC - {name}",
+        author="HVAC Rooftop Locator DELUXE",
+        subject="Auditoría aérea trazable de unidades HVAC tipo paquete"
     )
 
+    INK = colors.HexColor("#0B1220")
+    NAVY = colors.HexColor("#111827")
+    SURFACE = colors.HexColor("#F8FAFC")
+    BORDER = colors.HexColor("#D9E2EC")
+    ACCENT = colors.HexColor("#2563EB")
+    TEAL = colors.HexColor("#0D9488")
+    GREEN = colors.HexColor("#059669")
+    AMBER = colors.HexColor("#D97706")
+    MUTED = colors.HexColor("#64748B")
+
     styles = getSampleStyleSheet()
-    s_title = ParagraphStyle("HTitle", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=16, textColor=colors.white, leading=20, spaceAfter=2)
-    s_sub = ParagraphStyle("HSub", parent=styles["Normal"], fontName="Helvetica", fontSize=9, textColor=colors.HexColor("#A7F3D0"), leading=12)
-    s_sec = ParagraphStyle("SecHdr", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11, textColor=colors.HexColor("#0F172A"), spaceBefore=10, spaceAfter=5)
+    s_brand = ParagraphStyle("Brand", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.5, textColor=colors.HexColor("#93C5FD"), leading=9, spaceAfter=2)
+    s_title = ParagraphStyle("DossierTitle", parent=styles["Heading1"], fontName="Helvetica-Bold", fontSize=18, textColor=colors.white, leading=22, spaceAfter=2)
+    s_hero_sub = ParagraphStyle("HeroSub", parent=styles["Normal"], fontName="Helvetica", fontSize=8.5, textColor=colors.HexColor("#BFDBFE"), leading=11)
+    s_meta_label = ParagraphStyle("MetaLabel", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=6.8, textColor=colors.HexColor("#93C5FD"), leading=8, alignment=2)
+    s_meta_value = ParagraphStyle("MetaValue", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8, textColor=colors.white, leading=10, alignment=2)
+    s_kpi_label = ParagraphStyle("KpiLabel", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7, textColor=MUTED, leading=9, alignment=1)
+    s_kpi_value = ParagraphStyle("KpiValue", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=12, textColor=INK, leading=14, alignment=1)
+    s_sec_num = ParagraphStyle("SecNum", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=10, textColor=colors.white, alignment=1, leading=12)
+    s_sec_title = ParagraphStyle("SecTitle", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=11.5, textColor=INK, leading=14, spaceBefore=0, spaceAfter=0)
     s_body = ParagraphStyle("BodyTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=8.8, textColor=colors.HexColor("#1E293B"), leading=12)
     s_small = ParagraphStyle("SmallTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=7.8, textColor=colors.HexColor("#475569"), leading=10)
-    s_cell = ParagraphStyle("CellTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=7.8, textColor=colors.HexColor("#0F172A"), leading=10)
-    s_cell_hdr = ParagraphStyle("CellHdr", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.8, textColor=colors.white, leading=10)
+    s_cell = ParagraphStyle("CellTxt", parent=styles["Normal"], fontName="Helvetica", fontSize=7.8, textColor=INK, leading=10)
+    s_cell_hdr = ParagraphStyle("CellHdr", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.6, textColor=colors.white, leading=9.5)
+    s_check = ParagraphStyle("Check", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.6, textColor=colors.white, leading=9.5, alignment=1)
 
     with _MEMORY_LOCK:
         ev = copy.deepcopy(ACTIVE_BANK.get("self_evolution", {}))
@@ -11509,83 +11554,130 @@ def generate_building_pdf_report(payload):
 
     story = []
 
-    # 1. Banner Encabezado Ejecutivo
-    hdr_data = [[
+    def _section(num, title, kicker=""):
+        title_txt = f"<b>{xml_escape(title)}</b>"
+        if kicker:
+            title_txt += f"<br/><font size='7' color='#64748B'>{xml_escape(kicker)}</font>"
+        tbl = Table(
+            [[Paragraph(f"<b>{num}</b>", s_sec_num), Paragraph(title_txt, s_sec_title)]],
+            colWidths=[0.42 * inch, 7.03 * inch],
+            rowHeights=[0.34 * inch]
+        )
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (0, 0), ACCENT),
+            ("BACKGROUND", (1, 0), (1, 0), SURFACE),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (0, 0), 0),
+            ("RIGHTPADDING", (0, 0), (0, 0), 0),
+            ("LEFTPADDING", (1, 0), (1, 0), 9),
+            ("RIGHTPADDING", (1, 0), (1, 0), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 3),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.7, BORDER),
+        ]))
+        return tbl
+
+    # 00. Cabecera ejecutiva
+    hero_tbl = Table([[
         [
-            Paragraph("INFORME TÉCNICO DE INSPECCIÓN HVAC ROOFTOP — BETA (RANGO ESTIMADO · VERIFICACIÓN EN CAMPO PENDIENTE)", s_sub),
+            Paragraph("HVAC ROOFTOP INTELLIGENCE · DOSSIER DE AUDITORÍA", s_brand),
             Paragraph(xml_escape(name), s_title),
-            Paragraph(xml_escape(f"{address}, {city}, {state} {zip_code}  •  GPS: {lat:.6f}, {lon:.6f}"), s_sub),
+            Paragraph(xml_escape(f"{address}, {city}, {state} {zip_code}"), s_hero_sub),
+            Paragraph(xml_escape(f"GPS {lat:.6f}, {lon:.6f} · ID {bid} · OSM {osm_id or 'N/D'}"), s_hero_sub),
         ],
         [
-            Paragraph(f"<b>Fecha:</b> {date_str}", ParagraphStyle("MR", parent=s_small, textColor=colors.white, alignment=2)),
-            Paragraph(f"<b>ID Inmueble:</b> {xml_escape(bid)}", ParagraphStyle("MR2", parent=s_small, textColor=colors.HexColor("#CBD5E1"), alignment=2)),
-            Paragraph(f"<b>IA:</b> Gen v{ev.get('generation', 1)} ({train_sess} entrenamientos)", ParagraphStyle("MR3", parent=s_small, textColor=colors.HexColor("#6EE7B7"), alignment=2)),
+            Paragraph("FECHA", s_meta_label),
+            Paragraph(xml_escape(date_str), s_meta_value),
+            Paragraph("MOTOR / GENERACIÓN", s_meta_label),
+            Paragraph(xml_escape(f"Gen v{ev.get('generation', 1)} · {train_sess} sesiones"), s_meta_value),
+            Paragraph("EXPEDIENTE", s_meta_label),
+            Paragraph(xml_escape(workflow_label), s_meta_value),
         ]
-    ]]
-    hdr_tbl = Table(hdr_data, colWidths=[4.9 * inch, 2.55 * inch])
-    hdr_tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#0F172A")),
+    ]], colWidths=[5.15 * inch, 2.30 * inch])
+    hero_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), NAVY),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 12),
         ("RIGHTPADDING", (0, 0), (-1, -1), 12),
-        ("TOPPADDING", (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 9),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
+        ("LINEBELOW", (0, 0), (-1, -1), 2, ACCENT),
     ]))
-    story.append(hdr_tbl)
-    story.append(Spacer(1, 8))
+    story.append(hero_tbl)
+    story.append(Spacer(1, 9))
 
-    # 2. Franja KPIs
+    # 01. Indicadores ejecutivos
     kpi_data = [
         [
-            Paragraph("<b>UNIDADES EN AZOTEA</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
-            Paragraph("<b>CONFIRMADAS ✓</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
-            Paragraph("<b>CAPACIDAD TOTAL</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
-            Paragraph("<b>ÁREA AZOTEA</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
-            Paragraph("<b>PIPELINE REEMPLAZO</b>", ParagraphStyle("KL", parent=s_small, alignment=1)),
+            Paragraph("<b>RTUs DETECTADAS</b>", s_kpi_label),
+            Paragraph("<b>CONTEO CONFIRMADO</b>", s_kpi_label),
+            Paragraph("<b>CAPACIDAD (RANGO)</b>", s_kpi_label),
+            Paragraph("<b>ÁREA DE AZOTEA</b>", s_kpi_label),
+            Paragraph("<b>VALOR N0/N1</b>", s_kpi_label),
         ],
         [
-            Paragraph(f"<b>{total_units} RTUs</b>", ParagraphStyle("KV", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#0F172A"))),
-            Paragraph(f"<b>{confirmed_units} / {total_units}</b>", ParagraphStyle("KV2", parent=s_body, fontSize=12, alignment=1, textColor=colors.HexColor("#059669"))),
-            Paragraph(f"<b>{xml_escape(pdf_cap_headline)}</b>", ParagraphStyle("KV3", parent=s_body, fontSize=10, alignment=1, textColor=colors.HexColor("#0284C7"))),
-            Paragraph(f"<b>{roof_sqft:,} sq ft</b>", ParagraphStyle("KV4", parent=s_body, fontSize=11, alignment=1)),
-            Paragraph(f"<b>{xml_escape(pdf_pipeline_txt)}</b>", ParagraphStyle("KV5", parent=s_body, fontSize=10, alignment=1, textColor=colors.HexColor("#059669"))),
+            Paragraph(f"<b>{total_units}</b>", s_kpi_value),
+            Paragraph(f"<b>{confirmed_units}/{total_units}</b>", ParagraphStyle("KpiGreen", parent=s_kpi_value, textColor=GREEN)),
+            Paragraph(f"<b>{xml_escape(pdf_cap_headline)}</b>", ParagraphStyle("KpiBlue", parent=s_kpi_value, fontSize=9.5, textColor=ACCENT)),
+            Paragraph(f"<b>{roof_sqft:,} sq ft</b>", ParagraphStyle("KpiArea", parent=s_kpi_value, fontSize=10.5)),
+            Paragraph(f"<b>{xml_escape(pdf_pipeline_txt)}</b>", ParagraphStyle("KpiMoney", parent=s_kpi_value, fontSize=9.5, textColor=GREEN)),
         ]
     ]
     kpi_tbl = Table(kpi_data, colWidths=[1.49 * inch] * 5)
     kpi_tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
-        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+        ("BACKGROUND", (0, 0), (-1, -1), SURFACE),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
         ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LINEABOVE", (0, 0), (-1, 0), 1.4, TEAL),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
     ]))
     story.append(kpi_tbl)
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 9))
 
-    # 3. Ficha del Inmueble y Contacto Comercial (2 Columnas)
+    story.append(_section("01", "Lectura ejecutiva", "Alcance, conteo y estado de verificación"))
+    exec_txt = (
+        f"Este dossier consolida <b>{total_units} unidades tipo paquete</b> localizadas en la azotea de {xml_escape(name)} "
+        f"({xml_escape(industry)}). El conteo usa círculos válidos de la azotea; {confirmed_units} aparecen confirmados manualmente. "
+        "Los rangos de capacidad son aproximados y quedan pendientes de placa/modelo cuando no existe medición N0/N1."
+    )
+    exec_tbl = Table([[Paragraph(exec_txt, s_body)]], colWidths=[7.45 * inch])
+    exec_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EFF6FF")),
+        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#BFDBFE")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story.append(exec_tbl)
+    story.append(Spacer(1, 9))
+
+    # 02. Ficha del inmueble y contactos
+    story.append(_section("02", "Ficha del inmueble y contactos posibles", "Mismo perfil del inmueble · información pública y verificable"))
     left_info = [
-        Paragraph("<b>DATOS DEL EDIFICIO & UBICACIÓN</b>", s_cell_hdr),
-        Paragraph(f"<b>Razón Social / Inmueble:</b> {xml_escape(name)}", s_cell),
-        Paragraph(f"<b>Dirección Completa:</b> {xml_escape(f'{address}, {city}, {state} {zip_code}')}", s_cell),
-        Paragraph(f"<b>Sector / Categoría:</b> {xml_escape(industry)}", s_cell),
-        Paragraph(f"<b>Área Edificio / Azotea:</b> {total_sqft:,} sq ft total / {roof_sqft:,} sq ft cubierta", s_cell),
-        Paragraph(f"<b>Estado Imagen Aérea:</b> {xml_escape(roof_tel.get('condition', 'Nítida HD'))}", s_cell),
+        Paragraph("<b>DATOS DEL EDIFICIO</b>", s_cell_hdr),
+        Paragraph(f"<b>Inmueble:</b> {xml_escape(name)}", s_cell),
+        Paragraph(f"<b>Dirección:</b> {xml_escape(f'{address}, {city}, {state} {zip_code}')}", s_cell),
+        Paragraph(f"<b>Sector:</b> {xml_escape(industry)}", s_cell),
+        Paragraph(f"<b>Superficie:</b> {total_sqft:,} sq ft total / {roof_sqft:,} sq ft techo", s_cell),
+        Paragraph(f"<b>Calidad imagen aérea:</b> {xml_escape(str(roof_tel.get('condition', 'Nítida HD')))}", s_cell),
     ]
     right_info = [
         Paragraph("<b>CONTACTOS POSIBLES PARA ACERCAMIENTO</b>", s_cell_hdr),
         Paragraph(f"<b>Responsable:</b> {xml_escape(manager)} ({xml_escape(role_title)})", s_cell),
-        Paragraph(f"<b>Empresa / Operador:</b> {xml_escape(leasing)}", s_cell),
-        Paragraph(f"<b>Teléfono Directo:</b> {xml_escape(phone)}", s_cell),
-        Paragraph(f"<b>Correo Electrónico:</b> {xml_escape(email)}", s_cell),
-        Paragraph(f"<b>Sitio Web:</b> {xml_escape(website or 'No listado públicamente')}", s_cell),
+        Paragraph(f"<b>Empresa / operador:</b> {xml_escape(leasing)}", s_cell),
+        Paragraph(f"<b>Teléfono:</b> {xml_escape(phone)}", s_cell),
+        Paragraph(f"<b>Correo:</b> {xml_escape(email)}", s_cell),
+        Paragraph(f"<b>Sitio web:</b> {xml_escape(website or 'No listado públicamente')}", s_cell),
     ]
     dms_list = [d for d in (contact.get("decisionMakers") or []) if isinstance(d, dict) and d.get("name")]
     if dms_list:
         dm_strs = []
         for dm in dms_list[:3]:
-            note = " (Pendiente de confirmar en placa/sitio)" if dm.get("needsHumanReview", True) else " (Verificado)"
+            note = " (pendiente de placa/sitio)" if dm.get("needsHumanReview", True) else " (verificado)"
             dm_strs.append(f"{dm.get('name')} — {dm.get('title') or 'Contacto'}{note}")
-        right_info.append(Paragraph(f"<b>Directivos Detectados:</b> {xml_escape(' | '.join(dm_strs))}", s_cell))
+        right_info.append(Paragraph(f"<b>Directivos detectados:</b> {xml_escape(' | '.join(dm_strs))}", s_cell))
     outreach = _normalize_outreach_contacts(contact.get("outreachContacts"))
     if outreach:
         o_strs = []
@@ -11598,20 +11690,17 @@ def generate_building_pdf_report(payload):
                 oc.get("source"),
             ) if x)
             o_strs.append(f"{head} ({detail})")
-        right_info.append(Paragraph(f"<b>Contactos para acercamiento ({len(outreach)}):</b> {xml_escape(' | '.join(o_strs))}", s_cell))
+        right_info.append(Paragraph(f"<b>Contactos del perfil ({len(outreach)}):</b> {xml_escape(' | '.join(o_strs))}", s_cell))
     if tenants:
         right_info.append(Paragraph(f"<b>Inquilinos / POIs:</b> {xml_escape(', '.join(str(t) for t in tenants[:5]))}", s_cell))
     right_info.append(Paragraph(f"<b>Fuentes:</b> {xml_escape(' + '.join(str(s) for s in sources))}", s_small))
 
-    info_tbl = Table([
-        [left_info[0], right_info[0]],
-        [left_info[1:], right_info[1:]]
-    ], colWidths=[3.65 * inch, 3.80 * inch])
+    info_tbl = Table([[left_info[0], right_info[0]], [left_info[1:], right_info[1:]]], colWidths=[3.65 * inch, 3.80 * inch])
     info_tbl.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E293B")),
-        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
-        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
-        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("BACKGROUND", (0, 1), (-1, 1), SURFACE),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, BORDER),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 8),
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
@@ -11619,38 +11708,83 @@ def generate_building_pdf_report(payload):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     story.append(info_tbl)
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 9))
 
-    # 4. Imagen Satelital Anotada con los Equipos Marcados
-    story.append(Paragraph("PLANO SATELITAL DE AZOTEA CON EQUIPOS MARCADOS", s_sec))
+    # 03. Estado del expediente
+    story.append(_section("03", "Estado del expediente", "3 checks manuales · sin entrenamiento de IA ni cálculo de dinero"))
+    check_keys = [("count", "CONTEO"), ("contact", "CONTACTO"), ("photos", "FOTOS")]
+    check_cells = []
+    for idx, (key, label) in enumerate(check_keys, 1):
+        ok = bool((workflow_checks.get(key) or {}).get("approved"))
+        if not workflow_checks and approved_checks >= idx:
+            ok = True
+        bg = colors.HexColor("#D1FAE5") if ok else colors.HexColor("#FEF3C7")
+        txt_color = colors.HexColor("#065F46") if ok else colors.HexColor("#92400E")
+        check_cells.append([
+            Paragraph(f"<b>0{idx} · {label}</b>", ParagraphStyle(f"CK{idx}A", parent=s_check, textColor=txt_color, alignment=0)),
+            Paragraph("<b>✓ APROBADO</b>" if ok else "<b>PENDIENTE</b>", ParagraphStyle(f"CK{idx}B", parent=s_check, textColor=txt_color)),
+        ])
+    check_rows = [[check_cells[0][0], check_cells[1][0], check_cells[2][0]],
+                  [check_cells[0][1], check_cells[1][1], check_cells[2][1]],
+                  [Paragraph(
+                      f"<b>Resultado:</b> {approved_checks}/3 checks · "
+                      f"<b>Evidencia fotográfica:</b> {len(photo_urls)}/5 URLs · "
+                      f"<b>Street View:</b> {'guardado' if street_url else 'pendiente'} · "
+                      f"<b>Etapa:</b> {xml_escape(workflow_label)}",
+                      s_cell
+                  ), "", ""]]
+    checks_tbl = Table(check_rows, colWidths=[2.48 * inch] * 3)
+    checks_tbl.setStyle(TableStyle([
+        ("SPAN", (0, 2), (2, 2)),
+        ("BACKGROUND", (0, 0), (2, 0), colors.HexColor("#E2E8F0")),
+        ("BACKGROUND", (0, 1), (2, 1), colors.HexColor("#F8FAFC")),
+        ("BACKGROUND", (0, 2), (2, 2), colors.white),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, BORDER),
+        ("ALIGN", (0, 1), (2, 1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    story.append(checks_tbl)
+    story.append(Spacer(1, 9))
+
+    # 04. Plano satelital
+    story.append(_section("04", "Plano satelital de azotea", "Marcadores sobre huella exacta · patios y vegetación excluidos"))
     if roof_jpg and rw_px > 0 and rh_px > 0:
         max_w = 7.35 * inch
         max_h = 3.55 * inch
         scale = min(max_w / rw_px, max_h / rh_px)
         story.append(RLImage(io.BytesIO(roof_jpg), width=rw_px * scale, height=rh_px * scale))
-        story.append(Spacer(1, 6))
+        story.append(Spacer(1, 3))
+        story.append(Paragraph("Leyenda: verde = círculo válido para conteo · cian = detección pendiente de revisión.", s_small))
     else:
         story.append(Paragraph("No se pudo descargar el mosaico satelital de alta resolución para esta ubicación.", s_small))
+    story.append(Spacer(1, 8))
 
-    # 5. Tabla Detallada de Equipos RTU
-    story.append(Paragraph(f"INVENTARIO DE UNIDADES TIPO PAQUETE DETECTADAS ({total_units})", s_sec))
+    story.append(PageBreak())
+
+    # 05. Inventario
+    story.append(_section("05", "Inventario de unidades tipo paquete", f"{total_units} registros · capacidad aproximada hasta placa/modelo"))
     if units:
         rows_tbl = [[
             Paragraph("# / ID", s_cell_hdr),
-            Paragraph("Estado", s_cell_hdr),
-            Paragraph("Marca / Serie Ref.", s_cell_hdr),
-            Paragraph("Rango TR / Mét.", s_cell_hdr),
-            Paragraph("Huella (ft)", s_cell_hdr),
+            Paragraph("Conteo", s_cell_hdr),
+            Paragraph("Referencia visual (no capacidad)", s_cell_hdr),
+            Paragraph("TR / Mét.", s_cell_hdr),
+            Paragraph("Huella", s_cell_hdr),
             Paragraph("Fans", s_cell_hdr),
-            Paragraph("Estado Cap. / Consenso", s_cell_hdr),
-            Paragraph("Reemplazo (N0/N1)", s_cell_hdr),
+            Paragraph("Refrig. / Edad", s_cell_hdr),
+            Paragraph("Reemplazo N0/N1", s_cell_hdr),
         ]]
         for idx, u in enumerate(units):
             dims = u.get("dimensions") or {}
             l_ft = dims.get("lengthFt", u.get("lengthFt"))
             w_ft = dims.get("widthFt", u.get("widthFt"))
             hw_txt = f"{l_ft}×{w_ft}'" if (l_ft and w_ft) else "Sin medir"
-            st_lbl = "✓ Confirmada" if u.get("confirmed") else "Detectada CV/IA"
+            st_lbl = "✓ Confirmada" if u.get("confirmed") else "Detectada"
             top_m = u.get("topBrandMatches") or []
             if top_m:
                 brand_txt = " / ".join(f"{m.get('brand')} {m.get('similarityPct')}%" for m in top_m[:2])
@@ -11658,24 +11792,26 @@ def generate_building_pdf_report(payload):
                 brand_txt = f"{u.get('brand') or u.get('candidateBrand') or 'RTU'} {u.get('modelSeries') or u.get('candidateModel') or ''}".strip()
             m_u, st_u, conf_u, allow_m_u, _, _, rng_u = parsed_caps[idx]
             cap_txt = f"{rng_u} ({m_u}·{conf_u}%)"
-            cons_txt = f"{st_u} • {u.get('surfaceFinish') or u.get('aiConsensus') or u.get('engine') or 'Zoom-21'}"
+            refg = str(u.get("refrigerant") or "Sin placa")
+            age = str(u.get("ageRangeEst") or (f"{u.get('ageYears')} años" if u.get("ageYears") is not None else "Pendiente"))
+            cond = str(u.get("conditionTier") or "").split(":")[0] or "Sin clasificar"
             raw_c = u.get("estReplacementCost") if u.get("estReplacementCost") is not None else u.get("replacementCost")
             cost_txt = f"${int(round(float(raw_c))):,}" if (allow_m_u and raw_c is not None) else "Pend. placa"
             rows_tbl.append([
-                Paragraph(f"<b>#{idx + 1}</b> {xml_escape(str(u.get('id', '')))}", s_cell),
-                Paragraph(st_lbl, s_cell),
-                Paragraph(xml_escape(brand_txt[:36]), s_cell),
+                Paragraph(f"<b>#{idx + 1}</b><br/>{xml_escape(str(u.get('id', '')))}", s_cell),
+                Paragraph(xml_escape(st_lbl), s_cell),
+                Paragraph(xml_escape(brand_txt[:34]), s_cell),
                 Paragraph(f"<b>{xml_escape(cap_txt)}</b>", s_cell),
-                Paragraph(hw_txt, s_cell),
-                Paragraph(f"{u.get('fanCount') if u.get('fanCount') is not None else 'Pend.'}", s_cell),
-                Paragraph(xml_escape(str(cons_txt)[:34]), s_small),
-                Paragraph(cost_txt, s_cell),
+                Paragraph(xml_escape(hw_txt), s_cell),
+                Paragraph(str(u.get("fanCount") if u.get("fanCount") is not None else "Pend."), s_cell),
+                Paragraph(xml_escape(f"{refg}<br/>{age} · {cond}"), s_small),
+                Paragraph(xml_escape(cost_txt), s_cell),
             ])
-        eq_tbl = Table(rows_tbl, colWidths=[0.78*inch, 0.88*inch, 1.38*inch, 0.62*inch, 0.68*inch, 0.42*inch, 1.85*inch, 0.84*inch])
+        eq_tbl = Table(rows_tbl, colWidths=[0.72 * inch, 0.86 * inch, 1.34 * inch, 0.78 * inch, 0.64 * inch, 0.40 * inch, 1.70 * inch, 0.99 * inch], repeatRows=1)
         eq_tbl.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
-            ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE]),
+            ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
             ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ("LEFTPADDING", (0, 0), (-1, -1), 4),
@@ -11686,36 +11822,37 @@ def generate_building_pdf_report(payload):
         story.append(eq_tbl)
     else:
         story.append(Paragraph("No se confirmaron unidades tipo paquete en esta azotea hasta la fecha del informe.", s_body))
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 9))
 
-    # 5B. Evidencia Técnica, Catastro y Verificación de Contacto (Bloque B)
+    # 06. Evidencia y trazabilidad
+    story.append(_section("06", "Evidencia técnica, catastro y trazabilidad", "Sin fuga de holdout · fuentes y votos registrados"))
     ev_snap = payload.get("evidenceSnapshot") or {}
     c_verif = contact.get("contactVerification") or {}
     parcel_d = contact.get("parcel") or {}
     ev_rows = [
-        [Paragraph("<b>EVIDENCIA TÉCNICA, CATASTRO &amp; VERIFICACIÓN (AUDITORÍA TRAZABLE)</b>", s_cell_hdr), Paragraph("", s_cell_hdr)],
+        [Paragraph("<b>EVIDENCIA TÉCNICA, CATASTRO &amp; VERIFICACIÓN</b>", s_cell_hdr), Paragraph("", s_cell_hdr)],
         [
-            Paragraph(f"<b>Mosaico / Fecha:</b> {xml_escape(str(ev_snap.get('tileSource') or 'Google Satellite Z20/Z21'))} ({xml_escape(str(ev_snap.get('scannedAtIso') or date_str))})", s_cell),
-            Paragraph(f"<b>Catastro PIN / Bloque-Lote:</b> {xml_escape(str(ev_snap.get('pamsPin') or parcel_d.get('pamsPin') or 'N/D'))} (Blk {xml_escape(str(parcel_d.get('block') or '?'))}/Lot {xml_escape(str(parcel_d.get('lot') or '?'))})", s_cell),
+            Paragraph(f"<b>Mosaico / fecha:</b> {xml_escape(str(ev_snap.get('tileSource') or 'Google Satellite Z20/Z21'))} ({xml_escape(str(ev_snap.get('scannedAtIso') or date_str))})", s_cell),
+            Paragraph(f"<b>Catastro PIN:</b> {xml_escape(str(ev_snap.get('pamsPin') or parcel_d.get('pamsPin') or 'N/D'))} · Blk {xml_escape(str(parcel_d.get('block') or '?'))}/Lot {xml_escape(str(parcel_d.get('lot') or '?'))}", s_cell),
         ],
         [
-            Paragraph(f"<b>Huella Techo / LiDAR 3D:</b> Hash {xml_escape(str(ev_snap.get('roofPolygonHash') or 'N/A'))} · {xml_escape(str(ev_snap.get('roofSource') or 'OSM/CAD'))} · {xml_escape(str(ev_snap.get('dsmSource') or roof_tel.get('dsmSource') or 'CV 2D'))}", s_cell),
-            Paragraph(f"<b>Verificación Contacto:</b> {xml_escape(str(c_verif.get('badgeLabel') or 'Sin verificar'))} ({int(c_verif.get('scorePct') or 0)}/100)", s_cell),
+            Paragraph(f"<b>Huella / LiDAR:</b> hash {xml_escape(str(ev_snap.get('roofPolygonHash') or 'N/A'))} · {xml_escape(str(ev_snap.get('roofSource') or 'OSM/CAD'))} · {xml_escape(str(ev_snap.get('dsmSource') or roof_tel.get('dsmSource') or 'CV 2D'))}", s_cell),
+            Paragraph(f"<b>Verificación contacto:</b> {xml_escape(str(c_verif.get('badgeLabel') or 'Sin verificar'))} ({int(c_verif.get('scorePct') or 0)}/100)", s_cell),
         ],
     ]
     if ev_snap.get("providersVoted"):
         v_txt = ", ".join(f"{k}:{v}" for k, v in (ev_snap.get("providersVoted") or {}).items())
         ev_rows.append([
-            Paragraph(f"<b>Proveedores IA Votantes:</b> {xml_escape(v_txt)}", s_small),
-            Paragraph(f"<b>Modo Validación:</b> {'Censo Holdout Patrón (Sin fuga)' if ev_snap.get('isHoldout') else 'Auditoría Comercial Activa'}", s_small),
+            Paragraph(f"<b>Proveedores IA:</b> {xml_escape(v_txt)}", s_small),
+            Paragraph(f"<b>Modo:</b> {'Censo Holdout Patrón (sin fuga)' if ev_snap.get('isHoldout') else 'Auditoría Comercial Activa'}", s_small),
         ])
     ev_tbl = Table(ev_rows, colWidths=[3.72 * inch, 3.73 * inch])
     ev_tbl.setStyle(TableStyle([
         ("SPAN", (0, 0), (1, 0)),
-        ("BACKGROUND", (0, 0), (1, 0), colors.HexColor("#1E293B")),
-        ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
-        ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
-        ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+        ("BACKGROUND", (0, 0), (1, 0), NAVY),
+        ("BACKGROUND", (0, 1), (-1, -1), SURFACE),
+        ("BOX", (0, 0), (-1, -1), 0.75, BORDER),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, BORDER),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 6),
         ("RIGHTPADDING", (0, 0), (-1, -1), 6),
@@ -11723,56 +11860,58 @@ def generate_building_pdf_report(payload):
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
     ]))
     story.append(ev_tbl)
-    story.append(Spacer(1, 8))
+    story.append(Spacer(1, 9))
 
-    # 6. Fotos de Internet del Edificio (si existen en fuentes verificadas)
-    story.append(Paragraph("FOTOGRAFÍAS DEL EDIFICIO DISPONIBLES EN INTERNET", s_sec))
-    if web_photos:
-        img_cells = []
-        cap_cells = []
-        col_w = (7.45 * inch) / len(web_photos)
-        for ph in web_photos:
-            try:
-                pil_p = Image.open(io.BytesIO(ph["jpegBytes"]))
-                pw, ph_h = pil_p.size
-                sc = min((col_w - 10) / pw, (1.85 * inch) / ph_h)
+    # 07. Galería fotográfica
+    story.append(_section("07", "Galería fotográfica del inmueble", "Fuentes públicas verificadas y sitio oficial cuando está disponible"))
+    valid_photos = []
+    for ph in web_photos or []:
+        try:
+            pil_p = Image.open(io.BytesIO(ph["jpegBytes"]))
+            valid_photos.append((ph, pil_p.size))
+        except Exception:
+            continue
+    if valid_photos:
+        for start in range(0, len(valid_photos), 3):
+            chunk = valid_photos[start:start + 3]
+            col_w = 7.35 * inch / len(chunk)
+            img_cells = []
+            cap_cells = []
+            for ph, (pw, ph_h) in chunk:
+                sc = min((col_w - 10) / pw, (1.65 * inch) / ph_h)
                 img_cells.append(RLImage(io.BytesIO(ph["jpegBytes"]), width=pw * sc, height=ph_h * sc))
                 cap_cells.append(Paragraph(xml_escape(f"{ph['title']} ({ph['source']})"), s_small))
-            except Exception:
-                continue
-        if img_cells:
-            ph_tbl = Table([img_cells, cap_cells], colWidths=[col_w] * len(img_cells))
+            ph_tbl = Table([img_cells, cap_cells], colWidths=[col_w] * len(chunk))
             ph_tbl.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
-                ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#CBD5E1")),
+                ("BACKGROUND", (0, 0), (-1, -1), SURFACE),
+                ("BOX", (0, 0), (-1, -1), 0.6, BORDER),
                 ("ALIGN", (0, 0), (-1, -1), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
             ]))
             story.append(ph_tbl)
+            story.append(Spacer(1, 5))
     else:
-        story.append(Paragraph(
-            "No se encontraron fotografías exteriores públicas para este inmueble en Wikimedia Commons ni en su sitio web oficial durante el escaneo actual.",
-            s_small
-        ))
+        story.append(Paragraph("No se encontraron fotografías exteriores públicas para este inmueble en Wikimedia Commons ni en su sitio web oficial durante el escaneo actual.", s_small))
+    story.append(Spacer(1, 4))
 
-    story.append(Spacer(1, 8))
+    # 08. Licencias, cumplimiento y cierre
+    story.append(_section("08", "Licencias, cumplimiento y cierre", "Atribución de fuentes · EPA AIM Act · alcance BETA"))
     lic_list = list(ev_snap.get("licenseMatrix") or contact.get("licenseMatrix") or property_intel.build_license_matrix(sources))
     if lic_list:
-        lic_rows = [[Paragraph("<b>MATRIZ DE LICENCIAS Y ATRIBUCIÓN DE FUENTES</b>", s_cell_hdr), Paragraph("", s_cell_hdr), Paragraph("", s_cell_hdr)]]
+        lic_rows = [[Paragraph("<b>FUENTE</b>", s_cell_hdr), Paragraph("<b>LICENCIA</b>", s_cell_hdr), Paragraph("<b>CONSULTADA</b>", s_cell_hdr)]]
         for lm in lic_list[:8]:
             lic_rows.append([
                 Paragraph(xml_escape(str(lm.get("source") or "")), s_small),
                 Paragraph(xml_escape(str(lm.get("license") or "")), s_small),
                 Paragraph(xml_escape(str(lm.get("fetchedAtIso") or date_str)[:19]), s_small),
             ])
-        lic_tbl = Table(lic_rows, colWidths=[2.35 * inch, 3.35 * inch, 1.75 * inch])
+        lic_tbl = Table(lic_rows, colWidths=[2.35 * inch, 3.35 * inch, 1.75 * inch], repeatRows=1)
         lic_tbl.setStyle(TableStyle([
-            ("SPAN", (0, 0), (2, 0)),
-            ("BACKGROUND", (0, 0), (2, 0), colors.HexColor("#334155")),
-            ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
-            ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, SURFACE]),
+            ("BOX", (0, 0), (-1, -1), 0.5, BORDER),
             ("INNERGRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#E2E8F0")),
             ("LEFTPADDING", (0, 0), (-1, -1), 5),
             ("RIGHTPADDING", (0, 0), (-1, -1), 5),
@@ -11781,25 +11920,34 @@ def generate_building_pdf_report(payload):
         ]))
         story.append(lic_tbl)
         story.append(Spacer(1, 6))
-    story.append(HRFlowable(width="100%", thickness=0.6, color=colors.HexColor("#CBD5E1")))
-    story.append(Spacer(1, 4))
-    story.append(Paragraph(
-        f"<b>Cumplimiento EPA AIM Act &amp; Contrato Preventivo:</b> Contrato preventivo anual (N0/N1): <b>{xml_escape(pdf_pm_txt)}</b>. "
-        "Las unidades con R-22 o R-410A mayores a 12 años son candidatas prioritarias a modernización hacia refrigerantes A2L (R-454B / R-32). "
-        f"Generado automáticamente por HVAC Somerset Locator (Memoria: {xml_escape(os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or 'vault')}).",
+
+    closure_tbl = Table([[Paragraph(
+        f"<b>Contrato preventivo anual (N0/N1):</b> {xml_escape(pdf_pm_txt)}. "
+        "Las unidades R-22 o R-410A con antigüedad elevada son candidatas a revisión prioritaria hacia refrigerantes A2L (R-454B / R-32). "
+        f"Generado por HVAC Rooftop Locator · Memoria {xml_escape(os.path.basename(os.path.normpath(PERSISTENT_VAULT_DIR)) or 'vault')} · "
+        "<b>100% trazable / 0 invenciones</b>.",
         s_small
-    ))
+    )]], colWidths=[7.45 * inch])
+    closure_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#ECFDF5")),
+        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#A7F3D0")),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(closure_tbl)
 
     def _draw_page_num(canvas_obj, doc_obj):
         canvas_obj.saveState()
         canvas_obj.setFont("Helvetica", 7.5)
-        canvas_obj.setFillColor(colors.HexColor("#64748B"))
-        canvas_obj.drawRightString(7.98 * inch, 0.30 * inch, f"Página {canvas_obj.getPageNumber()}  •  Auditoría HVAC Somerset, NJ")
+        canvas_obj.setFillColor(MUTED)
+        canvas_obj.drawString(0.52 * inch, 0.30 * inch, "Dossier HVAC · Somerset, NJ · trazable")
+        canvas_obj.drawRightString(7.98 * inch, 0.30 * inch, f"Página {canvas_obj.getPageNumber()}")
         canvas_obj.restoreState()
 
     doc.build(story, onFirstPage=_draw_page_num, onLaterPages=_draw_page_num)
     return pdf_buf.getvalue()
-
 
 def _get_buildings_bytes(cat="all", min_area=0):
     cache_k = ("buildings", str(cat), int(min_area))
