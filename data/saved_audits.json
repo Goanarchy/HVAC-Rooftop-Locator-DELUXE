@@ -66868,5 +66868,72 @@
     "pendingCount": 9,
     "auditStatus": "saved",
     "updatedAt": 1795910744
+  },
+  "osm-204460709": {
+    "buildingId": "osm-204460709",
+    "osm_id": 204460709,
+    "name": "Chanel",
+    "address": "885 CENTENNIAL AVE",
+    "coordinates": {
+      "lat": 40.552032,
+      "lon": -74.483725
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "885 CENTENNIAL AVE",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795915665,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.552032,-74.483725&layer=c&cbll=40.552032,-74.483725"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 4 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-29T01:26:33Z \u00b7 Capacidad: \u226542.5\u201350 TR (4 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795915665
+    },
+    "updatedAt": 1795915665
   }
 }
