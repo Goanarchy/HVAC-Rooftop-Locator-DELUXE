@@ -53783,7 +53783,8 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795895053
+    "updatedAt": 1795918977,
+    "noEquipment": false
   },
   "osm-204460750": {
     "buildingId": "osm-204460750",
