@@ -3053,8 +3053,12 @@ const HVACApp = {
       }
       const stEl = document.getElementById(`status-${prov}`);
       if (stEl && !localVal && (isPrimary ? srvPrimary.has(prov) : srvSupport.has(prov))) {
-        stEl.className = "text-[10px] text-emerald-400 font-semibold";
-        stEl.textContent = "✅ Activa en Bóveda del Servidor (lista para móvil)";
+        const real = this.activeStats?.apiTelemetry?.[prov];
+        const limited = real && ['quota_429', 'billing_402', 'cooldown', 'degraded', 'error'].includes(real.status);
+        stEl.className = `text-[10px] ${limited ? 'text-amber-300' : 'text-emerald-400'} font-semibold`;
+        stEl.textContent = real
+          ? `${limited ? '⚠️' : '✅'} ${real.statusText} (bóveda del servidor)`
+          : "✅ Activa en Bóveda del Servidor (lista para móvil)";
       }
     });
     const mplEl = document.getElementById("mapillaryApiKeyInput");
@@ -3100,8 +3104,12 @@ const HVACApp = {
     const { primary: keys, moondream, roboflow, roboflowModel, mapillaryKey, mapsKey } = this._collectModalAiPayload();
     const activeCount = Object.values(keys).filter(Boolean).length;
     const supportCount = (moondream ? 1 : 0) + (roboflow ? 1 : 0);
-    if (activeCount === 0 && supportCount === 0 && !mapsKey && !mapillaryKey) {
-      alert("Ingrese al menos una API Key gratuita o pulse Limpiar para usar solo Visión CV Local.");
+    // v1.5.1: los campos van vacíos por seguridad cuando la llave vive en el
+    // servidor. No bloquear la Activación solo por eso (replace:false la conserva).
+    const srvConfigured = Object.values((this.activeStats && this.activeStats.apiTelemetry) || {})
+      .some(v => v && v.configured);
+    if (activeCount === 0 && supportCount === 0 && !mapsKey && !mapillaryKey && !srvConfigured) {
+      alert("No hay llaves en el servidor ni en este dispositivo. Puedes seguir con la Visión CV Local o pegar una API Key gratuita (opcional).");
       return;
     }
 
@@ -3116,10 +3124,20 @@ const HVACApp = {
       if (keys.gemini) localStorage.setItem('hvac_gemini_api_key', keys.gemini);
       else localStorage.removeItem('hvac_gemini_api_key');
 
+      const usingServer = activeCount === 0 && supportCount === 0;
+      // Solo proveedores con llave: USGS LiDAR y catastro NJ son fuentes públicas $0, no llaves.
+      const keyProviders = ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary'];
+      const srvCount = keyProviders.filter(p => this.activeStats?.apiTelemetry?.[p]?.configured).length;
       const sumEl = document.getElementById("multiAiSummaryBadge");
-      if (sumEl) sumEl.textContent = `${activeCount} Roles IA${supportCount > 0 ? ` + ${supportCount} Soporte` : ''}`;
+      if (sumEl) {
+        sumEl.textContent = usingServer
+          ? `${srvCount} llaves configuradas en servidor`
+          : `${activeCount} Roles IA${supportCount > 0 ? ` + ${supportCount} Soporte` : ''}`;
+      }
       this.updateGeminiButtonLabel();
-      HVACMapManager._showToast(`⚡ Sincronizando ${activeCount} Roles + ${supportCount} API(s) Soporte Dudas...`);
+      HVACMapManager._showToast(usingServer
+        ? "⚡ Usando llaves activas de la bóveda del servidor (móvil incluido)."
+        : `⚡ Sincronizando ${activeCount} Roles + ${supportCount} API(s) Soporte Dudas...`);
 
       try {
         const syncResp = await fetch('/api/sync-ai-keys', {
@@ -3402,6 +3420,47 @@ const HVACApp = {
     }
   },
 
+  /* v1.5.1 · Estado real leído de /api/active-learn/stats. Nunca se inventan
+     llaves ni se pide pegar las que ya están en la bóveda del servidor. */
+  _renderWizardApiStatusHTML() {
+    const tel = (this.activeStats && this.activeStats.apiTelemetry) || {};
+    const labels = {
+      gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter', mistral: 'Mistral',
+      moondream: 'Moondream', roboflow: 'Roboflow', mapillary: 'Mapillary'
+    };
+    const names = Object.keys(labels);
+    if (!names.some(k => tel[k])) {
+      return `<div class="mt-2 text-[11px] text-slate-400">⏳ Consultando el estado real de las APIs del servidor…</div>`;
+    }
+    const active = names.filter(k => tel[k] && tel[k].status === 'active');
+    const limited = names.filter(k => tel[k] && ['quota_429', 'billing_402', 'cooldown', 'degraded', 'error'].includes(tel[k].status));
+    const optional = names.filter(k => tel[k] && (tel[k].status === 'unconfigured' || !tel[k].configured));
+    const shortStatus = k => ({
+      quota_429: 'límite temporal 429', billing_402: 'sin plan activo', cooldown: 'en pausa',
+      degraded: 'degradada', error: 'error'
+    })[tel[k] && tel[k].status] || 'sin estado';
+    const row = (icon, cls, title, detail) =>
+      `<div class="text-[11px] leading-snug ${cls}">${icon} <strong>${title}</strong> ${detail}</div>`;
+    const parts = [
+      row('✅', 'text-emerald-300', 'Operativas ahora:',
+        active.length ? active.map(k => labels[k]).join(', ') : 'ninguna en este instante'),
+    ];
+    if (limited.length) {
+      parts.push(row('⚠️', 'text-amber-300', 'Con límite o plan:',
+        limited.map(k => `${labels[k]} (${shortStatus(k)})`).join(', ') + '. La app sigue con fallback local.'));
+    }
+    if (optional.length) {
+      parts.push(row('⚪', 'text-slate-400', 'Opcional sin token:',
+        optional.map(k => labels[k]).join(', ') + '. KartaView continúa gratis.'));
+    }
+    const free = ['usgs_lidar', 'njogis_mod4'].filter(k => tel[k] && tel[k].status === 'active');
+    if (free.length) {
+      parts.push(row('📐', 'text-cyan-300', 'Públicas $0 activas:',
+        free.map(k => k === 'usgs_lidar' ? 'USGS LiDAR 3D' : 'Catastro NJ MOD-IV').join(', ')));
+    }
+    return `<div class="mt-2 space-y-1 rounded-lg border border-slate-800 bg-slate-950/70 p-2">${parts.join('')}</div>`;
+  },
+
   renderWizardStep() {
     const body = document.getElementById("wizardStepContent");
     const prev = document.getElementById("wizardBtnPrev");
@@ -3415,10 +3474,11 @@ const HVACApp = {
         text: "Explora los más de 1,600 edificios de Somerset NJ en la lista izquierda (con filtros Sin Revisar / Guardados), haz clic sobre cualquier techo en el mapa o desplaza el visor hacia cualquier propiedad."
       },
       2: {
-        badge: "PASO 2 DE 4 • SUPER CONSENSO MULTI-IA",
-        title: "2. Conecta tus APIs gratuitas para Super Consenso en 3 Fases",
-        text: "Pulsa <strong>✨ IA Activa</strong> y agrega tus APIs gratuitas (Gemini, Groq, OpenRouter, Mistral). En cada edificio, todas analizan por separado en Zoom 21, debaten diferencias (evitando confundir sombras solares o accesorios) y reconfirman en conjunto.",
-        extraBtn: `<button onclick="HVACApp.closeWizardModal(); HVACApp.openGeminiModal();" class="mt-2 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] transition">✨ Conectar mis APIs ahora →</button>`
+        badge: "PASO 2 DE 4 • ESTADO REAL DE LA IA",
+        title: "2. La IA ya está configurada en el servidor — no pegues claves",
+        text: "La detección local (Z20→Z21, LiDAR USGS y catastro NJ) funciona siempre. Los motores externos se suman según su estado real en vivo; las llaves están en la bóveda del servidor y se usan igual en el móvil. Solo si quieres rotar o aportar tus propias llaves <strong>gratuitas</strong>, abre <strong>✨ IA Activa</strong>.",
+        extraBtn: `${this._renderWizardApiStatusHTML()}
+          <button onclick="HVACApp.closeWizardModal(); HVACApp.openGeminiModal();" class="mt-2 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] transition">✨ Ver detalle / rotar mis llaves (opcional) →</button>`
       },
       3: {
         badge: "PASO 3 DE 4 • AUDITORÍA EN ZOOM 21",

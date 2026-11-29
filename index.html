@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.5.0-instrument-panel — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.1-api-status — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -64,7 +64,7 @@
       <div>
         <div class="flex items-center gap-2 whitespace-nowrap">
           <h1 class="text-base font-extrabold text-white tracking-tight">HVAC Rooftop Locator DELUXE</h1>
-          <span class="brand-badge hidden xl:inline-block">v1.5 • Instrument Panel · Somerset, NJ</span>
+          <span class="brand-badge hidden xl:inline-block">v1.5.1 • Instrument Panel · Somerset, NJ</span>
         </div>
         <p class="text-[11px] text-slate-400 whitespace-nowrap">Inspección Fotogramétrica Aérea & Detección de RTUs por
           Visión por Computadora</p>
@@ -335,7 +335,7 @@
 
         <button id="toolBtnGeminiAI" onclick="event.stopPropagation(); HVACApp.openGeminiModal()"
           class="tool-btn bg-indigo-600/25 text-indigo-200 hover:bg-indigo-600/45 border border-indigo-500/40"
-          title="Configurar y calibrar APIs (Gemini, Groq, OpenRouter, Mistral)">
+          title="Ver estado real de las APIs (ya configuradas en servidor) y calibrar; rotar llaves es opcional">
           <span>✨</span>
           <span id="geminiBtnLabel">IA Activa</span>
         </button>
@@ -508,17 +508,17 @@
     </div>
   </div>
 
-  <!-- MODAL: Configuración de IA Activa y Multi-IA Vision (4 APIs Gratuitas en Consenso) -->
+  <!-- MODAL: Estado real de IA Activa y Multi-IA Vision (BETA) · llaves en servidor, rotación opcional -->
   <div id="geminiAiModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 640px;">
       <div class="modal-header">
         <div class="flex items-center gap-2.5">
           <span class="text-xl">✨</span>
           <div>
-            <h3 class="text-base font-extrabold text-white">IA Activa + Consenso Multi-IA Vision (4 APIs Gratuitas •
-              BETA)</h3>
-            <p class="text-xs text-slate-400">Agrega una o varias APIs gratuitas: estimación visual BETA en Zoom 21
-              (rango estimado · verificación en campo pendiente; métricas reales medidas por censo Holdout).</p>
+            <h3 class="text-base font-extrabold text-white">IA Activa + Consenso Multi-IA Vision (BETA)</h3>
+            <p class="text-xs text-slate-400">El servidor ya trae llaves activas en su bóveda (mismo estado en el
+              móvil): <strong>no necesitas pegar nada para escanear</strong>. Aquí ves la telemetría real y, solo si
+              quieres, puedes añadir o rotar tus propias llaves <strong>gratuitas</strong>.</p>
           </div>
         </div>
         <button onclick="HVACApp.closeGeminiModal()"
@@ -564,6 +564,9 @@
             Al activar múltiples proveedores, cada candidato se verifica en <strong>Zoom 21 en paralelo</strong> entre
             todas las IAs mediante votación de jurado para eliminar tragaluces, parches y falsos positivos.
           </p>
+          <p class="text-[10px] text-slate-400 leading-snug">Los campos de llave aparecen vacíos por seguridad; el
+            placeholder <code class="text-cyan-300">🔒 Activa en servidor</code> significa que la llave ya está en la
+            bóveda y se usa igual en el celular.</p>
           <div id="liveApiTelemetryPanel" class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <span class="text-[11px] font-bold text-emerald-300">📡 Telemetría Real en Vivo (Servidor ↔ Móvil)</span>
@@ -750,8 +753,9 @@
 
           <div class="flex items-center gap-2 pt-1 flex-wrap">
             <button onclick="HVACApp.saveAllAiKeys()"
-              class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-lg transition">Guardar
-              & Activar Multi-IA</button>
+              title="Con los campos vacíos usa las llaves ya activas en el servidor; con llaves nuevas las añade sin borrar las anteriores"
+              class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-lg transition">⚡ Usar
+              servidor / guardar mis llaves</button>
             <button onclick="HVACApp.optimizeAllAiApis()"
               class="bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-lg border border-emerald-400/50 transition"
               title="Conecta directo a cada API, selecciona los mejores modelos visuales en vivo y calibra resolución HD + JSON estricto">⚡
@@ -920,7 +924,7 @@
   <script src="js/captcha_trainer.js?v=3.1"></script>
   <script src="js/opportunity_zones.js?v=1.1"></script>
   <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.19"></script>
+  <script src="js/app.js?v=3.21"></script>
 
   <!-- Funciones auxiliares globales -->
   <script>
