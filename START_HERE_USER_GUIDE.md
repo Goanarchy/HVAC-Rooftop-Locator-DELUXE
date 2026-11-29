@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.6-demo-leads
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.7-no-equipment
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -31,3 +31,9 @@ Cada acción de entrenamiento **se guarda automáticamente** en disco/bóveda (y
 4. Usa **🚫 Negativos duros** para guardar rechazos etiquetados; **📊 Medir** muestra TP/FP/FN, rangos con IC 95% y calibración por vista; **🧪 Canario** detecta regresiones por generación; **⬇ Exportar** copia el informe.
 5. En público, los botones de escritura piden el token `HVAC_ADMIN_TOKEN` en el campo **Token admin**. Métricas externas van en `visualHoldoutMetrics`, separadas de las internas; no producen dinero, PM ni tonelaje y no sustituyen la verificación en campo.
 6. Si pulsaste **🔒 Bloquear holdout** por error, deja el mouse sobre ese botón: el tooltip indica que debes usar **🔓 Desbloquear**. Pulsa **🔓 Desbloquear** con el mismo edificio abierto para retirar el registro. Tras actualizar, recarga la app para cargar `visual_holdout.js?v=1.1`.
+
+## 6. Categoría «Sin equipos» (v1.5.7)
+1. Abre un edificio y, si tras escanear la azotea confirmas que **no hay RTUs**, pulsa **🚫 Marcar sin equipos**. Si hay círculos verdes, la app te pedirá borrarlos antes: evita esconder un lead con equipos detectados.
+2. El edificio sale de la cola, de «🔧 En trabajo», de «✅ Procesados 3/3» y del contador de edificios. Aparece solo en el filtro izquierdo **🚫 Sin equipos** y en la sección **🚫 Sin equipos** de «📁 Mis estudios», desde donde puedes volver a abrirlo.
+3. Para verlos sin cambiar nada, marca la casilla **Ver sin equipos** junto a «Ordenar»: vuelven a «Todos», al mapa y a las estadísticas mientras la casilla esté activa.
+4. Para reintegrarlo de forma permanente, abre el edificio y pulsa **↩️ Quitar marca · volver a la cola**. La marca se guarda en el servidor local; no entrena IA, no toca holdout ni genera dinero, PM o tonelaje.

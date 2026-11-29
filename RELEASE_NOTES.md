@@ -1,12 +1,18 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.6-demo-leads`, demos procesables como leads)<br>
-**Versión:** `1.5.6-demo-leads` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.7-no-equipment`, categoría sin equipos)<br>
+**Versión:** `1.5.7-no-equipment` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interacción v1.5.7] Categoría «sin equipos» para que los inmuebles sin RTUs no estorben (2026-11-28)
+- **Problema**: tras revisar una azotea y confirmar que no hay unidades, el inmueble seguía apareciendo en la cola, en «Mis estudios» y en las estadísticas globales, estorbando el trabajo diario.
+- **Cambio**: nueva categoría **🚫 Sin equipos**. Desde la ficha del edificio, el botón **Marcar sin equipos** lo saca de Todos/etapas, de la cola y del contador de edificios; lo agrupa en el chip izquierdo `🚫 Sin equipos` y en una sección propia de «📁 Mis estudios». Si hay círculos verdes en la azotea, la app impide marcarlo y pide borrarlos antes. El interruptor **Ver sin equipos** lo devuelve temporalmente a lista/mapa/estadísticas; **↩️ Quitar marca** lo reintegra de forma permanente.
+- **Persistencia**: `POST /api/set-no-equipment` guarda únicamente `noEquipment` y `updatedAt` en `SAVED_AUDITS` del servidor local (registro mínimo si el inmueble aún no tenía auditoría). No entrena IA, no toca holdout, no cambia `countConfirmed`, no calcula dinero/PM/tonelaje y no modifica archivos de `data/` a mano. Las auditorías guardadas con escaneo terminado en cero RTUs y sin dudas se reconocen como «sin equipos» al cargar, sin inventar datos.
+- **Verificación `TEST: PASS`**: `node --check js/app.js` y `py_compile server.py` correctos; `/api/health` local **y público** en `1.5.7-no-equipment`. CDP en PC 1440×900 y emulación móvil Pixel 9 Pro XL 448×771/DPR 2.25 con `js/app.js?v=3.27`: chip e interruptor presentes; al marcar `area-40.53419--74.47705` (0 círculos), edificios `1654 → 1653`, en trabajo `43 → 42`, `Sin equipos: 1`, sección `🚫 Sin equipos (1)` en el panel, chip que muestra solo marcados, interruptor que los devuelve a Todos; al desmarcar, `1654 / 43 / 0` y el edificio vuelve a la vista. Persistencia confirmada vía `GET /api/saved-audits` (`noEquipment: false` tras desmarcar). Solo 2 POST a `/api/set-no-equipment` en `127.0.0.1:8089`, ambos HTTP 200; 0 errores y 0 alertas. Sin cambios en detección, Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
 
 ### [Interacción v1.5.6] Los antiguos demos pasan a ser leads procesables (2026-11-28)
 - **Problema**: los 8 inmuebles marcados históricamente como `demo:true` se excluían de estadísticas, del orden normal y de «Mis estudios», aunque el usuario los considera clientes potenciales y quiere procesarlos.
