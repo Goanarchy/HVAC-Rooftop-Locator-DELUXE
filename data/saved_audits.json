@@ -73135,5 +73135,72 @@
       "outreachContacts": []
     },
     "updatedAt": 1795922065
+  },
+  "osm-998933836": {
+    "buildingId": "osm-998933836",
+    "osm_id": 998933836,
+    "name": "Schoolhouse Road",
+    "address": "1100 RANDOLPH RD",
+    "coordinates": {
+      "lat": 40.529924,
+      "lon": -74.555307
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "email": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "1100 RANDOLPH RD",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795923106,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.529924,-74.555307&layer=c&cbll=40.529924,-74.555307"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 17 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-29T03:27:26Z \u00b7 Capacidad: \u226585\u2013107.5 TR (17 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795923106
+    },
+    "updatedAt": 1795923106
   }
 }
