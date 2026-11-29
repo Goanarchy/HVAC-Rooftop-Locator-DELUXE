@@ -29277,7 +29277,12 @@
           "fetchedAt": 1795840678,
           "fetchedAtIso": "2026-11-28T04:37:58Z"
         }
-      ]
+      ],
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "19 SCHOOL HOUSE RD",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -33551,7 +33556,44 @@
     "rejectedCount": 0,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1795840922
+    "updatedAt": 1795924036,
+    "countConfirmed": true,
+    "countConfirmedAt": 1795924028,
+    "confirmedCount": 39,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 39 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795924036,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.529918,-74.547035&layer=c&cbll=40.529918,-74.547035"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 39 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-28T04:38:27Z \u00b7 Capacidad: \u2265942.5\u2013990 TR (39 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795924036
+    }
   },
   "somerset-cottontail-55": {
     "buildingId": "somerset-cottontail-55",
