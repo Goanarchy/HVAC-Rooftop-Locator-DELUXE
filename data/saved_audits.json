@@ -67039,7 +67039,8 @@
       "clientSummary": "",
       "updatedAt": 1795915689
     },
-    "updatedAt": 1795915689
+    "updatedAt": 1795923805,
+    "noEquipment": true
   },
   "osm-1109009987": {
     "buildingId": "osm-1109009987",
