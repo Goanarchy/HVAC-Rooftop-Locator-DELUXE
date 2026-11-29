@@ -73222,5 +73222,36 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1795923133
+  },
+  "osm-542485442": {
+    "buildingId": "osm-542485442",
+    "osm_id": 542485442,
+    "name": "Franklin High School",
+    "address": "13 JENSEN DRIVE",
+    "coordinates": {
+      "lat": 40.525922,
+      "lon": -74.558973
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1795923776,
+    "confirmedCount": 22,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1795923776
   }
 }
