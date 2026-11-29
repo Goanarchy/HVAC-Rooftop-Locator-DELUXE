@@ -66935,5 +66935,72 @@
       "updatedAt": 1795915665
     },
     "updatedAt": 1795915665
+  },
+  "osm-1572100942": {
+    "buildingId": "osm-1572100942",
+    "osm_id": 1572100942,
+    "name": "Edificio Comercial #1572100942",
+    "address": "885 CENTENNIAL AVE",
+    "coordinates": {
+      "lat": 40.538413,
+      "lon": -74.533047
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "885 CENTENNIAL AVE",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": true,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.552032,-74.483725&layer=c&cbll=40.552032,-74.483725"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 4 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-29T01:26:33Z \u00b7 Capacidad: \u226542.5\u201350 TR (4 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795915689
+    },
+    "updatedAt": 1795915689
   }
 }
