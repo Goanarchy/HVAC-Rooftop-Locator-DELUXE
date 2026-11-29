@@ -1,12 +1,19 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.5-compact-panels`, paneles compactos y etapas del edificio)<br>
-**Versión:** `1.5.5-compact-panels` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.6-demo-leads`, demos procesables como leads)<br>
+**Versión:** `1.5.6-demo-leads` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Interacción v1.5.6] Los antiguos demos pasan a ser leads procesables (2026-11-28)
+- **Problema**: los 8 inmuebles marcados históricamente como `demo:true` se excluían de estadísticas, del orden normal y de «Mis estudios», aunque el usuario los considera clientes potenciales y quiere procesarlos.
+- **Cambio**: se eliminaron las exclusiones por `demo` en `renderGlobalStats()`, `applyFilters()` y `renderWorkPanel()`. La cola incluye el top 12 no demo por potencial **más los 8 demos pendientes**, así que siempre aparecen con botón «Abrir» y pueden avanzar por los 3 checks manuales. Al procesarlos, pasan a «✅ Procesados 3/3» como cualquier otro edificio.
+- **Dinero**: sigue habilitado solo con N0/N1. Los registros demo tienen capacidad N2 por dimensiones, por lo que se muestran como `pendiente de placa` y no generan pipeline ni PM.
+- **Caché**: se subió `data/somerset_buildings.js` de `?v=3.7` a `?v=3.8` porque el navegador tenía una copia antigua con solo los 8 demos; sin esto, la prueba veía 8 edificios en vez de 1.654. No se editó ningún archivo de `data/`.
+- **Verificación `TEST: PASS`**: `node --check js/app.js` y `py_compile server.py` correctos; `/api/health` local en `1.5.6-demo-leads`. CDP en PC 1440×900 y emulación móvil Pixel 9 Pro XL 448×771/DPR 2.25 con `js/app.js?v=3.26` y `data/somerset_buildings.js?v=3.8`: 8 demos presentes en «Mis estudios» sin nombres faltantes, cola de 18, botón «Abrir» funcional (`somerset-davidson-300`, drawer visible), estadísticas `Edificios: 1654 · RTUs: 682 · En trabajo: 43`, orden sin empujar demos al final (`firstDemoIndex 217 < lastNonDemoIndex 1653`), 0 errores y 0 alertas; 0 POST nuevos. Sin cambios en detección, Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
 
 ### [Interacción v1.5.5] Panel de métricas compacto, menú derecho ágil y etapas ordenadas (2026-11-28)
 - **Problema**: el bloque «📈 Mejora Continua & Hit Rate Real» ocupaba demasiada altura en la cabecera del panel derecho y tapaba contenido del edificio; además, los filtros izquierdos mezclaban etapas del edificio con categorías geográficas/tipo de inmueble.
