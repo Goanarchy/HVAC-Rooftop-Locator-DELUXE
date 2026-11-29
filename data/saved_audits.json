@@ -67040,5 +67040,15 @@
       "updatedAt": 1795915689
     },
     "updatedAt": 1795915689
+  },
+  "osm-1109009987": {
+    "buildingId": "osm-1109009987",
+    "name": "Anazon Delivery Station DNK7",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1795920110
   }
 }
