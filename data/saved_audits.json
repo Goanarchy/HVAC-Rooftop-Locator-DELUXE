@@ -73120,5 +73120,20 @@
       "clientSummary": "",
       "updatedAt": 1795920954
     }
+  },
+  "somerset-davidson-300": {
+    "buildingId": "somerset-davidson-300",
+    "name": "Davidson Corporate Center (Campus 300)",
+    "osm_id": 368806490,
+    "coordinates": {
+      "lat": 40.53347,
+      "lon": -74.52897
+    },
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "contact": {
+      "outreachContacts": []
+    },
+    "updatedAt": 1795921727
   }
 }
