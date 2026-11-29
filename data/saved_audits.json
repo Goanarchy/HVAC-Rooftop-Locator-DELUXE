@@ -373,7 +373,12 @@
           "fetchedAt": 1795820911,
           "fetchedAtIso": "2026-11-27T23:08:31Z"
         }
-      ]
+      ],
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "270 Pierce St",
+      "notes": ""
     },
     "contactVerification": {
       "tier": "unverified",
@@ -860,7 +865,39 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795886204
+    "updatedAt": 1795968794,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1795968794,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.53534,-74.54124&layer=c&cbll=40.53534,-74.54124"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 6 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T23:08:31Z \u00b7 Capacidad: \u2265102.5\u2013115 TR (6 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1795968794
+    }
   },
   "area-40.53367--74.54801": {
     "buildingId": "area-40.53367--74.54801",
