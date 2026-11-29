@@ -28794,7 +28794,7 @@
   "osm-539581498": {
     "buildingId": "osm-539581498",
     "osm_id": 539581498,
-    "name": "Schoolhouse Road",
+    "name": "Edificio Comercial #539581498",
     "badge": "Inmueble Comercial",
     "address": "19 SCHOOL HOUSE RD",
     "coordinates": {
@@ -29109,28 +29109,6 @@
           40.530617,
           -74.546849
         ]
-      ],
-      [
-        [
-          40.529442,
-          -74.547365
-        ],
-        [
-          40.529408,
-          -74.546641
-        ],
-        [
-          40.530631,
-          -74.546541
-        ],
-        [
-          40.530665,
-          -74.547265
-        ],
-        [
-          40.529442,
-          -74.547365
-        ]
       ]
     ],
     "innerPolygons": [],
@@ -29284,20 +29262,128 @@
       "address": "19 SCHOOL HOUSE RD",
       "notes": ""
     },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin datos de contacto",
+      "independentSourcesCount": 2,
+      "independentFamilies": [
+        "NJOGIS",
+        "US_CENSUS"
+      ],
+      "phoneSources": [],
+      "emailSources": [],
+      "ownerSources": [],
+      "websiteSources": [],
+      "emailDomainMatch": false,
+      "emailIsPersonal": false,
+      "mxVerified": false,
+      "needsHumanReview": false,
+      "llmOnlyFields": [],
+      "warnings": []
+    },
+    "fieldProvenance": {
+      "address": {
+        "source": "NJOGIS Catastro MOD-IV",
+        "rank": 100,
+        "value": "19 School House Rd",
+        "allSources": [
+          "NJOGIS Catastro MOD-IV",
+          "US Census"
+        ]
+      },
+      "name": {
+        "source": "Photon",
+        "rank": 50,
+        "value": "Schoolhouse Road",
+        "allSources": [
+          "Photon"
+        ]
+      }
+    },
+    "conflictSources": [
+      {
+        "field": "address",
+        "winner": {
+          "value": "19 School House Rd",
+          "source": "NJOGIS Catastro MOD-IV",
+          "rank": 100
+        },
+        "alternative": {
+          "value": "Franklin Township",
+          "source": "Nominatim",
+          "rank": 58
+        }
+      }
+    ],
+    "licenseMatrix": [
+      {
+        "source": "OSM Building",
+        "license": "ODbL 1.0 (Share-Alike)",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795840678,
+        "fetchedAtIso": "2026-11-28T04:37:58Z"
+      },
+      {
+        "source": "Nominatim",
+        "license": "ODbL 1.0",
+        "attribution": "\u00a9 OpenStreetMap Nominatim",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1795840678,
+        "fetchedAtIso": "2026-11-28T04:37:58Z"
+      },
+      {
+        "source": "NJOGIS Catastro MOD-IV",
+        "license": "NJ Open Public Data / Domain",
+        "attribution": "NJ Office of GIS (MOD-IV)",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1795840678,
+        "fetchedAtIso": "2026-11-28T04:37:58Z"
+      },
+      {
+        "source": "US Census",
+        "license": "U.S. Public Domain",
+        "attribution": "U.S. Census Bureau",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1795840678,
+        "fetchedAtIso": "2026-11-28T04:37:58Z"
+      },
+      {
+        "source": "NJParcels Clerk/Tax",
+        "license": "NJ Tax Public Index",
+        "attribution": "NJParcels Public Index",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1795840678,
+        "fetchedAtIso": "2026-11-28T04:37:58Z"
+      }
+    ],
     "buildingMetrics": {
       "yearBuilt": 2002,
       "totalSqFt": 103545,
-      "roofSqFt": 179111,
+      "roofSqFt": 90039,
       "roofMembrane": "Cubierta Comercial Identificada",
       "stories": 1,
       "roofAreaSqFt": 89071
     },
     "hvacSummary": {
       "totalUnits": 39,
-      "totalTonnage": 895,
-      "estimatedPipelineValue": 1938200,
-      "annualMaintenanceContractEst": 73920,
-      "pendingCVScan": false
+      "totalTonnage": null,
+      "tonnageRange": {
+        "min": 942.5,
+        "max": 990
+      },
+      "capacityText": "\u2265942.5\u2013990 TR (39 pendientes de placa)",
+      "estimatedPipelineValue": null,
+      "annualMaintenanceContractEst": null,
+      "pendingCVScan": false,
+      "capacityMethod": "N2",
+      "capacityStatus": "estimated"
     },
     "imageTelemetry": {
       "condition": "N\u00edtida HD",
@@ -33556,44 +33642,12 @@
     "rejectedCount": 0,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1795924036,
+    "updatedAt": 1795924049,
     "countConfirmed": true,
     "countConfirmedAt": 1795924028,
     "confirmedCount": 39,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 39 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
-    "workflowChecks": {
-      "count": {
-        "approved": true,
-        "approvedAt": 1795924036,
-        "source": "manual",
-        "note": ""
-      },
-      "contact": {
-        "approved": false,
-        "approvedAt": null,
-        "source": "manual",
-        "note": ""
-      },
-      "photos": {
-        "approved": false,
-        "approvedAt": null,
-        "source": "manual",
-        "note": ""
-      }
-    },
-    "workflowStatus": "in_progress",
-    "photoEvidence": {
-      "photos": [],
-      "streetViewUrl": "https://www.google.com/maps?q=40.529918,-74.547035&layer=c&cbll=40.529918,-74.547035"
-    },
-    "commercialDossier": {
-      "dataOrigin": "app",
-      "appNotes": "Conteo c\u00edrculos: 39 \u00b7 Evidencia: Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback) \u00b7 2026-11-28T04:38:27Z \u00b7 Capacidad: \u2265942.5\u2013990 TR (39 pendientes de placa)",
-      "ownResearch": "",
-      "clientSummary": "",
-      "updatedAt": 1795924036
-    }
+    "countNote": "Conteo autom\u00e1tico: 39 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "somerset-cottontail-55": {
     "buildingId": "somerset-cottontail-55",
