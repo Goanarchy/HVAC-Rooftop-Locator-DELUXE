@@ -1,4 +1,4 @@
-# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.1-api-status
+# Guía Rápida de Uso — HVAC Rooftop Locator DELUXE v1.5.2-internal-tuning
 
 ## 1. Arrancar la Herramienta
 - **En Windows (local):** haz doble clic en `start.bat` o ejecuta `python server.py`. Se abrirá `http://127.0.0.1:8089`.
@@ -8,7 +8,7 @@
 ## 2. Estado de las APIs (No hay que configurar nada para escanear)
 1. El servidor ya trae llaves compartidas con el móvil en su bóveda. En el **Paso 2 del Wizard** verás el estado real en vivo: `✅ Operativas ahora`, `⚠️ Con límite o plan` (la app usa fallback local) y `⚪ Opcional sin token`. Los campos de llave aparecen vacíos por seguridad: el placeholder `🔒 Activa en servidor` es el estado verdadero.
 2. Fuentes públicas `$0` activas: **USGS LiDAR 3D** (altura real de azotea) y **Catastro NJ MOD-IV** (límites y dueños). La visión local Z20→Z21 funciona aunque algún proveedor externo esté limitado.
-3. Solo si quieres **rotar o aportar tus propias llaves gratuitas**, abre **✨ IA Activa** y pégalas; no se borran las del servidor. Pulsa **⚡ Usar servidor / guardar mis llaves** con los campos vacíos para trabajar solo con la bóveda, o **⚡ Calibrar & Optimizar APIs** para ver latencia y modelos en vivo.
+3. Solo si quieres **rotar o aportar tus propias llaves gratuitas**, abre **✨ IA Activa** y pégalas; no se borran las del servidor. Pulsa **⚡ Usar servidor / guardar mis llaves** con los campos vacíos para trabajar solo con la bóveda. **🔄 Ver estado real** solo consulta el servidor sin reiniciar pausas; **⚡ Calibrar & Optimizar APIs** sí ejecuta la calibración explícita y muestra latencia/modelos en vivo.
 4. No se recomiendan claves de pago ni Google Maps con facturación: el stack es 100% gratuito y KartaView/Roboflow/Moondream cubren la evidencia externa.
 
 ## 3. Cómo Entrenar y Mejorar el Sistema Continuamente

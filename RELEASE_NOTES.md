@@ -1,12 +1,19 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.1-api-status`, estado real de APIs — ya configuradas en servidor)<br>
-**Versión:** `1.5.1-api-status` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-11-28 (`v1.5.2-internal-tuning`, ajustes internos autocalibrados y cachés locales)<br>
+**Versión:** `1.5.2-internal-tuning` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Rendimiento v1.5.2] Ajustes internos visibles, cachés locales y estado sin recalibrar (2026-11-28)
+- **Investigación completa**: se inventariaron los parámetros internos de Z21, ONNX/RBF, LiDAR USGS y catastro NJ. Conclusión: casi todos los que afectan precisión están **protegidos** (pipeline Z20→Z21, filtros físicos, LiDAR, CAPTCHA/golden atlas, holdout, `singleShotMode`, radios y dinero/PM) o **ya se autoscalibran** desde `data/active_learning_bank.json` con auditoría, Captcha y consenso. Moverlos a mano sería arriesgado y está fuera de las reglas; por eso **no se cambió ningún umbral ni dato protegido**.
+- **Cachés de orquestación (solo latencia, misma decisión)**: LRU de recortes Z21 (`_Z21_CROP_CACHE`, 128 entradas) reutilizada entre verificación, golden strip y exportaciones; caché negativa de DSM (`_SOLAR_DSM_MISS_CACHE`, TTL 1 h, máx. 512) para azoteas sin cobertura; memoización de `query_dsm_height_at()` (`_DSM_HEIGHT_CACHE`, máx. 4096); y *single-flight* en `fetch_nj_parcel()` / `fetch_somerset_footprints_for_bbox()` para que varios workers compartan una sola consulta. USGS, filtros y catastro siguen intactos.
+- **UI honesta**: el panel «🧠 Aprendizaje Activo Local» ahora muestra también Rect/Contraste, área aprendida, corte negativo y trampas, con el aviso «se recalculan solos con auditoría, Captcha y consenso; no se editan a mano». El botón «⚡ Verificar Ahora» pasa a «🔄 Ver estado real» y **solo lee** `GET /api/active-learn/stats`; ya no limpia cooldowns ni sobrescribe la configuración. La recalibración explícita sigue siendo «Calibrar & Optimizar APIs».
+- **Verificación `TEST: PASS` (2026-11-28)**: `node --check js/app.js` y `py_compile server.py property_intel.py` correctos; `/api/health` local y público en `1.5.2-internal-tuning`; `js/app.js?v=3.22` sirve HTTP 200. Pruebas aisladas: recorte Z21 con 2 lecturas iniciales y 0 en la segunda llamada, DSM sin cobertura consultado 1 vez, altura DSM memoizada 1 vez, y 8 consultas catastrales concurrentes resueltas con 1 sola llamada interna. CDP en Chrome headless 1440×900 y en Pixel 9 Pro XL (448×771, DPR 2.25): panel visible, `verifyStateNewPosts: []`, `calibrateNewPosts: ['/api/optimize-ai-configs']`, 0 errores y 0 alertas; `applyFilters()` 51,8 ms en PC y 81,1 ms en móvil. Los POST se interceptaron en el navegador; no se contaminaron bóveda, holdout ni auditorías.
+- **Sin cambios de negocio**: no se tocan claves, bóveda, pipeline Z20→Z21, detección, LiDAR, holdout, 3 checks, confirmar conteo, `singleShotMode`, pills/radios ni cálculo de dinero/PM. Cache-buster `js/app.js?v=3.22`.
 
 ### [Fix v1.5.1] El wizard deja de pedir APIs ya activas y muestra su estado real (2026-11-28)
 - **Duda del usuario**: el «Paso 2 de 4» decía «Conecta tus APIs gratuitas» y el modal decía «Agrega una o varias APIs». Sin embargo `GET /api/active-learn/stats` confirma que la bóveda del servidor ya tiene **6/7 proveedores configurados** y compartidos con el móvil: `gemini`, `moondream`, `roboflow` activos; `groq` y `openrouter` con `HTTP 429` temporal; `mistral` con `HTTP 402` (sin plan). `mapillary` es opcional y sigue sin token; `usgs_lidar` y `njogis_mod4` son públicos `$0` y están activos.
