@@ -155,6 +155,8 @@ const HVACApp = {
       b.imageTelemetry = au.imageTelemetry || null;
       if (au.evidenceSnapshot) b.evidenceSnapshot = au.evidenceSnapshot;
       if (au.isHoldout !== undefined) b.isHoldout = !!au.isHoldout;
+      const scannedWithZero = Boolean(au.hvacSummary && au.hvacSummary.pendingCVScan === false && (b.preAuditRTUs || []).length === 0 && !(au.doubtfulUnits || []).length);
+      b.noEquipment = au.noEquipment !== undefined ? !!au.noEquipment : scannedWithZero;
       b.auditStatus = au.auditStatus || 'saved';
       b.countConfirmed = !!au.countConfirmed;
       b.countConfirmedAt = au.countConfirmedAt || null;
@@ -217,6 +219,38 @@ const HVACApp = {
 
   _workflowApprovedCount(b) {
     return Object.values(this._normalizeWorkflowChecks(b && b.workflowChecks)).filter(x => x.approved).length;
+  },
+
+  /** Los edificios marcados «sin equipos» se ocultan por defecto; el interruptor los devuelve a la vista. */
+  _showNoEquipment() {
+    const el = document.getElementById("showNoEquipmentToggle");
+    return el ? !!el.checked : false;
+  },
+
+  async toggleNoEquipmentFlag() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    if (!b.noEquipment && this.countRooftopCircles(b) > 0) {
+      HVACMapManager._showToast("⚠️ No se puede marcar: hay círculos de RTU en la azotea. Bórralos primero.");
+      return;
+    }
+    b.noEquipment = !b.noEquipment;
+    if (b.noEquipment) b.doubtfulUnits = [];
+    this.renderProspectDrawer(b);
+    this.applyFilters();
+    this.renderGlobalStats();
+    HVACMapManager._showToast(b.noEquipment
+      ? "🚫 Marcado sin equipos · oculto del trabajo y de estadísticas"
+      : "↩️ Marca quitada · vuelve a la cola");
+    try {
+      await fetch('/api/set-no-equipment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ buildingId: b.id, noEquipment: !!b.noEquipment, name: b.name || '' })
+      });
+    } catch (e) {
+      console.warn('No se pudo persistir la marca sin equipos:', e);
+    }
   },
 
   /** Potencial rápido: conteo real si hay círculos; si no, rango por huella (mismo criterio proxy del Radar). */
@@ -902,7 +936,9 @@ const HVACApp = {
    * como leads procesables; el dinero sigue habilitado solo por N0/N1.
    */
   renderGlobalStats() {
-    const list = (this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE);
+    const showNoEq = this._showNoEquipment();
+    const list = (this.allBuildings.length > 0 ? this.allBuildings : SOMERSET_BUILDINGS_DATABASE)
+      .filter(b => showNoEq || !b.noEquipment);
     let totalRTUs = 0;
     let verifiedTonsMin = 0;
     let verifiedTonsMax = 0;
@@ -935,6 +971,7 @@ const HVACApp = {
     });
     const statsContainer = document.getElementById("headerStatsBar");
     if (!statsContainer) return;
+    const noEqCount = (this.allBuildings || []).filter(b => b.noEquipment).length;
 
     const capHdr = moneyUnits > 0
       ? `${Math.round(verifiedTonsMin)}–${Math.round(verifiedTonsMax)} TR (N0/N1)`
@@ -962,6 +999,10 @@ const HVACApp = {
         <div class="flex items-center gap-1.5 hidden xl:flex">
           <span class="text-slate-400">3/3 listos:</span>
           <span class="font-bold text-emerald-300 font-mono bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-700/40">${processedBuildings}</span>
+        </div>
+        <div class="flex items-center gap-1.5 hidden lg:flex">
+          <span class="text-slate-400">Sin equipos:</span>
+          <span class="font-bold text-slate-400 font-mono bg-slate-800/70 px-2 py-0.5 rounded border border-slate-700">${noEqCount}</span>
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-slate-400">Capacidad:</span>
@@ -1016,12 +1057,14 @@ const HVACApp = {
       const approvedN = this._workflowApprovedCount(b);
       const potential = this._potentialUnits(b);
 
-      const statusLabel = b.processed
-        ? '✅ Procesado (3/3)'
-        : (b.workflowStatus === 'in_progress'
-          ? `🔧 En trabajo (${approvedN}/3)`
-          : (isCounted ? `✅ Conteo listo (${readyCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar'))));
-      const statusCls = b.processed ? 'text-emerald-300' : (b.workflowStatus === 'in_progress' ? 'text-amber-300' : (isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400'))));
+      const statusLabel = b.noEquipment
+        ? '🚫 Sin equipos'
+        : (b.processed
+          ? '✅ Procesado (3/3)'
+          : (b.workflowStatus === 'in_progress'
+            ? `🔧 En trabajo (${approvedN}/3)`
+            : (isCounted ? `✅ Conteo listo (${readyCount})` : (isSaved ? `💾 Guardado (${confCount}✓)` : (isScanned ? '🔍 Escaneado' : '🆕 Sin Revisar')))));
+      const statusCls = b.noEquipment ? 'text-slate-500' : (b.processed ? 'text-emerald-300' : (b.workflowStatus === 'in_progress' ? 'text-amber-300' : (isCounted ? 'text-emerald-300' : (isSaved ? 'text-emerald-400' : (isScanned ? 'text-cyan-400' : 'text-amber-400')))));
 
       return `
         <div class="building-card ${activeId === b.id ? 'active' : ''}" id="card-${b.id}" data-idx="${idx}">
@@ -1817,6 +1860,9 @@ const HVACApp = {
     const snapBadge = evSnap
       ? `<span class="text-[10px] px-2 py-0.5 rounded bg-sky-950/60 text-sky-300 border border-sky-600/40 font-mono font-semibold" title="Snapshot trazable: ${evSnap.tileSource || 'Satélite Z21'} • PIN ${evSnap.pamsPin || 'N/D'} • Hash ${evSnap.roofPolygonHash || ''}">🛡️ Evidencia #${(evSnap.roofPolygonHash || 'Z21').slice(0, 6)}</span>`
       : '';
+    const noEquipBadge = b.noEquipment
+      ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-700/70 text-slate-300 border border-slate-500/50 font-bold" title="Marcado sin equipos: no aparece en cola, trabajo ni estadísticas">🚫 Sin equipos</span>`
+      : '';
     const holdoutIdsList = ((this.activeStats && this.activeStats.recognitionMetrics && this.activeStats.recognitionMetrics.holdout && this.activeStats.recognitionMetrics.holdout.buildingIds) || []);
     const isHoldoutB = !!b.isHoldout || holdoutIdsList.includes(b.id);
     const holdoutBtnCls = isHoldoutB
@@ -1859,6 +1905,7 @@ const HVACApp = {
             ${dsmBadge}
             ${imgBadge}
             ${snapBadge}
+            ${noEquipBadge}
           </div>
           <button onclick="HVACMapManager.openGoogle3DView()" class="text-xs bg-slate-800 hover:bg-slate-700 text-cyan-400 font-semibold px-2.5 py-1 rounded border border-slate-700 flex items-center gap-1 transition-colors">
             <span>🛰️</span>
@@ -1884,6 +1931,10 @@ const HVACApp = {
         <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' : 'bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 border-cyan-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
           <span>${b.countConfirmed ? '✔' : '✅'}</span>
           <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${drawerCircleCount})`}</span>
+        </button>
+        <button id="btnNoEquipment" onclick="HVACApp.toggleNoEquipmentFlag()" class="w-full mt-1.5 min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.noEquipment ? 'bg-slate-700/70 hover:bg-slate-600/70 text-slate-200 border-slate-500/50' : 'bg-slate-900/70 hover:bg-slate-800 text-slate-300 border-slate-700'}" title="Marca este inmueble como sin equipos: sale de la cola, de Mis estudios y de las estadísticas. Se puede deshacer. Si hay círculos verdes en la azotea, bórralos primero.">
+          <span>${b.noEquipment ? '↩️' : '🚫'}</span>
+          <span id="btnNoEquipmentLabel">${b.noEquipment ? 'Quitar marca · volver a la cola' : `Marcar sin equipos · ocultar del trabajo${drawerCircleCount ? ` (${drawerCircleCount} círculos: bórralos antes)` : ''}`}</span>
         </button>
         ${superConsBanner}
         <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
@@ -2589,11 +2640,17 @@ const HVACApp = {
     const rawQuery = queryText !== null ? queryText : (searchEl ? searchEl.value : "");
     const query = String(rawQuery || "").toLowerCase().trim();
     const cat = this.activeFilter;
+    // Los marcados «sin equipos» no estorban: quedan fuera de Todos/etapas y del mapa,
+    // salvo que se abra su categoría o se active el interruptor «Ver sin equipos».
+    const showNoEq = this._showNoEquipment() || cat === "noequipment";
 
     this.filteredBuildings = this.allBuildings.filter(b => {
+      if (b.noEquipment && !showNoEq) return false;
       let catOk = (cat === "all");
       if (!catOk) {
-        if (cat === "unreviewed") {
+        if (cat === "noequipment") {
+          catOk = !!b.noEquipment;
+        } else if (cat === "unreviewed") {
           catOk = !b.auditStatus || b.auditStatus === 'unreviewed';
         } else if (cat === "saved") {
           catOk = b.auditStatus === 'saved';
@@ -2669,7 +2726,9 @@ const HVACApp = {
   renderWorkPanel() {
     const host = document.getElementById("workPanelList");
     if (!host) return;
-    const list = (this.allBuildings || []);
+    const allList = (this.allBuildings || []);
+    // «Sin equipos» tiene su propia categoría: nunca se mezcla con cola, trabajo ni procesados.
+    const list = allList.filter(b => !b.noEquipment);
     const keyOf = b => String(b.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
     const counts = {};
     list.forEach(b => { const k = keyOf(b); counts[k] = (counts[k] || 0) + 1; });
@@ -2680,6 +2739,7 @@ const HVACApp = {
       return flags.length ? `<span class="text-[8px] text-amber-400">${flags.join(' ')}</span>` : '';
     };
     const recent = (x, y) => Number(y.processedAt || y.updatedAt || y.countConfirmedAt || 0) - Number(x.processedAt || x.updatedAt || x.countConfirmedAt || 0);
+    const noEquip = allList.filter(b => b.noEquipment).sort(recent);
     const byPotential = (x, y) => this._potentialUnits(y).mid - this._potentialUnits(x).mid;
     const processed = list.filter(b => b.processed).sort(recent);
     const working = list.filter(b => b.workflowStatus === 'in_progress' && !b.processed).sort(recent);
@@ -2717,6 +2777,11 @@ const HVACApp = {
           ? processed.slice(0, 30).map(b => row(b, `3/3 · ${dateOf(b)} · ${this._potentialUnits(b).basis}`)).join('')
           : '<div class="text-[9px] text-slate-500">Aún no hay edificios con los 3 checks aprobados.</div>'}</div>
       </div>
+      ${noEquip.length ? `
+      <div>
+        <div class="text-[9px] font-bold text-slate-400 mb-1">🚫 Sin equipos (${noEquip.length}) · fuera de cola y estadísticas</div>
+        <div class="space-y-1">${noEquip.slice(0, 30).map(b => row(b, `sin RTUs · ${dateOf(b)} · abre para quitar la marca`)).join('')}</div>
+      </div>` : ''}
     `;
   },
 
@@ -3028,6 +3093,14 @@ const HVACApp = {
       sortSel.addEventListener("change", () => {
         this.activeSort = sortSel.value;
         this.applyFilters();
+      });
+    }
+
+    const noEqToggle = document.getElementById("showNoEquipmentToggle");
+    if (noEqToggle) {
+      noEqToggle.addEventListener("change", () => {
+        this.applyFilters();
+        this.renderGlobalStats();
       });
     }
 

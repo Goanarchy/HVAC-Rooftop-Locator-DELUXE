@@ -56,7 +56,7 @@ except Exception:
     _TILE_HTTP_POOL = None
 
 APP_NAME = "HVAC Rooftop Locator DELUXE"
-APP_VERSION = "1.5.6-demo-leads"
+APP_VERSION = "1.5.7-no-equipment"
 PORT = int(os.environ.get("PORT", 8089))
 BIND_HOST = os.environ.get("HOST", "0.0.0.0")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -12735,6 +12735,46 @@ class HVACServerHandler(http.server.SimpleHTTPRequestHandler):
                 with _MEMORY_LOCK:
                     h_cnt = len(HOLDOUT_CENSUS.get("buildings") or {})
                 self._send_json(200, {"status": "success", "buildingId": bid, "isHoldout": want_on, "holdoutCount": h_cnt})
+            except Exception as e:
+                self._send_json(400, {"status": "error", "message": str(e)})
+            return
+
+        if parsed.path == "/api/set-no-equipment":
+            # Marca comercial «sin equipos»: solo visibilidad/flujo. No entrena IA,
+            # no toca holdout, no calcula dinero ni modifica el conteo de círculos.
+            try:
+                bid = str(body.get("buildingId") or "").strip()
+                if not bid:
+                    raise ValueError("buildingId requerido")
+                if "noEquipment" not in body:
+                    raise ValueError("noEquipment requerido")
+                want_no_equip = bool(body.get("noEquipment"))
+                with _MEMORY_LOCK:
+                    prev = SAVED_AUDITS.get(bid)
+                    if isinstance(prev, dict):
+                        rec = dict(prev)
+                    else:
+                        rec = {
+                            "buildingId": bid,
+                            "name": str(body.get("name") or "")[:200],
+                            "osm_id": body.get("osm_id"),
+                            "coordinates": body.get("coordinates") or {},
+                            "auditStatus": "unreviewed",
+                            "confirmedUnits": [],
+                        }
+                    rec["noEquipment"] = want_no_equip
+                    rec["updatedAt"] = int(time.time())
+                    SAVED_AUDITS[bid] = rec
+                    aud_c = len(SAVED_AUDITS)
+                save_saved_audits()
+                self._send_json(200, {
+                    "status": "success",
+                    "buildingId": bid,
+                    "noEquipment": want_no_equip,
+                    "savedAuditsCount": aud_c,
+                    "trainedSamplesAdded": 0,
+                    "estimatedCostUsd": 0,
+                })
             except Exception as e:
                 self._send_json(400, {"status": "error", "message": str(e)})
             return
