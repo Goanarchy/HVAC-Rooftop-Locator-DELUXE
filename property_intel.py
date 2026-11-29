@@ -22,6 +22,21 @@ _FOOTPRINT_CACHE = OrderedDict()
 _LOOKUP_DEEP_CACHE = OrderedDict()
 _GROUNDING_CACHE = OrderedDict()
 
+# Single-flight: varias consultas idénticas en paralelo comparten una sola llamada de red.
+_PARCEL_DL_LOCKS_GUARD = threading.Lock()
+_PARCEL_DL_LOCKS = {}
+_FOOTPRINT_DL_LOCKS_GUARD = threading.Lock()
+_FOOTPRINT_DL_LOCKS = {}
+
+
+def _get_keyed_lock(guard, store, key):
+    with guard:
+        lock = store.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            store[key] = lock
+        return lock
+
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
@@ -342,7 +357,7 @@ def _write_disk_cache(path, ver, payload, is_neg=False):
         pass
 
 
-def fetch_nj_parcel(lat, lon, cache_dir=None):
+def _fetch_nj_parcel_uncached(lat, lon, cache_dir=None):
     """Consulta polígono predial y atributos MOD-IV con outFields=* y whitelist de campos reales (PAMS_PIN como clave primaria)."""
     key = f"{round(float(lat), 4)}_{round(float(lon), 4)}"
     now = time.time()
@@ -476,7 +491,38 @@ def fetch_nj_parcel(lat, lon, cache_dir=None):
     return None
 
 
-def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache_dir=None):
+def fetch_nj_parcel(lat, lon, cache_dir=None):
+    """Single-flight por coordenada: un solo request en red aunque varios workers pidan el mismo predio."""
+    key = f"{round(float(lat), 4)}_{round(float(lon), 4)}"
+    now = time.time()
+    with _INTEL_LOCK:
+        entry = _PARCEL_CACHE.get(key)
+        if entry is not None:
+            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                _PARCEL_CACHE.move_to_end(key)
+                if entry.get("_neg"):
+                    _INTEL_METRICS["parcelNegativeHits"] += 1
+                    return None
+                _INTEL_METRICS["parcelCacheHits"] += 1
+                return dict(entry["payload"])
+
+    with _get_keyed_lock(_PARCEL_DL_LOCKS_GUARD, _PARCEL_DL_LOCKS, key):
+        with _INTEL_LOCK:
+            entry = _PARCEL_CACHE.get(key)
+            if entry is not None:
+                ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+                if (time.time() - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                    _PARCEL_CACHE.move_to_end(key)
+                    if entry.get("_neg"):
+                        _INTEL_METRICS["parcelNegativeHits"] += 1
+                        return None
+                    _INTEL_METRICS["parcelCacheHits"] += 1
+                    return dict(entry["payload"])
+        return _fetch_nj_parcel_uncached(lat, lon, cache_dir=cache_dir)
+
+
+def _fetch_somerset_footprints_for_bbox_uncached(min_lat, min_lon, max_lat, max_lon, cache_dir=None):
     """Consulta siluetas oficiales CAD de edificios del Condado de Somerset (TTL 30 días + caché negativa)."""
     bk = f"{round(min_lat, 4)}_{round(min_lon, 4)}_{round(max_lat, 4)}_{round(max_lon, 4)}"
     now = time.time()
@@ -538,6 +584,31 @@ def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache
     except Exception as exc:
         _intel_record_call("somerset_cad", ok=False, err_msg=str(exc))
         return []
+
+
+def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache_dir=None):
+    """Single-flight por bbox: un solo request CAD aunque varios workers pidan la misma ventana."""
+    bk = f"{round(min_lat, 4)}_{round(min_lon, 4)}_{round(max_lat, 4)}_{round(max_lon, 4)}"
+    now = time.time()
+    with _INTEL_LOCK:
+        entry = _FOOTPRINT_CACHE.get(bk)
+        if entry is not None:
+            ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+            if (now - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                _FOOTPRINT_CACHE.move_to_end(bk)
+                _INTEL_METRICS["footprintCacheHits"] += 1
+                return list(entry.get("payload") or [])
+
+    with _get_keyed_lock(_FOOTPRINT_DL_LOCKS_GUARD, _FOOTPRINT_DL_LOCKS, bk):
+        with _INTEL_LOCK:
+            entry = _FOOTPRINT_CACHE.get(bk)
+            if entry is not None:
+                ttl_lim = _TTL_NEGATIVE_SEC if entry.get("_neg") else _TTL_PARCEL_SEC
+                if (time.time() - float(entry.get("_ts") or 0.0)) < ttl_lim:
+                    _FOOTPRINT_CACHE.move_to_end(bk)
+                    _INTEL_METRICS["footprintCacheHits"] += 1
+                    return list(entry.get("payload") or [])
+        return _fetch_somerset_footprints_for_bbox_uncached(min_lat, min_lon, max_lat, max_lon, cache_dir=cache_dir)
 
 
 def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
