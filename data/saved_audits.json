@@ -73695,5 +73695,15 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796252609
+  },
+  "osm-253413492": {
+    "buildingId": "osm-253413492",
+    "name": "Edificio Comercial #253413492",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796252632
   }
 }
