@@ -73658,6 +73658,11 @@
       "clientSummary": "",
       "updatedAt": 1796251939
     },
-    "updatedAt": 1796251939
+    "updatedAt": 1796251948,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796251948,
+    "confirmedCount": 8,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 8 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   }
 }
