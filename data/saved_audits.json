@@ -73444,5 +73444,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1795925391
+  },
+  "osm-460182330": {
+    "buildingId": "osm-460182330",
+    "name": "Edificio (665 Howard Avenue)",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796247051
   }
 }
