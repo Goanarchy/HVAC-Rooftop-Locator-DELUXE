@@ -73552,5 +73552,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796251503
+  },
+  "osm-995762460": {
+    "buildingId": "osm-995762460",
+    "name": "Edificio Comercial #995762460",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796251515
   }
 }
