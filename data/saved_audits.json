@@ -73494,5 +73494,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796247120
+  },
+  "osm-352427234": {
+    "buildingId": "osm-352427234",
+    "name": "Edificio Comercial #352427234",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796247212
   }
 }
