@@ -73664,5 +73664,36 @@
     "confirmedCount": 8,
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 8 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+  },
+  "osm-241406787": {
+    "buildingId": "osm-241406787",
+    "osm_id": 241406787,
+    "name": "Duke Road",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.557419,
+      "lon": -74.47737
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796252609,
+    "confirmedCount": 22,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796252609
   }
 }
