@@ -10551,7 +10551,12 @@
         "Nominatim"
       ],
       "streetPhotosCount": 0,
-      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.546485,-74.482366"
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.546485,-74.482366",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "30 Knightsbridge Road",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -11029,7 +11034,39 @@
     ],
     "trainingMarkers": [],
     "auditStatus": "saved",
-    "updatedAt": 1795761566
+    "updatedAt": 1796247607,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796247607,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.546485,-74.482366&layer=c&cbll=40.546485,-74.482366"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 10 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T06:39:26Z \u00b7 Capacidad: \u2265165\u2013185 TR (10 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796247607
+    }
   },
   "osm-204460789": {
     "buildingId": "osm-204460789",
