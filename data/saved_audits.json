@@ -73572,5 +73572,25 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796251722
+  },
+  "osm-1387892181": {
+    "buildingId": "osm-1387892181",
+    "name": "Edificio Comercial #1387892181",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796251731
+  },
+  "osm-149698015": {
+    "buildingId": "osm-149698015",
+    "name": "Edificio Comercial #149698015",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796251738
   }
 }
