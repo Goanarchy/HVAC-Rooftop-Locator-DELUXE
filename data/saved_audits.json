@@ -73562,5 +73562,15 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796251515
+  },
+  "osm-460182320": {
+    "buildingId": "osm-460182320",
+    "name": "Edificio (800 Cottontail Lane)",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796251722
   }
 }
