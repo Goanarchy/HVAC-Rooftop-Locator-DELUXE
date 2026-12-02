@@ -73592,5 +73592,72 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796251738
+  },
+  "osm-241406784": {
+    "buildingId": "osm-241406784",
+    "osm_id": 241406784,
+    "name": "Freeway Drive",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.558364,
+      "lon": -74.477342
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "Pendiente de escaneo completo",
+      "email": "Pendiente de escaneo completo",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "Somerset Corridor",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796251939,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.558364,-74.477342&layer=c&cbll=40.558364,-74.477342"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 0 \u00b7 Evidencia: N/D \u00b7 sin fecha \u00b7 Capacidad: Sin medir (proxy)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796251939
+    },
+    "updatedAt": 1796251939
   }
 }
