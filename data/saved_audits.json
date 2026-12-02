@@ -73705,5 +73705,36 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796252632
+  },
+  "osm-204460853": {
+    "buildingId": "osm-204460853",
+    "osm_id": 204460853,
+    "name": "Chanel",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.550397,
+      "lon": -74.483021
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796253913,
+    "confirmedCount": 1,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 1 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796253913
   }
 }
