@@ -67189,7 +67189,8 @@
     "countConfirmedAt": 1795924018,
     "confirmedCount": 2,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 2 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "countNote": "Conteo autom\u00e1tico: 2 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "trainingMarkers": []
   },
   "osm-1572100942": {
     "buildingId": "osm-1572100942",
