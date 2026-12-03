@@ -73736,5 +73736,77 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 1 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796253913
+  },
+  "osm-7208969": {
+    "buildingId": "osm-7208969",
+    "osm_id": 7208969,
+    "name": "Vacant Land",
+    "address": "500 Elizabeth Avenue",
+    "coordinates": {
+      "lat": 40.520034,
+      "lon": -74.5516
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "Pendiente de escaneo completo",
+      "email": "Pendiente de escaneo completo",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "500 Elizabeth Avenue",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796259950,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.520034,-74.5516&layer=c&cbll=40.520034,-74.5516"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 0 \u00b7 Evidencia: N/D \u00b7 sin fecha \u00b7 Capacidad: Sin medir (proxy)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796259950
+    },
+    "updatedAt": 1796259952,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796259952,
+    "confirmedCount": 19,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 19 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   }
 }
