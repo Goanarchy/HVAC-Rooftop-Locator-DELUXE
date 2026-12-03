@@ -73840,5 +73840,36 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 13 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796260086
+  },
+  "osm-998933837": {
+    "buildingId": "osm-998933837",
+    "osm_id": 998933837,
+    "name": "Schoolhouse Road",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.527975,
+      "lon": -74.556274
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796338674,
+    "confirmedCount": 6,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 6 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796338674
   }
 }
