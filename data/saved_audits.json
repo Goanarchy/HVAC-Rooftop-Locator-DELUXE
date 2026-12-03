@@ -73808,5 +73808,36 @@
     "confirmedCount": 19,
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 19 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+  },
+  "osm-204460742": {
+    "buildingId": "osm-204460742",
+    "osm_id": 204460742,
+    "name": "CBRE",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.546812,
+      "lon": -74.489006
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796260086,
+    "confirmedCount": 13,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 13 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796260086
   }
 }
