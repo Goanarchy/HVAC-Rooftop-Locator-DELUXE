@@ -73871,5 +73871,36 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 6 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796338674
+  },
+  "osm-540591829": {
+    "buildingId": "osm-540591829",
+    "osm_id": 540591829,
+    "name": "Pierce Street",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.528352,
+      "lon": -74.522403
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796339027,
+    "confirmedCount": 40,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 40 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796339027
   }
 }
