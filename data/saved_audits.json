@@ -15917,7 +15917,7 @@
     ],
     "trainingMarkers": [],
     "auditStatus": "saved",
-    "updatedAt": 1796372143,
+    "updatedAt": 1796372268,
     "countConfirmed": true,
     "countConfirmedAt": 1796372052,
     "confirmedCount": 35,
@@ -15925,8 +15925,8 @@
     "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "workflowChecks": {
       "count": {
-        "approved": false,
-        "approvedAt": null,
+        "approved": true,
+        "approvedAt": 1796372268,
         "source": "manual",
         "note": ""
       },
@@ -15947,6 +15947,13 @@
     "photoEvidence": {
       "photos": [],
       "streetViewUrl": "https://www.google.com/maps?q=40.539603,-74.56162&layer=c&cbll=40.539603,-74.56162"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796372268
     }
   },
   "osm-998943804": {
