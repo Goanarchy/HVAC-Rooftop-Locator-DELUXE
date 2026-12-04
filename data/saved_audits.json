@@ -92521,7 +92521,7 @@
           "value": "120 Cedar Grove La",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -92535,61 +92535,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 100
@@ -92598,7 +92598,7 @@
           "value": "Audiology Services Company Usa, Llc",
           "source": "OSM Building",
           "url": "https://www.openstreetmap.org/",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "ODbL 1.0 (Share-Alike)",
           "authorityRank": 62,
           "rank": 62,
@@ -92611,7 +92611,7 @@
               "source": "OSM Building",
               "url": "https://www.openstreetmap.org/",
               "reason": "valor_base",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 62
@@ -92620,7 +92620,7 @@
           "value": "1808_424.10_302",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -92633,61 +92633,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 100
@@ -92696,7 +92696,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -92708,49 +92708,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 0
@@ -92759,7 +92759,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -92771,49 +92771,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 0
@@ -92822,7 +92822,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -92834,49 +92834,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 0
@@ -92885,7 +92885,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -92897,49 +92897,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 0
@@ -92948,7 +92948,7 @@
           "value": "Audiology Services Company Usa, Llc",
           "source": "Overpass POIs",
           "url": "https://overpass-api.de/api/interpreter",
-          "fetchedAtIso": "2026-12-04T21:14:18Z",
+          "fetchedAtIso": "2026-12-04T21:16:21Z",
           "license": "ODbL 1.0 (Share-Alike)",
           "authorityRank": 60,
           "rank": 60,
@@ -92961,49 +92961,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 60
@@ -93012,7 +93012,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-04T21:14:17Z",
+          "fetchedAtIso": "2026-12-04T21:16:20Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -93024,49 +93024,49 @@
               "source": "Web Oficial",
               "url": "https://schema.org/WebSite",
               "reason": "sin_website_para_scrape",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "sin_website",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-04T21:14:17Z"
+              "at": "2026-12-04T21:16:20Z"
             }
           ],
           "fieldConfidence": 0
@@ -93154,8 +93154,8 @@
           "attribution": "\u00a9 OpenStreetMap contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "Nominatim",
@@ -93163,8 +93163,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "Overpass POIs (Multi-Inquilino)",
@@ -93172,8 +93172,8 @@
           "attribution": "Overpass POIs (Multi-Inquilino)",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "KartaView Street",
@@ -93181,8 +93181,8 @@
           "attribution": "KartaView Contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "Visi\u00f3n R\u00f3tulos Calle",
@@ -93190,8 +93190,8 @@
           "attribution": "Visi\u00f3n R\u00f3tulos Calle",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "NJOGIS Catastro MOD-IV",
@@ -93199,8 +93199,8 @@
           "attribution": "NJ Office of GIS (MOD-IV)",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "US Census",
@@ -93208,8 +93208,8 @@
           "attribution": "U.S. Census Bureau",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "Wikimedia / Web Fotos",
@@ -93217,8 +93217,8 @@
           "attribution": "Wikimedia Commons",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         },
         {
           "source": "NJParcels Clerk/Tax",
@@ -93226,8 +93226,8 @@
           "attribution": "NJParcels Public Index",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796418850,
-          "fetchedAtIso": "2026-12-04T21:14:10Z"
+          "fetchedAt": 1796418962,
+          "fetchedAtIso": "2026-12-04T21:16:02Z"
         }
       ],
       "canonicalAddress": "120 Cedar Grove Ln"
@@ -97377,7 +97377,7 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796418858,
+    "updatedAt": 1796418981,
     "countConfirmed": true,
     "countConfirmedAt": 1796418820,
     "confirmedCount": 42,
