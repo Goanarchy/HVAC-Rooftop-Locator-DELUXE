@@ -73467,7 +73467,8 @@
       "clientSummary": "",
       "updatedAt": 1796246864
     },
-    "updatedAt": 1796246864
+    "updatedAt": 1796246864,
+    "trainingMarkers": []
   },
   "osm-460182331": {
     "buildingId": "osm-460182331",
