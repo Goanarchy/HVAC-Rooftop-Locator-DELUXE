@@ -77818,7 +77818,7 @@
     "buildingId": "osm-241406784",
     "osm_id": 241406784,
     "name": "Freeway Drive",
-    "address": "Somerset Corridor",
+    "address": "601 Randolph Road",
     "coordinates": {
       "lat": 40.558364,
       "lon": -74.477342
@@ -77826,13 +77826,13 @@
     "confirmedUnits": [],
     "pendingUnits": [],
     "contact": {
-      "phone": "Pendiente de escaneo completo",
-      "email": "Pendiente de escaneo completo",
+      "phone": "",
+      "email": "",
       "website": "",
       "ownerName": "",
-      "operator": "",
+      "operator": "Arevon Energy, Inc.",
       "decisionMakers": "",
-      "address": "Somerset Corridor",
+      "address": "601 Randolph Road",
       "notes": ""
     },
     "contactVerification": {
@@ -77855,8 +77855,8 @@
         "note": ""
       },
       "contact": {
-        "approved": false,
-        "approvedAt": null,
+        "approved": true,
+        "approvedAt": 1796372794,
         "source": "manual",
         "note": ""
       },
@@ -77870,16 +77870,16 @@
     "workflowStatus": "in_progress",
     "photoEvidence": {
       "photos": [],
-      "streetViewUrl": "https://www.google.com/maps?q=40.558364,-74.477342&layer=c&cbll=40.558364,-74.477342"
+      "streetViewUrl": "https://www.google.com/maps?q=40.539603,-74.56162&layer=c&cbll=40.539603,-74.56162"
     },
     "commercialDossier": {
       "dataOrigin": "app",
       "appNotes": "Conteo c\u00edrculos: 0 \u00b7 Evidencia: N/D \u00b7 sin fecha \u00b7 Capacidad: Sin medir (proxy)",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1796251939
+      "updatedAt": 1796372794
     },
-    "updatedAt": 1796251948,
+    "updatedAt": 1796372794,
     "countConfirmed": true,
     "countConfirmedAt": 1796251948,
     "confirmedCount": 8,
