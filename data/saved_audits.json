@@ -82432,8 +82432,8 @@
       "emailProvider": "Google Workspace",
       "canonicalAddress": "101 Mettlers Rd",
       "ownerFacilitiesIntel": {
-        "searchedAt": 1796420993,
-        "searchedAtIso": "2026-12-04T21:49:53Z",
+        "searchedAt": 1796421023,
+        "searchedAtIso": "2026-12-04T21:50:23Z",
         "query": "\"Central Jersey College Prep Charter School\" Franklin Township NJ facilities maintenance manager OR owner",
         "googleSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Franklin%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
         "statusLight": "green",
@@ -82541,6 +82541,8 @@
         ],
         "sourcesUsed": [
           "DuckDuckGo / Infobox",
+          "Nominatim",
+          "Overpass POIs",
           "NJOGIS Catastro MOD-IV",
           "US Census",
           "Wikimedia / Web Fotos",
@@ -86038,7 +86040,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796420993,
+    "updatedAt": 1796421023,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
