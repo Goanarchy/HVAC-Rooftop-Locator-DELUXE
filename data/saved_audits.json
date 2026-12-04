@@ -81371,11 +81371,11 @@
       ]
     ],
     "contact": {
-      "phone": "Pendiente de escaneo",
-      "altPhone": "N/D",
-      "email": "Pendiente de escaneo",
+      "phone": "",
+      "altPhone": "",
+      "email": "",
       "website": "",
-      "propertyManager": "Administrador / Due\u00f1o (Por consultar)",
+      "propertyManager": "Propiedad Identificada en Mapa",
       "decisionMakerTitle": "Operaciones / Mantenimiento",
       "leasingCompany": "Propiedad Identificada en Mapa",
       "sources": [
@@ -81383,8 +81383,8 @@
         "Overpass POIs"
       ],
       "ownerName": "",
-      "operator": "",
-      "decisionMakers": "",
+      "operator": "Propiedad Identificada en Mapa",
+      "decisionMakers": [],
       "address": "101 METTLERS LA",
       "notes": "",
       "parcel": {
@@ -81470,7 +81470,210 @@
         "needsHumanReview": false,
         "warnings": []
       },
-      "fieldProvenance": {}
+      "fieldProvenance": {
+        "pamsPin": {
+          "value": "1808_511_1.02",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "address": {
+          "value": "Coordenadas 40.51384, -74.56631",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "phone": {
+          "value": "Pendiente de escaneo",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "email": {
+          "value": "Pendiente de escaneo",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T02:48:29Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-12-04T02:48:29Z"
+            }
+          ]
+        }
+      },
+      "outreachContacts": [],
+      "streetSignage": [],
+      "curatedDossier": {
+        "curatedAt": 1796410362,
+        "curatedAtIso": "2026-12-04T18:52:42Z",
+        "readinessPct": 60,
+        "noiseRemoved": 4,
+        "totalCatalogedItems": 3,
+        "categoryLights": {
+          "cadastralCorp": "green",
+          "peopleDirectory": "amber",
+          "channels": "red",
+          "occupancy": "green",
+          "visual": "amber"
+        },
+        "cadastralCorp": {
+          "pamsPin": "1808_511_1.02",
+          "blockLot": "Blk 511 / Lot 1.02",
+          "propClass": "Industrial",
+          "zoning": "",
+          "netValue": 15800000,
+          "impValue": 11420000,
+          "landValue": 4380000,
+          "annualTax": 287244,
+          "calcAcre": 29.283,
+          "yrBuilt": null,
+          "deedRef": "Book 06835 / P\u00e1g 00212",
+          "lastSale": "$3,400,000 (151030)",
+          "mailAddress": "",
+          "utilityProvider": "",
+          "censusTract": "",
+          "corporateRegistries": []
+        },
+        "peopleCatalog": [
+          {
+            "name": "Propiedad Identificada en Mapa",
+            "title": "Empresa / Real Estate / Operador",
+            "category": "Operador / Gesti\u00f3n",
+            "source": "Directorio / Web",
+            "email": "",
+            "phone": "",
+            "verified": false
+          }
+        ],
+        "channels": {
+          "phone": "",
+          "altPhone": "",
+          "email": "",
+          "website": "",
+          "websiteScope": "",
+          "emailProvider": "",
+          "registrantOrg": "",
+          "domainMatch": false,
+          "mxVerified": false,
+          "linkedinCompanyUrl": "",
+          "linkedinSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51383840863442,-74.5663058012724"
+        },
+        "occupancyMedia": {
+          "primaryTenant": "Central Jersey College Prep Charter School",
+          "multiTenantNeedsReview": false,
+          "tenants": [
+            "Central Jersey College Prep Charter School"
+          ],
+          "streetSignage": [],
+          "openingHours": "",
+          "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.514205,-74.567722&heading=108.8&pitch=4&fov=85",
+          "photosCount": 0,
+          "photosCatalog": []
+        },
+        "conflicts": [],
+        "sources": [
+          "Nominatim",
+          "Overpass POIs"
+        ]
+      }
     },
     "contactVerification": {
       "tier": "unverified",
@@ -84959,7 +85162,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796410317,
+    "updatedAt": 1796410362,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
@@ -84973,10 +85176,10 @@
         "note": ""
       },
       "contact": {
-        "approved": false,
-        "approvedAt": null,
-        "source": "manual",
-        "note": ""
+        "approved": true,
+        "approvedAt": 1796410362,
+        "source": "curated_dossier",
+        "note": "Datos depurados y catalogados (3 \u00edtems \u00b7 60%)"
       },
       "photos": {
         "approved": false,
