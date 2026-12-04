@@ -77849,8 +77849,8 @@
     "_workflowOnly": true,
     "workflowChecks": {
       "count": {
-        "approved": true,
-        "approvedAt": 1796251939,
+        "approved": false,
+        "approvedAt": null,
         "source": "manual",
         "note": ""
       },
@@ -77877,9 +77877,9 @@
       "appNotes": "Conteo c\u00edrculos: 0 \u00b7 Evidencia: N/D \u00b7 sin fecha \u00b7 Capacidad: Sin medir (proxy)",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1796372794
+      "updatedAt": 1796372801
     },
-    "updatedAt": 1796372794,
+    "updatedAt": 1796372801,
     "countConfirmed": true,
     "countConfirmedAt": 1796251948,
     "confirmedCount": 8,
