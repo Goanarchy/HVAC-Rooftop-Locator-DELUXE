@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "buildings": {},
+  "settings": {
+    "matchRadiusFt": 15.0,
+    "minBuildingsForMetrics": 10,
+    "minReviews": 2,
+    "precisionTargetPct": 85.0,
+    "recallTargetPct": 85.0
+  },
+  "lastBenchmark": null,
+  "canaryHistory": [
+    {
+      "evaluatedAt": 1795899905,
+      "generation": 286,
+      "evaluatedBuildings": 0,
+      "precisionPct": 0.0,
+      "recallPct": 0.0,
+      "f1Pct": null,
+      "passed": false
+    }
+  ],
+  "updatedAt": 1795902758
+}

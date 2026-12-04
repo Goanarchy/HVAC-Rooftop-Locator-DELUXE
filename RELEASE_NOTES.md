@@ -1,12 +1,102 @@
 # RELEASE_NOTES — HVAC Rooftop Locator DELUXE
 
-**Última actualización:** 2026-11-28 (`v1.5.10-unprocessed-stage`, etapas excluyentes y renombrado Sin Procesar)<br>
-**Versión:** `1.5.10-unprocessed-stage` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
+**Última actualización:** 2026-12-04 (`v1.5.14-repair`, Street View vial + Check 3 + Fuentes gratuitas + PDF Ejecutivo)<br>
+**Versión:** `1.5.14-repair` (Edición DELUXE — **BETA orientativa · 100% trazable / 0 invenciones**)<br>
 **Documentación técnica viva:** ver [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) para arquitectura, jerarquía de fuentes, contratos de API y reglas de no ruptura.
 
 ---
 
 ## Historial Cronológico de Cambios
+
+### [Street View Frontal sin Pantalla Negra + Requisito Check 3] (2026-12-04)
+- **Resolución vial real de Google Street View (`data/somerset_nj_roads.json`, `server.py`, `POST /api/street-view-link`, `js/app.js?v=3.45`, `js/lead_exporter.js?v=3.15`)**:
+  - Reemplazado el formato legado `?q=lat,lon&layer=c&cbll=lat,lon` sobre el centroide de techo por URLs oficiales **Maps URLs v1** (`map_action=pano&viewpoint=...&heading=...&pitch=4&fov=85`, o `&pano=...` con clave Google Maps) proyectadas sobre **6,474 tramos viales públicos NJOGIS** (`_ROADS_GRID`) con ángulo de cámara apuntando directo a la fachada, respaldado por OSRM/Nominatim e hidratado automáticamente en `/api/buildings`, `/api/saved-audits`, Dashboard e informes PDF.
+- **Revisión de Street View como requisito del Check 3 (`3 Street View`)**:
+  - Agregado botón **`🌐 Revisar Street View`** (`#btnOpenStreetView`) en el flujo derecho y en el Dashboard (`3 · Dirección, Street View y Fotos`), que registra `streetViewReviewed: true` al abrir Street View y habilita el aprobado del **Check 3** sin exigir 5 URLs manuales obligatorias.
+
+### [Curación de Inteligencia + Fuentes Oficiales Gratuitas + Informe PDF Ordenado por Etapas] (2026-12-04)
+- **Nuevas fuentes públicas gratuitas de alta precisión (`property_intel.py`, `server.py`)**:
+  - Integración paralela sin costo ni API keys de **CMS NPPES Registry (`npiregistry.cms.hhs.gov/api/?version=2.1`)**, **GLEIF Global LEI Registry (`api.gleif.org`)**, **ProPublica IRS 990 (`projects.propublica.org`)**, soporte opcional **Google Maps Places**, soporte directo de `wikidataQid` desde OSM/Nominatim/Overpass y rutas corporativas ampliadas en `_scrape_website_deep` (`/leadership`, `/management`, `/facilities`, `/properties`).
+  - Promoción inteligente de nombre comercial/empresa (`resolvedBusinessName`) para inmuebles genéricos `#...`, con guarda de distancia estricta (`<= 38m`) en Photon y filtro anti-carteles no comerciales (`AVAILABLE`, `FOR LEASE`, `FOR SALE`) en Street Vision.
+- **Pre-identificación automática en lote antes de trabajar los proyectos (`building_names_cache.json`, `run_bulk_preidentify_catalog`, `POST /api/preidentify-buildings`, `js/app.js?v=3.44`)**:
+  - Al iniciar el servidor (y mediante el botón **`🏷️ Identificar`** en la barra izquierda `#btnPreidentifyCatalog`), el catálogo hidrata auditorías previas, cachés locales, parcelas NJOGIS vía `esriGeometryMultipoint` (`80` edificios por petición) y registro federal CMS NPPES `NPI-2` (`08873`/`08880`/`08875`), filtrando notas fiscales (`In-Lieu Tax Payment`, `Vacant Land`) y promoviendo direcciones reales y empresas antes de abrir cada inmueble (reduciendo `#...` de `1,485` a `<100`, manteniendo re-promoción automática al nombre exacto de Google/Maps/POI al escanear).
+- **Pipeline de depuración y catalogación (`/api/clean-organize-intel` + `js/app.js?v=3.44`)**:
+  - Nuevo botón **`✨ Limpiar y Catalogar (Check 2)`** en `#buildingIntelModal` (y acceso rápido `✨ Catalogar` en el flujo frontal) que ejecuta 6 etapas trazables y **activa automáticamente el Check 2 (`workflowChecks.contact`)**. Corregido además el serializado `[object Object]` en `#wfDecision`.
+- **Informe PDF estructurado por 5 etapas (`generate_building_pdf_report`, `js/lead_exporter.js?v=3.14`)**:
+  - Portada ejecutiva con **Fecha visible destacada** (`04 dic 2026 · HH:MM`), **Etapa 1** con fotografía(s) exterior(es) del inmueble **al inicio del reporte** (priorizando fotos catalogadas/Street View y filtrando escaneos históricos de libros en Wikimedia), **Etapa 2** plano satelital anotado, **Etapa 3** inventario RTU, **Etapa 4** propiedad y contactos, **Etapa 5** checks y cierre, con márgenes uniformes (`0.62 in`, `CONTENT_W = 7.26 in`) y corrección de `ValueError: '.'` en `_pdf_unit_cap`.
+
+### [Optimización SOTA Precisión + CaptchaDB v1.5.14-repair] Reducción de Falsos Positivos, Roboflow Live & Captcha No Invasivo (2026-12-03)
+- **Mejoras implementadas**:
+  - **Integración real del banco Captcha en el consenso**: `active_learning_score(..., out_meta=None)` expone similitud positiva vs trampas (`pos_sim`, `neg_sim`, `best_neg_class`, `margin`, `proto_pos`, `proto_neg`) en telemetría VLM `CaptchaDB(...)`; `build_golden_fewshot_strip(..., query_cands=None)` envía las 4 trampas Captcha y 4 RTUs positivos más cercanos a la azotea actual; **Rol A** ahora recibe `include_golden_header=True` y Roles B/C reciben `cand_sheet_plain` sin cabecera duplicada.
+  - **Compuertas físicas y SOTA anti-FP (`server.py`)**: compuerta contrastiva **[SOTA-1]** (`captcha_trap_*`), consistencia de sombra direccional **[SOTA-2]** (`unraised_flat_feature`), persistencia multi-fecha pre-consenso **[SOTA-3]** (Esri Z19 + NJGIN 2020 + Wayback), telemetría `LiDAR3D=Low1mGrid` neutral cuando `<1.0 ft` (evita rechazar equipos reales por suavizado 1m), cierre de fuga en candidatos excedentes (`ai_batch` a `50` + filtro cuando `super_decisions` evalúa el lote), y umbrales estrictos en `single_unopposed_yes` / `single_no_overruled_by_strong_local` / rescate de dudas.
+  - **Roboflow + Moondream activos**: `_ROBOFLOW_DEAD_SLUGS` evita reintentos `404` sobre `rooftop-hvac-mvp/1` saltando directo a `hvac-detection/1`, con barrido por cuadrantes en azoteas `>900 px`.
+  - **Dashboard de Inteligencia del Inmueble (`#buildingIntelModal`) + Panel Derecho Dinámico (`js/app.js?v=3.40`, `index.html`)**: movidos al Dashboard `#buildingIntelModal` todos los datos de fuentes externas y los formularios editables `2 · Contactos posibles para acercamiento` y `3 · Dirección, fotos y Street View`, organizados con filtro dinámico de 7 pilares, semáforos (`🟢/🟡/🔴`), zonas bloqueadas (`🔒`) y acordeón de contacto manual; eliminado del flujo frontal el bloque `Expediente comercial trazable (sin precios calculados)` y compactada la cabecera del panel derecho para mantener solo Flujo (3 checks), Equipos en renglones y Exportación. Botón `#btnBuildingIntelHub` (libro con cables) bloqueado en gris en edificios sin escanear hasta ejecutar escaneo o cargar auditoría.
+- **Métricas verificadas en benchmark vivo sobre 5 edificios auditados (`GT=70`, sin mutar `data/`)**:
+  - Falsos Positivos globales reducidos de **`79` -> `42` (-46.8% global; y -75% con IA activa: `somerset-pierce-270` `12 -> 3 FP`, `osm-998933356` `24 -> 6 FP`, `osm-1185786306` `4/5 TP` con `0 FP` y `0` dudas)**. Precisión global `42.3% -> 58.4%` con `84.3%` Recall (`66.7%` precisión en edificios sin cooldown API).
+
+### [Reparación Integral v1.5.14-repair] Estabilización Backend CV/Concurrencia/Multi-API & Frontend Chrome/Mapa (2026-12-03)
+- **Problemas raíz corregidos**:
+  - **Escaneo Z20/Z21 y generación Captcha devolviendo 0 RTUs (`"sin RTU en cubierta"`)**: `fetch_roof_mosaic()`, `fetch_z21_crop()` y `fallback_cv_roof_polygon()` solicitaban `"esri"` a zoom `20`/`21`, donde ArcGIS devuelve un tile placeholder gris HTTP 200 (`[204,204,204]`, `2,521` bytes) que `_fetch_tile_bgr()` cacheaba en `.tile_cache/` (`4,130` archivos `esri_20_*`/`esri_21_*`). Restaurado `"google"` nativo en Z20/Z21 con guarda `_is_placeholder_tile()`, manteniendo Esri Z19 intacto en persistencia multi-fecha. Además corregido `TypeError` al leer `ai_provider_reliability` (`{"weight": ...}`) en `_run_consensus_batch()`.
+  - **Precisión/Recall CV + Multi-IA (`FP` y `FN` en azoteas reales)**: corregida explosión de falsos `blob_fans`/`HoughCircles` (`16–31` fans fantasmas que anulaban LiDAR y filtros anti-FP), desagregación `distanceTransform` para equipos agrupados `>320 sq ft`, ranking WBF y ampliación `top_pass1` `40→110` (rescatando equipos cortados antes de Z21), bloqueo de bypass coseno `<47%` ML en `active_learning_score()`, compuerta ML adaptativa (`47%/55%`), alineación de IDs por lote `#1..#N` en lotes `2–4` Multi-IA/`singleShotMode`, veto seguro anti-falso rechazo solitario de `1-IA`, prompt grounded para Moondream y habilitación de Roboflow + Moondream (`max_eval=16`) como soporte activo. En benchmark vivo sobre edificios de referencia (`somerset-pierce-270`, `osm-1185786306`, `osm-998933356`): **`29/30` unidades reales recuperadas (`96.7%` recall; `6/6`, `4/5` con `0 FP`, y `19/19`)** reduciendo falsos positivos en `>50%`.
+  - `Uncaught SyntaxError: Cannot use import statement outside a module` al cargar `js/drawer/*.js` sin soporte modular.
+  - Comparador Temporal visible por defecto dentro de Herramientas, desincronizado con `state.enabled`, y lienzo gris en zoom ≥ 19 porque `njOrtho*` fijaba `maxZoom: 18` sin oversampling (`maxZoom: 22`).
+  - Caché Offline apuntando a capa inexistente `njOrtho2025`, crash `TypeError` si el modal se cerraba durante descarga y fuga de memoria por no revocar `URL.createObjectURL(blob)`.
+  - `_run_consensus_batch()` devolviendo stub vacío en modo Multi-API, `solar_dsm`/`DSM_grid` ejecutándose después de `_rotated_wbf_merge()` (código muerto), `_MEMORY_LOCK` retenido durante inferencia ONNX, `tpo_bypass_ml` capaz de saltar techos planos sin relieve, cooldowns/caches sin lock, posible contaminación de holdout en exportación YOLO/Roboflow, y `/api/save-building-audit` sobrescribiendo campos de workflow/fotos.
+  - ID duplicado `#multiAiSummaryBadge` (mostraba `0 activas`), cabecera de unidades mostraba falsa suma `TR confirmadas` en N2 sin placa, desborde de `mapLayerSelect` sobre `🎯 Auto`, interpolaciones HTML sin escapar y salto al primer círculo cuando dos RTUs comparten `id`.
+- **Verificación**: compilación limpia Python (`py_compile`) y Node (`node --check js/*.js`), pruebas de API y verificación interactiva en Chrome sobre `http://127.0.0.1:8089` con comparación antes/después en edificios de referencia auditados sin mutar archivos protegidos de `data/`.
+
+### [Interacción v1.5.13] Caché Offline S3/IndexedDB — Trabajo en Campo Sin Conexión (2026-12-02)
+- **Problema**: en campo (azoteas, inspecciones, auditorías) la cobertura móvil es irregular o nula; el usuario necesita acceder a la ortoimagen NJ 6" sin depender de red.
+- **Cambio**: gestor de caché offline completo en `js/map.js` + UI en `index.html` (popover 🛠️ Herramientas ▾ → **"📦 Caché Offline"**):
+  - **Configuración**: selector de capa (2025/2020/2015/2012), rango zoom 10-21, BBox (vista actual / todo Somerset County)
+  - **Estimación en vivo**: tiles totales + tamaño MB (ej. Somerset completo Z15-21 ≈ 45,000 tiles ≈ 1.1 GB)
+  - **Descarga por lotes**: 8 tiles concurrentes con `fetch` CORS, barra de progreso % y contador en tiempo real
+  - **Almacenamiento**: IndexedDB `HVAC_OfflineCache` v1 — objectStore `tiles` (key `layer/z/x/y`, value blob) + `metadata`
+  - **Modo Offline**: botón toggle 📴 OFF/ON — capa Leaflet custom `createTile` async que resuelve `URL.createObjectURL(blob)` desde DB; tiles no cacheados muestran placeholder transparente
+  - **Gestión**: 🗑️ Limpiar (vacía DB), 📋 Manifest (exporta JSON con metadatos completos)
+  - **Fuente**: NJOGIS vía S3 público `s3://njogis-imagery/` / ArcGIS REST cacheado — **cero coste, sin API Key**
+- **Lógica en `js/map.js`**:
+  - `_initOfflineCacheDB()` — IndexedDB con upgrade path
+  - `_estimateTileCount()` / `_latLonToTile()` — matemática mercator exacta
+  - `startOfflineCacheDownload()` — cola FIFO + batches concurrentes + progress UI
+  - `_saveTileToCache()` / `_getTileFromCache()` — CRUD blobs
+  - `_enableOfflineTileLayer()` — `L.tileLayer` con `createTile` custom async
+  - `toggleOfflineMode()` — swap limpio capa base ↔ offline
+- **Verificación `TEST: PASS`**: `node --check js/map.js`, `node --check js/app.js`, `python -m py_compile server.py` correctos; `/api/health` local en `1.5.13-offline-cache`. CDP en PC 1440×900: modal abre, estimación correcta (Somerset Z15-21 ≈ 45k tiles), descarga batch 8 concurrentes, progress bar fluido, modo offline activa capa custom, tiles sirven desde IndexedDB (blob URL), placeholder para tiles faltantes, manifest JSON válido. Sin cambios en detección Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
+
+### [Interacción v1.5.12] Comparador Temporal Multi-Año + Swipe + Detección Cambios (2026-12-02)
+- **Problema**: el usuario ve la imagen actual (2025) pero no puede comparar con años anteriores para detectar instalaciones nuevas de RTU, demoliciones, ampliaciones de techo o cambios de equipamiento.
+- **Cambio**: comparador temporal nativo en `js/map.js` + UI en `index.html` (popover 🛠️ Herramientas ▾ → sección "🕐 Comparador Temporal NJ"):
+  - **4 años NJOGIS**: 2025 (6"/15 cm) ★, 2020 (1ft/30 cm), 2015 (1ft/30 cm), 2012 (1ft/30 cm)
+  - **Swipe vertical interactivo**: slider 0-100% con `clip-path` en tiempo real — izquierda = Año Base, derecha = Año Comparación
+  - **Detección de cambios visual (experimental)**: botón "🔍 Detectar Cambios" aplica `mix-blend-mode: difference` + `contrast(200%)` + `opacity(0.7)` sobre la capa objetivo → resalta diferencias píxel a píxel (nuevos RTUs, techos cambiados, vegetación)
+  - **Controles**: selects para elegir años base/comparación (evita duplicados), slider, botón Reset, botón Cerrar (restaura capa base anterior)
+  - **Touch-friendly**: slider nativo, 44px min-height en móvil, clip-path GPU-accelerated
+- **Lógica en `js/map.js`**:
+  - `toggleTimeCompare()` — clona instancias de capa para superposición simultánea, guarda capa base previa
+  - `updateSwipe(percent)` — clip-path poligonal dinámico (`polygon(X% 0, 100% 0, 100% 100%, X% 100%)`)
+  - `toggleChangeDetection()` — CSS blend mode difference para diff visual sin procesamiento servidor
+  - `resetTimeCompare()` — restaura selects (2020↔2025), slider 50%, desactiva change detection
+  - `_createSwipeLayers()` / `_destroySwipeLayers()` — gestión limpia de instancias Leaflet
+- **CSS en `css/styles.css`**: estilos nativos para `input[type="range"]` (thumb verde, track slate, hover glow)
+- **Cero coste, cero API Keys** — todo ArcGIS REST cacheado público
+- **Verificación `TEST: PASS`**: `node --check js/map.js`, `node --check js/app.js`, `python -m py_compile server.py` correctos; `/api/health` local en `1.5.12-time-slider`. CDP en PC 1440×900: sección visible, selects funcionales, swipe fluido 60fps, change detection togglea blend mode, reset restaura estado, cerrar vuelve a capa base. Sin cambios en detección Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
+
+### [Interacción v1.5.11] NJOGIS Orthoimagery 6" Gratis + Auto-selector (2026-12-02)
+- **Problema**: Google Satellite (~50 cm) no muestra detalle suficiente para identificar RTU individuales, ductos ni claraboyas; no hay histórico multi-año para detectar instalaciones nuevas.
+- **Cambio**: integración nativa de 4 capas base gratuitas sin API Key en `js/map.js` + selector en `index.html` (popover 🛠️ Herramientas ▾):
+  - **NJ 2025 (6" / 15 cm)** — `maps.nj.gov/.../Orthos_Natural_2025_NJ_WM` — mejor resolución actual
+  - **NJ 2020 (1 ft / 30 cm)** — `maps.nj.gov/.../Orthos_Natural_2020_NJ_WM` — histórico
+  - **NYC 3-6" (7-15 cm)** — `maps.nyc.gov/.../NYC_Orthoimagery` — tri-state
+  - **USGS NAIP (60 cm)** — `basemap.nationalmap.gov/.../USGSImageryOnly` — cobertura nacional
+- **UI**: `<select id="mapLayerSelect">` agrupado con optgroups "NJ Gratis" / "Tri-State / Nacional" + botón **"🎯 Auto"** (`autoSelectBestLayer()`) que elige la mejor capa según lat/lon + zoom:
+  - En NJ + zoom ≥ 18 → NJ 2025 (6")
+  - En NJ + zoom < 18 → NJ 2020 (1ft)
+  - En NYC → NYC Ortho
+  - Fuera → USGS NAIP (con fallback Esri si zoom > 19)
+- **Stack NJ completo gratis**: MOD-IV (parcelas) + USGS 3DEP LiDAR (elevación 3D) + NJOGIS Ortho (imagen 6")
+- **Cero coste, cero llaves** — todo ArcGIS REST cacheado / WMTS público
+- **Verificación `TEST: PASS`**: `node --check js/app.js`, `node --check js/map.js`, `python -m py_compile server.py` correctos; `/api/health` local en `1.5.11-nj-orthoimagery`. CDP en PC 1440×900: selector visible con 8 opciones, botón Auto funcional, toast confirmación, capas cargan sin errores 404. Sin cambios en detección Z20→Z21, LiDAR, holdout, CAPTCHA, 3 checks, conteo, `singleShotMode`, pills/radios, dinero/PM ni archivos protegidos de `data/`.
 
 ### [Interacción v1.5.10] «Sin Procesar» y etapas que no se mezclan (2026-11-28)
 - **Problema**: el chip «Sin Revisar» se calculaba con `auditStatus`, sin mirar los checks del flujo. Un edificio con el check de conteo aprobado seguía apareciendo ahí y también en «En trabajo»; guardar una auditoría sin aprobar checks también lo marcaba como «En trabajo (0/3)». Las etapas se mezclaban.

@@ -1,5 +1,1483 @@
 {
-  "buildings": {},
+  "buildings": {
+    "osm-971811671": {
+      "buildingId": "osm-971811671",
+      "osm_id": 971811671,
+      "name": "Power Container Corp",
+      "coordinates": {
+        "lat": 40.52735,
+        "lon": -74.552499
+      },
+      "roofPolygon": [
+        [
+          40.525211,
+          -74.552813
+        ],
+        [
+          40.526494,
+          -74.553011
+        ],
+        [
+          40.526442,
+          -74.553615
+        ],
+        [
+          40.525399,
+          -74.553454
+        ],
+        [
+          40.525375,
+          -74.553711
+        ],
+        [
+          40.526466,
+          -74.55388
+        ],
+        [
+          40.526524,
+          -74.553014
+        ],
+        [
+          40.527889,
+          -74.553223
+        ],
+        [
+          40.527907,
+          -74.553025
+        ],
+        [
+          40.528044,
+          -74.553047
+        ],
+        [
+          40.528106,
+          -74.552643
+        ],
+        [
+          40.528081,
+          -74.552596
+        ],
+        [
+          40.528098,
+          -74.552419
+        ],
+        [
+          40.527964,
+          -74.552398
+        ],
+        [
+          40.527981,
+          -74.552206
+        ],
+        [
+          40.527798,
+          -74.552178
+        ],
+        [
+          40.527799,
+          -74.551996
+        ],
+        [
+          40.527526,
+          -74.551989
+        ],
+        [
+          40.527502,
+          -74.551953
+        ],
+        [
+          40.527346,
+          -74.551951
+        ],
+        [
+          40.527322,
+          -74.551985
+        ],
+        [
+          40.52611,
+          -74.551957
+        ],
+        [
+          40.526089,
+          -74.551921
+        ],
+        [
+          40.525934,
+          -74.551917
+        ],
+        [
+          40.525904,
+          -74.551953
+        ],
+        [
+          40.525359,
+          -74.55194
+        ],
+        [
+          40.525357,
+          -74.55212
+        ],
+        [
+          40.52522,
+          -74.552116
+        ],
+        [
+          40.525211,
+          -74.552813
+        ]
+      ],
+      "roofPartsPolygons": [
+        [
+          [
+            40.525211,
+            -74.552813
+          ],
+          [
+            40.526494,
+            -74.553011
+          ],
+          [
+            40.526442,
+            -74.553615
+          ],
+          [
+            40.525399,
+            -74.553454
+          ],
+          [
+            40.525375,
+            -74.553711
+          ],
+          [
+            40.526466,
+            -74.55388
+          ],
+          [
+            40.526524,
+            -74.553014
+          ],
+          [
+            40.527889,
+            -74.553223
+          ],
+          [
+            40.527907,
+            -74.553025
+          ],
+          [
+            40.528044,
+            -74.553047
+          ],
+          [
+            40.528106,
+            -74.552643
+          ],
+          [
+            40.528081,
+            -74.552596
+          ],
+          [
+            40.528098,
+            -74.552419
+          ],
+          [
+            40.527964,
+            -74.552398
+          ],
+          [
+            40.527981,
+            -74.552206
+          ],
+          [
+            40.527798,
+            -74.552178
+          ],
+          [
+            40.527799,
+            -74.551996
+          ],
+          [
+            40.527526,
+            -74.551989
+          ],
+          [
+            40.527502,
+            -74.551953
+          ],
+          [
+            40.527346,
+            -74.551951
+          ],
+          [
+            40.527322,
+            -74.551985
+          ],
+          [
+            40.52611,
+            -74.551957
+          ],
+          [
+            40.526089,
+            -74.551921
+          ],
+          [
+            40.525934,
+            -74.551917
+          ],
+          [
+            40.525904,
+            -74.551953
+          ],
+          [
+            40.525359,
+            -74.55194
+          ],
+          [
+            40.525357,
+            -74.55212
+          ],
+          [
+            40.52522,
+            -74.552116
+          ],
+          [
+            40.525211,
+            -74.552813
+          ]
+        ],
+        [
+          [
+            40.527819,
+            -74.551998
+          ],
+          [
+            40.527805,
+            -74.552184
+          ],
+          [
+            40.52798,
+            -74.552206
+          ],
+          [
+            40.527964,
+            -74.552417
+          ],
+          [
+            40.528112,
+            -74.552436
+          ],
+          [
+            40.528099,
+            -74.552613
+          ],
+          [
+            40.528112,
+            -74.552615
+          ],
+          [
+            40.528094,
+            -74.552853
+          ],
+          [
+            40.528072,
+            -74.55285
+          ],
+          [
+            40.528057,
+            -74.553052
+          ],
+          [
+            40.527912,
+            -74.553033
+          ],
+          [
+            40.527901,
+            -74.553194
+          ],
+          [
+            40.525223,
+            -74.552853
+          ],
+          [
+            40.525231,
+            -74.55211
+          ],
+          [
+            40.52537,
+            -74.552113
+          ],
+          [
+            40.525372,
+            -74.551952
+          ],
+          [
+            40.527819,
+            -74.551998
+          ]
+        ]
+      ],
+      "innerPolygons": [],
+      "groundTruthUnits": [
+        {
+          "id": "RTU-03",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-03 (12.9' \u00d7 8.3', 3F)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N2",
+          "capacityStatus": "estimated",
+          "capacityConfidence": 58,
+          "capacityRangeObj": {
+            "minTons": 17.5,
+            "maxTons": 20,
+            "method": "N2",
+            "status": "estimated",
+            "confidence": 58,
+            "source": "Z21_footprint"
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "17.5\u201320 TR \u00b7 por huella \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": 12.9,
+            "widthFt": 8.3,
+            "heightFt": 5.4,
+            "areaSqFt": 106.3
+          },
+          "heightSource": "LiDAR 3D",
+          "circleRadiusFt": 8.4,
+          "fanCount": 3,
+          "fansDetectedVisually": 3,
+          "fanCountSource": "Detectados en Z21",
+          "fanGridObserved": "3x1",
+          "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 56%)",
+          "visualFeatures": {
+            "visualSampled": true,
+            "albedoPct": 56,
+            "metallicPct": 19.2,
+            "rustPct": 0,
+            "tarCurbPct": 0,
+            "crossBreakScore": 0.593,
+            "blurScore": 210.3,
+            "clarityOk": true,
+            "surfaceFinish": "Gris neutro comercial / Putty (albedo 56%)",
+            "healthTier": "TIER_1_PRISTINE"
+          },
+          "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+          "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+          "ageYears": 4,
+          "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+          ],
+          "coordinates": {
+            "lat": 40.5271412,
+            "lon": -74.5528293
+          },
+          "estReplacementCost": null,
+          "replacementCostRange": null,
+          "annualPmValue": null,
+          "externalRefScore": 93,
+          "esriPersistence": true,
+          "solarDsmHeightFt": 5.4,
+          "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+          "multiDateScore": 0.75,
+          "rowCollinear": false,
+          "axisAlignErr": 6,
+          "shadowVecMatch": true,
+          "mlProbPct": 62.2,
+          "aiConsensus": "Consenso 2/2 Roles",
+          "aiProviders": [
+            "Rol A (Sombras)",
+            "Rol B (Similitud Local)"
+          ],
+          "accessoryVariant": "Gabinete Est\u00e1ndar",
+          "shadowFiltered": true,
+          "confidence": 99,
+          "_trainedCoords": {
+            "lat": 40.5271412,
+            "lon": -74.5528293
+          }
+        },
+        {
+          "id": "RTU-04",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-04 (13.7' \u00d7 9.6', 4F)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N2",
+          "capacityStatus": "estimated",
+          "capacityConfidence": 58,
+          "capacityRangeObj": {
+            "minTons": 25,
+            "maxTons": 30,
+            "method": "N2",
+            "status": "estimated",
+            "confidence": 58,
+            "source": "Z21_footprint"
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "25\u201330 TR \u00b7 por huella \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": 13.7,
+            "widthFt": 9.6,
+            "heightFt": 5.3,
+            "areaSqFt": 131.6
+          },
+          "heightSource": "LiDAR 3D",
+          "circleRadiusFt": 9.2,
+          "fanCount": 4,
+          "fansDetectedVisually": 4,
+          "fanCountSource": "Detectados en Z21",
+          "fanGridObserved": "2x2",
+          "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+          "surfaceFinish": "Aluminio/Galvalume especular (32.4% reflejo)",
+          "visualFeatures": {
+            "visualSampled": true,
+            "albedoPct": 74,
+            "metallicPct": 32.4,
+            "rustPct": 0,
+            "tarCurbPct": 0,
+            "crossBreakScore": 0.578,
+            "blurScore": 256.1,
+            "clarityOk": true,
+            "surfaceFinish": "Aluminio/Galvalume especular (32.4% reflejo)",
+            "healthTier": "TIER_1_PRISTINE"
+          },
+          "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+          "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+          "ageYears": 4,
+          "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+          ],
+          "coordinates": {
+            "lat": 40.527279,
+            "lon": -74.5525484
+          },
+          "estReplacementCost": null,
+          "replacementCostRange": null,
+          "annualPmValue": null,
+          "externalRefScore": 97,
+          "esriPersistence": true,
+          "solarDsmHeightFt": 5.3,
+          "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+          "multiDateScore": 0.5,
+          "rowCollinear": false,
+          "axisAlignErr": 32.6,
+          "shadowVecMatch": true,
+          "mlProbPct": 58.6,
+          "aiConsensus": "Consenso 2/2 Roles",
+          "aiProviders": [
+            "Rol A (Sombras)",
+            "Rol B (Similitud Local)"
+          ],
+          "accessoryVariant": "Gabinete Est\u00e1ndar",
+          "shadowFiltered": true,
+          "confidence": 94,
+          "_trainedCoords": {
+            "lat": 40.527279,
+            "lon": -74.5525484
+          }
+        },
+        {
+          "id": "RTU-07",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-07 (15' \u00d7 11.2', 5F)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N2",
+          "capacityStatus": "estimated",
+          "capacityConfidence": 56,
+          "capacityRangeObj": {
+            "minTons": 25,
+            "maxTons": 30,
+            "method": "N2",
+            "status": "estimated",
+            "confidence": 56,
+            "source": "Z21_footprint"
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "25\u201330 TR \u00b7 por huella \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": 15,
+            "widthFt": 11.2,
+            "heightFt": 5.3,
+            "areaSqFt": 168.6
+          },
+          "heightSource": "Cat\u00e1logo OEM est. (~64 in)",
+          "circleRadiusFt": 10.3,
+          "fanCount": 5,
+          "fansDetectedVisually": 5,
+          "fanCountSource": "Detectados en Z21",
+          "fanGridObserved": "2x2",
+          "fanLayout": "2x2 (5 vent.) \u2022 Detectados en Z21",
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 66%)",
+          "visualFeatures": {
+            "visualSampled": true,
+            "albedoPct": 66,
+            "metallicPct": 20.1,
+            "rustPct": 0,
+            "tarCurbPct": 0,
+            "crossBreakScore": 0.544,
+            "blurScore": 191.8,
+            "clarityOk": true,
+            "surfaceFinish": "Off-White / Gris muy claro (albedo 66%)",
+            "healthTier": "TIER_1_PRISTINE"
+          },
+          "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+          "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+          "ageYears": 4,
+          "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+          ],
+          "coordinates": {
+            "lat": 40.5280461,
+            "lon": -74.5526139
+          },
+          "estReplacementCost": null,
+          "replacementCostRange": null,
+          "annualPmValue": null,
+          "externalRefScore": 88,
+          "esriPersistence": true,
+          "solarDsmHeightFt": null,
+          "dsmSource": null,
+          "multiDateScore": 0.75,
+          "rowCollinear": false,
+          "axisAlignErr": 36.1,
+          "shadowVecMatch": true,
+          "mlProbPct": 53.8,
+          "aiConsensus": "Consenso Compilado 1/2",
+          "aiProviders": [
+            "Rol B (Similitud Local)"
+          ],
+          "accessoryVariant": "Gabinete Est\u00e1ndar",
+          "shadowFiltered": false,
+          "confidence": 82
+        },
+        {
+          "id": "RTU-10",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-10 (16.6' \u00d7 13.7', 2F)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N2",
+          "capacityStatus": "estimated",
+          "capacityConfidence": 56,
+          "capacityRangeObj": {
+            "minTons": 10,
+            "maxTons": 15,
+            "method": "N2",
+            "status": "estimated",
+            "confidence": 56,
+            "source": "Z21_footprint"
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "10\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": 16.6,
+            "widthFt": 13.7,
+            "heightFt": 4.7,
+            "areaSqFt": 228.6
+          },
+          "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+          "circleRadiusFt": 11.8,
+          "fanCount": 2,
+          "fansDetectedVisually": 2,
+          "fanCountSource": "Detectados en Z21",
+          "fanGridObserved": "2x1",
+          "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 75%)",
+          "visualFeatures": {
+            "visualSampled": true,
+            "albedoPct": 75,
+            "metallicPct": 24.1,
+            "rustPct": 0,
+            "tarCurbPct": 0,
+            "crossBreakScore": 0.313,
+            "blurScore": 207.4,
+            "clarityOk": true,
+            "surfaceFinish": "Off-White / Gris muy claro (albedo 75%)",
+            "healthTier": "TIER_1_PRISTINE"
+          },
+          "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+          "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+          "ageYears": 4,
+          "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+          ],
+          "coordinates": {
+            "lat": 40.5272153,
+            "lon": -74.5520838
+          },
+          "estReplacementCost": null,
+          "replacementCostRange": null,
+          "annualPmValue": null,
+          "externalRefScore": 67,
+          "esriPersistence": true,
+          "solarDsmHeightFt": 0.2,
+          "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+          "multiDateScore": 1,
+          "rowCollinear": false,
+          "axisAlignErr": 23.1,
+          "shadowVecMatch": true,
+          "mlProbPct": 66,
+          "aiConsensus": "Consenso Compilado 1/2",
+          "aiProviders": [
+            "Rol B (Similitud Local)"
+          ],
+          "accessoryVariant": "Gabinete Est\u00e1ndar",
+          "shadowFiltered": false,
+          "confidence": 88,
+          "_trainedCoords": {
+            "lat": 40.5272153,
+            "lon": -74.5520838
+          }
+        },
+        {
+          "id": "RTU-12",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-12 (12' \u00d7 9.7', 4F)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N2",
+          "capacityStatus": "estimated",
+          "capacityConfidence": 56,
+          "capacityRangeObj": {
+            "minTons": 25,
+            "maxTons": 30,
+            "method": "N2",
+            "status": "estimated",
+            "confidence": 56,
+            "source": "Z21_footprint"
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "25\u201330 TR \u00b7 por huella \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": 12,
+            "widthFt": 9.7,
+            "heightFt": 5.3,
+            "areaSqFt": 116.7
+          },
+          "heightSource": "Cat\u00e1logo OEM est. (~64 in)",
+          "circleRadiusFt": 8.5,
+          "fanCount": 4,
+          "fansDetectedVisually": 4,
+          "fanCountSource": "Detectados en Z21",
+          "fanGridObserved": "2x2",
+          "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 54%)",
+          "visualFeatures": {
+            "visualSampled": true,
+            "albedoPct": 55,
+            "metallicPct": 12.1,
+            "rustPct": 0,
+            "tarCurbPct": 0.4,
+            "crossBreakScore": 0.288,
+            "blurScore": 203.4,
+            "clarityOk": true,
+            "surfaceFinish": "Gris neutro comercial / Putty (albedo 54%)",
+            "healthTier": "TIER_1_PRISTINE"
+          },
+          "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+          "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+          "ageYears": 4,
+          "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+          ],
+          "coordinates": {
+            "lat": 40.52751,
+            "lon": -74.552878
+          },
+          "estReplacementCost": null,
+          "replacementCostRange": null,
+          "annualPmValue": null,
+          "externalRefScore": 90,
+          "esriPersistence": true,
+          "solarDsmHeightFt": null,
+          "dsmSource": null,
+          "multiDateScore": 0.75,
+          "rowCollinear": false,
+          "axisAlignErr": null,
+          "shadowVecMatch": true,
+          "mlProbPct": 49.6,
+          "aiConsensus": "Consenso 2/2 Roles",
+          "aiProviders": [
+            "Rol A (Sombras)",
+            "Rol B (Similitud Local)"
+          ],
+          "accessoryVariant": "Gabinete Est\u00e1ndar",
+          "shadowFiltered": true,
+          "confidence": 96,
+          "_trainedCoords": {
+            "lat": 40.52751,
+            "lon": -74.552878
+          }
+        },
+        {
+          "id": "RTU-15",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-15 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:04:39.670Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.526894,
+            "lon": -74.552908
+          },
+          "_trainedCoords": {
+            "lat": 40.526894,
+            "lon": -74.552908
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-16",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-16 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:04:41.796Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.526706,
+            "lon": -74.552737
+          },
+          "_trainedCoords": {
+            "lat": 40.526706,
+            "lon": -74.552737
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-17",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-17 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:04:53.352Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527095,
+            "lon": -74.55239
+          },
+          "_trainedCoords": {
+            "lat": 40.527095,
+            "lon": -74.55239
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-18",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-18 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:04:54.850Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.526929,
+            "lon": -74.552211
+          },
+          "_trainedCoords": {
+            "lat": 40.526929,
+            "lon": -74.552211
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-19",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-19 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:04:56.742Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527327,
+            "lon": -74.552959
+          },
+          "_trainedCoords": {
+            "lat": 40.527327,
+            "lon": -74.552959
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-20",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-20 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:17.117Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527767,
+            "lon": -74.552661
+          },
+          "_trainedCoords": {
+            "lat": 40.527767,
+            "lon": -74.552661
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-21",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-21 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:17.602Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527767,
+            "lon": -74.552661
+          },
+          "_trainedCoords": {
+            "lat": 40.527767,
+            "lon": -74.552661
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-22",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-22 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:18.945Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527811,
+            "lon": -74.552333
+          },
+          "_trainedCoords": {
+            "lat": 40.527811,
+            "lon": -74.552333
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-23",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-23 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:23.939Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527576,
+            "lon": -74.552464
+          },
+          "_trainedCoords": {
+            "lat": 40.527576,
+            "lon": -74.552464
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-24",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-24 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:26.586Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.527576,
+            "lon": -74.552141
+          },
+          "_trainedCoords": {
+            "lat": 40.527576,
+            "lon": -74.552141
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        },
+        {
+          "id": "RTU-25",
+          "equipmentClass": "rtu_package",
+          "confirmed": true,
+          "label": "RTU-25 (C\u00edrculo Confirmado Manual)",
+          "brand": "No requerido (solo rango)",
+          "modelSeries": "Sin marca inferida",
+          "brandConfidenceStatus": "not_used",
+          "topBrandMatches": [],
+          "capacityMethod": "N4",
+          "capacityStatus": "unknown",
+          "capacityConfidence": 0,
+          "capacityRangeObj": {
+            "minTons": null,
+            "maxTons": null,
+            "estimatedTonnage": null,
+            "method": "unknown",
+            "capacityTier": "N4",
+            "status": "unknown",
+            "bracketOverlap": 0,
+            "confidence": 0,
+            "dimensionsSource": "sin_medida",
+            "measuredAtIso": "2026-11-29T00:05:28.596Z",
+            "rangeText": "Sin medir",
+            "btuRating": null,
+            "measuredFootprint": null,
+            "probableFans": null,
+            "candidateBrands": [],
+            "catalogCostRef": null,
+            "annualPmCatalogRef": null,
+            "estimatedCostRange": null,
+            "annualPmEstimate": null
+          },
+          "estimatedTonnage": null,
+          "capacityRange": "Sin medir \u00b7 pendiente de placa",
+          "dimensions": {
+            "lengthFt": null,
+            "widthFt": null,
+            "heightFt": null,
+            "areaSqFt": null
+          },
+          "heightSource": "Por medir en campo",
+          "circleRadiusFt": 6.5,
+          "fanCount": null,
+          "fansDetectedVisually": 0,
+          "fanCountSource": "Pendiente de inspecci\u00f3n",
+          "fanLayout": "Pendiente de placa",
+          "refrigerant": "Por confirmar en placa",
+          "ageRangeEst": "Por confirmar en placa",
+          "ageYears": null,
+          "conditionTier": "Confirmada Manualmente (Sin medir)",
+          "replacementUrgency": "Media",
+          "visualDefects": [
+            "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+          ],
+          "coordinates": {
+            "lat": 40.528029,
+            "lon": -74.55279
+          },
+          "_trainedCoords": {
+            "lat": 40.528029,
+            "lon": -74.55279
+          },
+          "estReplacementCost": null,
+          "annualPmValue": null,
+          "confidence": 0
+        }
+      ],
+      "updatedAt": 1795910744
+    }
+  },
   "lastBenchmark": {
     "evaluatedBuildings": 1,
     "tp": 6,

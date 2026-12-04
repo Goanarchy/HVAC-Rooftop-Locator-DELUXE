@@ -40,8 +40,11 @@ def _get_keyed_lock(guard, store, key):
 # [Bloque A - Punto 6] TTLs diferenciados por tipo + versionado de esquema + Negative Caching
 _SCHEMA_VER_PARCEL = "v2_outfields_star"
 _SCHEMA_VER_FP = "v2_cad_ttl"
-_SCHEMA_VER_LOOKUP = "v7_f2_wd_brand"
+_SCHEMA_VER_LOOKUP = "v11_f6_clean_signage"
 _SCHEMA_VER_GROUND = "v3_d2_ground_neg7"
+_SCHEMA_VER_NPPES = "v1_nppes"
+_SCHEMA_VER_PROPUBLICA = "v1_pp990"
+_SCHEMA_VER_GLEIF = "v1_gleif"
 
 _TTL_PARCEL_SEC = 30 * 86400        # 30 días: catastro oficial / huellas CAD
 _TTL_CONTACTS_SEC = 86400           # 24 horas: directorio / web / contactos
@@ -59,6 +62,9 @@ _DAILY_QUOTA_LIMITS = {
     "census": 1200,
     "overpass": 800,
     "wikidata": 1000,
+    "nppes": 1000,
+    "propublica": 800,
+    "gleif": 800,
     "gemini_ground": 250,
 }
 _INTEL_METRICS = {
@@ -611,12 +617,17 @@ def fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache
         return _fetch_somerset_footprints_for_bbox_uncached(min_lat, min_lon, max_lat, max_lon, cache_dir=cache_dir)
 
 
-def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
+def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None, primary_center=None):
     """
     Combina Parcela Oficial NJOGIS + Huellas CAD Somerset + OSM para identificar TODOS los techos
     que pertenecen al mismo predio/complejo comercial (incluidos techos separados o faltantes en OSM).
     """
-    parcel = fetch_nj_parcel(lat, lon, cache_dir=cache_dir)
+    # Use primary_center for parcel fetch when explicitly provided (osm_id case)
+    # This ensures we fetch the correct parcel for the building even if click is on a different building's roof
+    parcel_lat = primary_center[0] if primary_center else lat
+    parcel_lon = primary_center[1] if primary_center else lon
+    
+    parcel = fetch_nj_parcel(parcel_lat, parcel_lon, cache_dir=cache_dir)
     p_ring = parcel["polygon"] if parcel and parcel.get("polygon") else None
 
     if parcel and parcel.get("bbox"):
@@ -631,11 +642,16 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
         min_lat, max_lat = float(lat) - 0.0008, float(lat) + 0.0008
         min_lon, max_lon = float(lon) - 0.0010, float(lon) + 0.0010
 
+    # Use primary_center for spatial window when explicitly provided (osm_id case)
+    # This ensures we search around the correct building even if click is on a different building's roof
+    window_lat = primary_center[0] if primary_center else float(lat)
+    window_lon = primary_center[1] if primary_center else float(lon)
+    
     # Limitar la ventana espacial alrededor del complejo clicado (~240m) para respuesta instantánea < 1s
-    min_lat = max(min_lat, float(lat) - 0.0020)
-    max_lat = min(max_lat, float(lat) + 0.0020)
-    min_lon = max(min_lon, float(lon) - 0.0024)
-    max_lon = min(max_lon, float(lon) + 0.0024)
+    min_lat = max(min_lat, window_lat - 0.0020)
+    max_lat = min(max_lat, window_lat + 0.0020)
+    min_lon = max(min_lon, window_lon - 0.0024)
+    max_lon = min(max_lon, window_lon + 0.0024)
 
     cad_fps = fetch_somerset_footprints_for_bbox(min_lat, min_lon, max_lat, max_lon, cache_dir=cache_dir)
 
@@ -643,8 +659,8 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
     # 1. Huellas CAD Somerset filtradas estrictamente dentro de la parcela (o tocando el click si no hay parcela)
     for fp in cad_fps:
         clat, clon = fp["center"]
-        in_parcel = point_in_ring(clat, clon, p_ring) if p_ring else point_in_ring(float(lat), float(lon), fp["polygon"])
-        if in_parcel or point_in_ring(float(lat), float(lon), fp["polygon"]):
+        in_parcel = point_in_ring(clat, clon, p_ring) if p_ring else point_in_ring(window_lat, window_lon, fp["polygon"])
+        if in_parcel or point_in_ring(window_lat, window_lon, fp["polygon"]):
             candidates.append(fp)
 
     # 2. Siluetas OSM ya cargadas dentro de la misma parcela predial
@@ -721,9 +737,13 @@ def resolve_complex_roofs(lat, lon, primary_b, osm_buildings, cache_dir=None):
         return None
 
     # Elegir primero el techo que contiene exactamente el clic (lat, lon)
+    # Si primary_center se proporciona (cuando se usa osm_id), priorizar ese edificio
+    pick_lat = primary_center[0] if primary_center else float(lat)
+    pick_lon = primary_center[1] if primary_center else float(lon)
+    
     def _pick_key(it):
-        contains = point_in_ring(float(lat), float(lon), it["polygon"])
-        d_m = math.hypot((it["center"][0] - float(lat)) * 111132.0, (it["center"][1] - float(lon)) * 84600.0)
+        contains = point_in_ring(pick_lat, pick_lon, it["polygon"])
+        d_m = math.hypot((it["center"][0] - pick_lat) * 111132.0, (it["center"][1] - pick_lon) * 84600.0)
         return (0 if contains else 1, d_m, -it["area_sqft"])
 
     dedup.sort(key=_pick_key)
@@ -865,7 +885,7 @@ def _scrape_website_deep(website_url, cache_dir=None):
         for loc_u in re.findall(r"<loc>\s*(https?://[^<\s]+)\s*</loc>", sm_xml or "", re.I):
             if urllib.parse.urlparse(loc_u).netloc.lower() == host:
                 low_u = loc_u.lower()
-                if any(k in low_u for k in ("contact", "location", "store", "about", "team", "leadership")):
+                if any(k in low_u for k in ("contact", "location", "store", "about", "team", "leadership", "management", "facilit", "propert", "who-we-are")):
                     if _is_path_allowed_robots(loc_u, disallow_rules):
                         sitemap_urls.append(loc_u)
             if len(sitemap_urls) >= 3:
@@ -874,8 +894,10 @@ def _scrape_website_deep(website_url, cache_dir=None):
     base_u = website_url.rstrip("/")
     fallback_paths = [
         base_u + "/contact", base_u + "/contact-us",
+        base_u + "/leadership", base_u + "/management",
+        base_u + "/facilities", base_u + "/properties",
         base_u + "/locations", base_u + "/stores",
-        base_u + "/about", base_u + "/team",
+        base_u + "/about", base_u + "/about-us", base_u + "/team",
     ]
     candidates = []
     if _is_path_allowed_robots(website_url, disallow_rules):
@@ -1113,14 +1135,17 @@ def _wikidata_brand_core(name):
     return " ".join(s.split()).strip(" -–|,")[:60]
 
 
-def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
-    """Consulta gratuita Wikidata (CC0) con fallback a núcleo de marca para obtener sitio oficial P856 y validar entidad."""
+def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None, wikidata_qid=""):
+    """Consulta gratuita Wikidata (CC0) con soporte directo por QID de OSM y fallback a núcleo de marca para P856/P127."""
+    qid_hint = str(wikidata_qid or "").strip().upper()
+    if not re.match(r"^Q\d+$", qid_hint):
+        qid_hint = ""
     raw_q = re.sub(r"\(\+\s*\d+\s*loc\.?\)", " ", str(company_name or "")).strip()
-    if len(raw_q) < 3 or _is_placeholder_val(raw_q):
+    if not qid_hint and (len(raw_q) < 3 or _is_placeholder_val(raw_q)):
         return {}
     clean_q = re.sub(r"\([^)]*\)", " ", raw_q).strip()[:70]
     brand_core = _wikidata_brand_core(clean_q)
-    wkey = hashlib.md5(f"{clean_q.lower()}|{brand_core.lower()}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
+    wkey = hashlib.md5(f"{qid_hint}|{clean_q.lower()}|{brand_core.lower()}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
     disk_wd = os.path.join(cache_dir, f"wikidata_{wkey}.json") if cache_dir else None
     hit, payload, is_neg = _read_disk_cache(disk_wd, _SCHEMA_VER_WIKIDATA, _TTL_PARCEL_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
     if hit:
@@ -1156,36 +1181,39 @@ def _wikidata_enrich(company_name, city="Somerset", state="NJ", cache_dir=None):
             "business", "enterprise", "new jersey", "american", "multinational", "organization", "store",
         )
 
-        for q_text, q_scope in queries_try:
-            s_url = (
-                "https://www.wikidata.org/w/api.php?action=wbsearchentities"
-                f"&search={urllib.parse.quote(q_text)}&language=en&format=json&limit=6"
-            )
-            sd = _http_get_json(s_url, timeout=4.0, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
-            _intel_record_call("wikidata", ok=True)
-            hits = sd.get("search") or []
-            cmp_q = _normalize_company_cmp(q_text)
-            q_toks = set(cmp_q.split())
-            cand_hits = []
-            for h in hits:
-                desc = str(h.get("description") or "").lower()
-                lbl = str(h.get("label") or "").strip()
-                if any(bad in desc for bad in bad_desc_kw):
-                    continue
-                if any(fk in desc for fk in foreign_desc_kw) and "american" not in desc and "multinational" not in desc:
-                    continue
-                cmp_l = _normalize_company_cmp(lbl)
-                if not cmp_l:
-                    continue
-                l_toks = set(cmp_l.split())
-                overlap = len(q_toks & l_toks)
-                is_org_desc = any(k in desc for k in org_desc_kw)
-                if not is_org_desc and q_scope == "brand":
-                    continue
-                exact_lbl_bonus = 2 if cmp_l == cmp_q else (1 if (cmp_q in cmp_l or cmp_l in cmp_q) else 0)
-                if overlap >= 1 and (exact_lbl_bonus >= 1 or (overlap >= min(2, len(q_toks)) and is_org_desc)):
-                    us_bonus = 2 if ("american" in desc or "new jersey" in desc or "united states" in desc or "multinational" in desc) else 0
-                    cand_hits.append((exact_lbl_bonus * 10 + us_bonus * 5 + overlap, str(h.get("id") or ""), lbl, str(h.get("description") or "")))
+        for q_text, q_scope in ([(qid_hint, "exact")] + (queries_try if clean_q else []) if qid_hint else queries_try):
+            if q_scope == "exact" and re.match(r"^Q\d+$", q_text or ""):
+                cand_hits = [(100, q_text, clean_q or q_text, "OSM wikidata QID")]
+            else:
+                s_url = (
+                    "https://www.wikidata.org/w/api.php?action=wbsearchentities"
+                    f"&search={urllib.parse.quote(q_text)}&language=en&format=json&limit=6"
+                )
+                sd = _http_get_json(s_url, timeout=4.0, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+                _intel_record_call("wikidata", ok=True)
+                hits = sd.get("search") or []
+                cmp_q = _normalize_company_cmp(q_text)
+                q_toks = set(cmp_q.split())
+                cand_hits = []
+                for h in hits:
+                    desc = str(h.get("description") or "").lower()
+                    lbl = str(h.get("label") or "").strip()
+                    if any(bad in desc for bad in bad_desc_kw):
+                        continue
+                    if any(fk in desc for fk in foreign_desc_kw) and "american" not in desc and "multinational" not in desc:
+                        continue
+                    cmp_l = _normalize_company_cmp(lbl)
+                    if not cmp_l:
+                        continue
+                    l_toks = set(cmp_l.split())
+                    overlap = len(q_toks & l_toks)
+                    is_org_desc = any(k in desc for k in org_desc_kw)
+                    if not is_org_desc and q_scope == "brand":
+                        continue
+                    exact_lbl_bonus = 2 if cmp_l == cmp_q else (1 if (cmp_q in cmp_l or cmp_l in cmp_q) else 0)
+                    if overlap >= 1 and (exact_lbl_bonus >= 1 or (overlap >= min(2, len(q_toks)) and is_org_desc)):
+                        us_bonus = 2 if ("american" in desc or "new jersey" in desc or "united states" in desc or "multinational" in desc) else 0
+                        cand_hits.append((exact_lbl_bonus * 10 + us_bonus * 5 + overlap, str(h.get("id") or ""), lbl, str(h.get("description") or "")))
 
             if not cand_hits:
                 continue
@@ -1339,6 +1367,358 @@ def fetch_njparcels_enrichment(mun, block, lot, cache_dir=None):
     return out
 
 
+def _extract_house_and_street(addr_str):
+    s = re.sub(r"[^a-z0-9\s]", " ", str(addr_str or "").lower()).split()
+    if not s:
+        return "", ""
+    h_num = s[0] if s[0].isdigit() else ""
+    stops = {"st", "street", "rd", "road", "ave", "avenue", "blvd", "boulevard", "dr", "drive", "ln", "lane", "pkwy", "way", "ct", "court", "suite", "ste", "unit", "fl"}
+    tok = ""
+    for w in (s[1:] if h_num else s):
+        if len(w) >= 3 and w not in stops and not w.isdigit():
+            tok = w
+            break
+    return h_num, tok
+
+
+def _nppes_lookup(address, name="", city="Somerset", state="NJ", zip_code="08873", cache_dir=None):
+    """Consulta gratuita oficial US HHS CMS NPPES (NPI-2) para clínicas, life-sciences, farmacias y centros de salud."""
+    h_num, st_tok = _extract_house_and_street(address)
+    zip5 = re.sub(r"[^0-9]", "", str(zip_code or ""))[:5] or "08873"
+    clean_n = re.sub(r"\([^)]*\)", " ", str(name or "")).strip()
+    if not (h_num and st_tok) and (len(clean_n) < 4 or _is_placeholder_val(clean_n)):
+        return {}
+
+    nkey = hashlib.md5(f"{zip5}|{h_num}|{st_tok}|{clean_n.lower()[:40]}".encode()).hexdigest()[:14]
+    disk_np = os.path.join(cache_dir, f"nppes_{nkey}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_np, _SCHEMA_VER_NPPES, _TTL_CONTACTS_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit:
+        return dict(payload or {}) if not is_neg else {}
+
+    allow, _ = _quota_and_cb_allow("nppes")
+    if not allow:
+        return {}
+
+    try:
+        params = {"version": "2.1", "enumeration_type": "NPI-2", "state": str(state or "NJ")[:2].upper(), "postal_code": zip5, "limit": "60"}
+        if not (h_num and st_tok) and len(clean_n) >= 4:
+            params["organization_name"] = clean_n.split()[0][:24] + "*"
+        u = "https://npiregistry.cms.hhs.gov/api/?" + urllib.parse.urlencode(params)
+        data = _http_get_json(u, timeout=4.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        _intel_record_call("nppes", ok=True)
+        results = data.get("results") or []
+        cmp_n = _normalize_company_cmp(clean_n)
+        n_toks = set(cmp_n.split())
+        matched_orgs = []
+        decision_makers = []
+        best_phone = ""
+        seen_dm = set()
+
+        for r in results:
+            basic = r.get("basic") or {}
+            org_name = str(basic.get("organization_name") or "").strip()
+            if not org_name:
+                continue
+            locs = [a for a in (r.get("addresses") or []) if str(a.get("address_purpose") or "").upper() == "LOCATION"]
+            if not locs:
+                locs = list(r.get("addresses") or [])
+            addr_hit = None
+            for la in locs:
+                lh, lt = _extract_house_and_street(f"{la.get('address_1', '')} {la.get('address_2', '')}")
+                if h_num and st_tok and lh == h_num and (lt == st_tok or (lt and st_tok and (lt in st_tok or st_tok in lt))):
+                    addr_hit = la
+                    break
+            name_hit = False
+            if not addr_hit and n_toks:
+                o_toks = set(_normalize_company_cmp(org_name).split())
+                if len(n_toks & o_toks) >= max(1, min(len(n_toks), len(o_toks))):
+                    city_ok = any(c in str((locs[0] if locs else {}).get("city") or "").lower() for c in ("somerset", "franklin", "new brunswick", str(city or "").lower()))
+                    if city_ok:
+                        name_hit = True
+                        addr_hit = locs[0] if locs else {}
+            if not addr_hit:
+                continue
+
+            lphone = normalize_phone_e164(addr_hit.get("telephone_number") or "")
+            if not best_phone and lphone:
+                best_phone = lphone
+
+            ao_first = str(basic.get("authorized_official_first_name") or "").strip().title()
+            ao_last = str(basic.get("authorized_official_last_name") or "").strip().title()
+            ao_name = " ".join(x for x in (ao_first, ao_last) if x).strip()
+            ao_title = str(basic.get("authorized_official_title_or_position") or "Authorized Official").strip().title()
+            ao_phone = normalize_phone_e164(basic.get("authorized_official_telephone_number") or "")
+            if ao_phone and not best_phone:
+                best_phone = ao_phone
+            taxs = r.get("taxonomies") or []
+            tax_desc = str((taxs[0] if taxs else {}).get("desc") or "").strip()
+
+            matched_orgs.append({
+                "npi": str(r.get("number") or ""),
+                "organizationName": org_name.title() if org_name.isupper() else org_name,
+                "phone": lphone or ao_phone,
+                "authorizedOfficial": ao_name,
+                "authorizedTitle": ao_title,
+                "taxonomy": tax_desc,
+                "address": str(addr_hit.get("address_1") or "").strip(),
+            })
+            if ao_name and ao_name.lower() not in seen_dm:
+                seen_dm.add(ao_name.lower())
+                decision_makers.append({
+                    "name": ao_name,
+                    "title": f"{ao_title} ({org_name[:28]})",
+                    "phone": ao_phone or lphone,
+                    "source": "CMS NPPES (US Gov)",
+                    "needsHumanReview": False,
+                })
+
+        out = {}
+        if matched_orgs:
+            out = {
+                "organizations": matched_orgs[:5],
+                "primaryOrg": matched_orgs[0]["organizationName"],
+                "phone": best_phone,
+                "decisionMakers": decision_makers[:4],
+            }
+        _write_disk_cache(disk_np, _SCHEMA_VER_NPPES, out, is_neg=not bool(out))
+        return out
+    except Exception as exc:
+        _intel_record_call("nppes", ok=False, err_msg=str(exc))
+        return {}
+
+
+def _propublica_nonprofit_lookup(name="", address="", owner_name="", city="Somerset", state="NJ", cache_dir=None):
+    """Consulta gratuita ProPublica Nonprofit Explorer (IRS 990) para iglesias, escuelas, asociaciones y 501(c)(3)."""
+    q_cand = ""
+    for cand in (name, owner_name):
+        sc = re.sub(r"\([^)]*\)", " ", str(cand or "")).strip()
+        if sc and not _is_placeholder_val(sc) and len(sc) >= 4:
+            q_cand = sc
+            break
+    if not q_cand:
+        return {}
+    nonprofit_kw = ("church", "temple", "mosque", "synagogue", "chapel", "parish", "school", "academy", "college",
+                    "university", "institute", "foundation", "ministries", "association", "society", "hospital",
+                    "clinic", "ymca", "vfw", "knights", "charit", "community", "center", "trust")
+    combined_low = f"{name} {owner_name}".lower()
+    if not any(k in combined_low for k in nonprofit_kw):
+        return {}
+
+    pkey = hashlib.md5(f"{q_cand.lower()[:50]}|{city.lower()}|{state.lower()}".encode()).hexdigest()[:14]
+    disk_pp = os.path.join(cache_dir, f"propublica_{pkey}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_pp, _SCHEMA_VER_PROPUBLICA, _TTL_PARCEL_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit:
+        return dict(payload or {}) if not is_neg else {}
+
+    allow, _ = _quota_and_cb_allow("propublica")
+    if not allow:
+        return {}
+
+    try:
+        u = f"https://projects.propublica.org/nonprofits/api/v2/search.json?q={urllib.parse.quote(q_cand[:60])}"
+        sd = _http_get_json(u, timeout=4.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        _intel_record_call("propublica", ok=True)
+        orgs = sd.get("organizations") or []
+        q_toks = set(_normalize_company_cmp(q_cand).split())
+        best_org = None
+        for o in orgs[:10]:
+            st_o = str(o.get("state") or "").upper()
+            ct_o = str(o.get("city") or "").lower()
+            if st_o != str(state or "NJ").upper():
+                continue
+            if not any(c in ct_o for c in ("somerset", "franklin", "bridgewater", "piscataway", "new brunswick", str(city or "").lower())):
+                continue
+            o_toks = set(_normalize_company_cmp(o.get("name") or "").split())
+            if q_toks and len(q_toks & o_toks) >= max(1, int(len(q_toks) * 0.5)):
+                best_org = o
+                break
+        if not best_org or not best_org.get("ein"):
+            _write_disk_cache(disk_pp, _SCHEMA_VER_PROPUBLICA, {}, is_neg=True)
+            return {}
+
+        ein = str(best_org["ein"])
+        det = _http_get_json(f"https://projects.propublica.org/nonprofits/api/v2/organizations/{ein}.json", timeout=4.5, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        org_d = det.get("organization") or best_org
+        care_of = str(org_d.get("careofname") or "").lstrip("% ").strip()
+        filings = det.get("filings_with_data") or []
+        latest_assets = (filings[0] or {}).get("totassetsend") if filings else None
+        out = {
+            "ein": str(org_d.get("strein") or ein),
+            "legalName": str(org_d.get("name") or best_org.get("name") or "").strip(),
+            "careOfName": care_of.title() if care_of else "",
+            "address": str(org_d.get("address") or "").strip(),
+            "city": str(org_d.get("city") or "").strip(),
+            "state": str(org_d.get("state") or "NJ").strip(),
+            "totAssetsEnd": latest_assets,
+        }
+        _write_disk_cache(disk_pp, _SCHEMA_VER_PROPUBLICA, out, is_neg=False)
+        return out
+    except Exception as exc:
+        _intel_record_call("propublica", ok=False, err_msg=str(exc))
+        return {}
+
+
+def _gleif_corporate_lookup(entity_name, cache_dir=None):
+    """Consulta gratuita oficial GLEIF (Global Legal Entity Identifier) para validar corporaciones, REITs y matrices."""
+    raw = re.sub(r"\([^)]*\)", " ", str(entity_name or "")).strip()
+    if len(raw) < 4 or _is_placeholder_val(raw):
+        return {}
+    corp_kw = ("llc", "inc", "corp", "lp", "llp", "partners", "holdings", "properties", "realty", "pharma", "bio", "labs", "group", "technologies", "industries")
+    clean_toks = _normalize_company_cmp(raw).split()
+    if not clean_toks:
+        return {}
+    if not any(k in raw.lower() for k in corp_kw) and len(clean_toks) < 2:
+        return {}
+
+    gkey = hashlib.md5(raw.lower()[:60].encode()).hexdigest()[:14]
+    disk_gl = os.path.join(cache_dir, f"gleif_{gkey}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_gl, _SCHEMA_VER_GLEIF, _TTL_PARCEL_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit:
+        return dict(payload or {}) if not is_neg else {}
+
+    allow, _ = _quota_and_cb_allow("gleif")
+    if not allow:
+        return {}
+
+    try:
+        q_s = " ".join(clean_toks[:3])
+        u = f"https://api.gleif.org/api/v1/lei-records?filter[entity.legalName]={urllib.parse.quote(q_s)}&page[size]=6"
+        gd = _http_get_json(u, timeout=4.8, ua="HVACLocatorApp/6.0 (contact@somerset-hvac.org)")
+        _intel_record_call("gleif", ok=True)
+        recs = gd.get("data") or []
+        q_set = set(clean_toks)
+        best = None
+        best_sc = -1.0
+        for rec in recs:
+            attrs = rec.get("attributes") or {}
+            ent = attrs.get("entity") or {}
+            lname = str((ent.get("legalName") or {}).get("name") or "").strip()
+            if not lname:
+                continue
+            la = ent.get("legalAddress") or {}
+            hq = ent.get("headquartersAddress") or la
+            country = str(la.get("country") or hq.get("country") or "").upper()
+            l_set = set(_normalize_company_cmp(lname).split())
+            if not l_set:
+                continue
+            ov = len(q_set & l_set) / max(1, len(q_set))
+            if ov < 0.72:
+                continue
+            sc = ov + (0.25 if country == "US" else -0.3) + (0.15 if "NJ" in str(hq.get("region") or "").upper() else 0.0)
+            if sc > best_sc:
+                best_sc = sc
+                best = (rec, attrs, ent, lname, hq)
+        if not best or best_sc < 0.72:
+            _write_disk_cache(disk_gl, _SCHEMA_VER_GLEIF, {}, is_neg=True)
+            return {}
+
+        rec, attrs, ent, lname, hq = best
+        out = {
+            "lei": str(attrs.get("lei") or rec.get("id") or ""),
+            "legalName": lname,
+            "status": str((ent.get("status") or "")).strip(),
+            "jurisdiction": str(ent.get("jurisdiction") or ""),
+            "hqCity": str(hq.get("city") or ""),
+            "hqRegion": str(hq.get("region") or ""),
+            "hqCountry": str(hq.get("country") or ""),
+        }
+        _write_disk_cache(disk_gl, _SCHEMA_VER_GLEIF, out, is_neg=False)
+        return out
+    except Exception as exc:
+        _intel_record_call("gleif", ok=False, err_msg=str(exc))
+        return {}
+
+
+_NON_BUSINESS_SIGNAGE_WORDS = frozenset({
+    "available", "for lease", "for sale", "for rent", "now leasing", "space available",
+    "leasing", "lease", "rent", "parking", "entrance", "exit", "no trespassing",
+    "private property", "loading dock", "delivery", "speed limit", "stop", "one way",
+    "caution", "warning", "reserved", "fire lane", "visitors", "open", "closed",
+})
+
+
+def _is_bare_address_name(val, addr=""):
+    s = str(val or "").strip()
+    if not s:
+        return True
+    if _is_placeholder_val(s):
+        return True
+    low = re.sub(r"[^\w\s]", " ", s.lower())
+    low_sp = " ".join(low.split())
+    if low_sp in _NON_BUSINESS_SIGNAGE_WORDS or any(low_sp.startswith(w + " ") or low_sp.endswith(" " + w) for w in ("for lease", "for sale", "for rent", "space available", "now leasing")):
+        return True
+    if re.search(r"#\d{5,}", s):
+        return True
+    if re.match(r"^\d{1,5}\s+[A-Za-z0-9.\s]+(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Dr|Drive|Ln|Lane|Way|Pkwy|Ct)\.?$", s, re.I):
+        return True
+    if addr and _normalize_addr_cmp(s) and _normalize_addr_cmp(s) == _normalize_addr_cmp(addr):
+        return True
+    return False
+
+
+def _google_places_lookup(lat, lon, address="", name="", maps_key="", cache_dir=None):
+    """Consulta opcional Google Maps Places API (si existe Google Maps Key configurada) para nombre real de empresa y canal."""
+    gk = str(maps_key or "").strip()
+    if not gk:
+        return {}
+    gkey = hashlib.md5(f"{round(float(lat), 5)}_{round(float(lon), 5)}_{str(name or '')[:30]}".encode()).hexdigest()[:14]
+    disk_gp = os.path.join(cache_dir, f"gplaces_{gkey}.json") if cache_dir else None
+    hit, payload, is_neg = _read_disk_cache(disk_gp, "v1_gplace", _TTL_CONTACTS_SEC, neg_ttl_sec=_TTL_NEG_LOOKUP_SEC)
+    if hit:
+        return dict(payload or {}) if not is_neg else {}
+    try:
+        u = (
+            f"https://maps.googleapis.com/maps/api/place/nearbysearch/json"
+            f"?location={float(lat):.6f},{float(lon):.6f}&radius=60&key={urllib.parse.quote(gk)}"
+        )
+        data = _http_get_json(u, timeout=4.8)
+        results = data.get("results") or []
+        bad_types = {"locality", "political", "route", "street_address", "neighborhood", "postal_code"}
+        chosen = None
+        for r in results:
+            rtypes = set(r.get("types") or [])
+            rname = str(r.get("name") or "").strip()
+            if not rname or (rtypes and rtypes.issubset(bad_types)):
+                continue
+            chosen = r
+            break
+        if not chosen:
+            _write_disk_cache(disk_gp, "v1_gplace", {}, is_neg=True)
+            return {}
+        pid = str(chosen.get("place_id") or "")
+        out = {
+            "name": str(chosen.get("name") or "").strip(),
+            "address": str(chosen.get("vicinity") or "").strip(),
+            "placeId": pid,
+            "googleMapsUrl": f"https://www.google.com/maps/place/?q=place_id:{urllib.parse.quote(pid)}" if pid else "",
+            "phone": "",
+            "website": "",
+        }
+        if pid:
+            try:
+                du = (
+                    f"https://maps.googleapis.com/maps/api/place/details/json"
+                    f"?place_id={urllib.parse.quote(pid)}&fields=name,formatted_address,formatted_phone_number,website,url&key={urllib.parse.quote(gk)}"
+                )
+                det = (_http_get_json(du, timeout=4.5).get("result") or {})
+                if det.get("name"):
+                    out["name"] = str(det["name"]).strip()
+                if det.get("formatted_address"):
+                    out["address"] = str(det["formatted_address"]).split(",")[0].strip()
+                if det.get("formatted_phone_number"):
+                    out["phone"] = normalize_phone_e164(det["formatted_phone_number"]) or det["formatted_phone_number"]
+                if det.get("website"):
+                    out["website"] = str(det["website"]).strip()
+                if det.get("url"):
+                    out["googleMapsUrl"] = str(det["url"]).strip()
+            except Exception:
+                pass
+        _write_disk_cache(disk_gp, "v1_gplace", out, is_neg=not bool(out.get("name")))
+        return out
+    except Exception:
+        return {}
+
+
 _GEMINI_GROUND_COOLDOWN_UNTIL = 0.0
 
 # [Bloque A - Puntos 2 y 4] Jerarquía explícita de autoridad + normalización E.164/dirección/nombres + conflictSources
@@ -1346,8 +1726,12 @@ _AUTHORITY_RANK = {
     "NJOGIS Catastro MOD-IV": 100,
     "NJParcels Clerk/Tax": 95,
     "SEC EDGAR": 92,
+    "CMS NPPES (US Gov)": 90,
+    "GLEIF LEI Registry": 89,
+    "ProPublica IRS 990": 88,
     "US Census": 86,
     "Somerset County CAD": 85,
+    "Google Maps Places": 82,
     "Web Oficial JSON-LD": 76,
     "Web Oficial": 72,
     "RDAP Dominio": 70,
@@ -1424,8 +1808,12 @@ _SOURCE_URLS = {
     "NJOGIS Catastro MOD-IV": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
     "NJParcels Clerk/Tax": "https://njparcels.com/property/",
     "SEC EDGAR": "https://efts.sec.gov/LATEST/search-index",
+    "CMS NPPES (US Gov)": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+    "GLEIF LEI Registry": "https://api.gleif.org/api/v1/lei-records",
+    "ProPublica IRS 990": "https://projects.propublica.org/nonprofits/api/v2/search.json",
     "US Census": "https://geocoding.geo.census.gov/geocoder/geographies/coordinates",
     "Somerset County CAD": "https://maps.co.somerset.nj.us/arcgis/rest/services/",
+    "Google Maps Places": "https://maps.google.com/",
     "Web Oficial JSON-LD": "https://schema.org/LocalBusiness",
     "Web Oficial": "https://schema.org/WebSite",
     "RDAP Dominio": "https://rdap.org/",
@@ -1437,6 +1825,42 @@ _SOURCE_URLS = {
     "Gemini Google Search": "https://generativelanguage.googleapis.com/",
     "Wikidata": "https://www.wikidata.org/w/api.php",
 }
+
+
+def _calculate_field_confidence(authority_rank, num_sources, status, source_name):
+    """
+    Calcula score de confianza 0-100 para un campo basado en:
+    - authority_rank: rango de autoridad de la fuente principal (0-100)
+    - num_sources: número de fuentes independientes que corroboran
+    - status: estado del campo (verified, corroborated, suggested, review_llm, not_found)
+    - source_name: nombre de la fuente principal
+    """
+    base = min(max(authority_rank, 0), 100)
+    
+    # Bonus por corroboración multi-fuente
+    if num_sources >= 3:
+        base += 15
+    elif num_sources == 2:
+        base += 8
+    
+    # Ajuste por status
+    if status == "verified":
+        base += 10
+    elif status == "corroborated":
+        base += 5
+    elif status == "review_llm":
+        base -= 15
+    elif status == "not_found_after_sources":
+        base = 0
+    elif status == "suggested":
+        pass  # base unchanged
+    
+    # Penalización para fuentes LLM
+    if "Gemini" in source_name:
+        base -= 10
+    
+    return max(0, min(100, round(base)))
+
 
 def _source_license_for(source_name):
     m = _SOURCE_LICENSE_MATRIX.get(source_name)
@@ -1488,6 +1912,7 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
 
     def _mk_prov(v_str, s_str, r_num, all_s, status_str="suggested"):
         u_str = v_str if (field == "website" and str(v_str).startswith("http")) else _SOURCE_URLS.get(s_str, src_url)
+        confidence = _calculate_field_confidence(r_num, len(all_s), status_str, s_str)
         return {
             "value": v_str,
             "source": s_str,
@@ -1499,6 +1924,7 @@ def _apply_authoritative_field(out, field_prov, conflicts, field, raw_val, sourc
             "status": status_str,
             "allSources": all_s,
             "attempts": prev_atts[-12:],
+            "fieldConfidence": confidence,
         }
 
     if not cur_val or _is_placeholder_val(cur_val):
@@ -1613,7 +2039,7 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
         'Leave unknown fields as empty string "".'
     )
     models = ("gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-3.1-flash-lite-preview")
-    saw_429 = False
+    quota_exhausted = False
     last_err = ""
     for gk in keys[:3]:
         for gm in models:
@@ -1637,6 +2063,7 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
                 parsed = json.loads(m_obj.group(0)) if m_obj else {}
                 chunks = ((cand.get("groundingMetadata") or {}).get("groundingChunks") or [])
                 out = {
+                    "company": str(parsed.get("company") or "").strip()[:80],
                     "owner": str(parsed.get("ownerOrLandlord") or "").strip()[:80],
                     "operator": str(parsed.get("propertyManager") or parsed.get("company") or "").strip()[:80],
                     "phone": str(parsed.get("phone") or "").strip()[:28],
@@ -1674,8 +2101,14 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
                     return out
             except urllib.error.HTTPError as he:
                 last_err = f"HTTP {he.code}"
-                if he.code == 429:
-                    saw_429 = True
+                try:
+                    err_body = he.read().decode("utf-8")
+                    if "RESOURCE_EXHAUSTED" in err_body or "quota" in err_body.lower():
+                        quota_exhausted = True
+                except Exception:
+                    pass
+                if he.code == 429 or quota_exhausted:
+                    quota_exhausted = True
                     break
                 if he.code in (400, 404):
                     continue
@@ -1683,13 +2116,20 @@ def gemini_google_search_grounding(name, address, city="Somerset", state="NJ", p
             except Exception as exc:
                 last_err = str(exc)
                 continue
-    _intel_record_call("gemini_ground", ok=False, err_msg=last_err or "Sin coincidencias")
-    if saw_429:
-        _GEMINI_GROUND_COOLDOWN_UNTIL = time.time() + 180.0
-    else:
+        if quota_exhausted:
+            break
+    
+    if quota_exhausted:
+        _GEMINI_GROUND_COOLDOWN_UNTIL = time.time() + 3600.0
         _write_disk_cache(disk_g, _SCHEMA_VER_GROUND, {}, is_neg=True)
         with _INTEL_LOCK:
             _GROUNDING_CACHE[gkey_hash] = {"_ts": time.time(), "_neg": True, "payload": {}}
+        return {}
+    
+    _intel_record_call("gemini_ground", ok=False, err_msg=last_err or "Sin coincidencias")
+    _write_disk_cache(disk_g, _SCHEMA_VER_GROUND, {}, is_neg=True)
+    with _INTEL_LOCK:
+        _GROUNDING_CACHE[gkey_hash] = {"_ts": time.time(), "_neg": True, "payload": {}}
     return {}
 
 
@@ -1711,8 +2151,12 @@ _SOURCE_FAMILY_MAP = {
     "NJOGIS Catastro MOD-IV": "NJOGIS",
     "NJParcels Clerk/Tax": "NJOGIS",
     "SEC EDGAR": "SEC_EDGAR",
+    "CMS NPPES (US Gov)": "CMS_NPPES",
+    "GLEIF LEI Registry": "GLEIF_LEI",
+    "ProPublica IRS 990": "PROPUBLICA_IRS",
     "US Census": "US_CENSUS",
     "Somerset County CAD": "SOMERSET_CAD",
+    "Google Maps Places": "GOOGLE_PLACES",
     "Web Oficial JSON-LD": "WEB_OFICIAL",
     "Web Oficial": "WEB_OFICIAL",
     "RDAP Dominio": "RDAP",
@@ -1969,6 +2413,9 @@ _SOURCE_LICENSE_MATRIX = {
     "USGS 3DEP LiDAR 3D": {"license": "U.S. Public Domain", "attribution": "USGS 3DEP", "commercialOk": True, "requiresAttribution": False},
     "US Census": {"license": "U.S. Public Domain", "attribution": "U.S. Census Bureau", "commercialOk": True, "requiresAttribution": False},
     "SEC EDGAR": {"license": "U.S. Public Domain", "attribution": "U.S. SEC EDGAR", "commercialOk": True, "requiresAttribution": False},
+    "CMS NPPES (US Gov)": {"license": "U.S. Public Domain (CMS HHS)", "attribution": "CMS NPPES NPI Registry", "commercialOk": True, "requiresAttribution": False},
+    "GLEIF LEI Registry": {"license": "CC0 1.0 Public Domain (GLEIF)", "attribution": "Global Legal Entity Identifier Foundation", "commercialOk": True, "requiresAttribution": False},
+    "ProPublica IRS 990": {"license": "Public IRS Form 990 / CC BY-NC-SA API Ref.", "attribution": "ProPublica Nonprofit Explorer / IRS", "commercialOk": True, "requiresAttribution": True},
     "Wikidata": {"license": "CC0 1.0 Public Domain", "attribution": "Wikidata", "commercialOk": True, "requiresAttribution": False},
     "OSM Building": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap contributors", "commercialOk": True, "requiresAttribution": True},
     "Overpass POIs": {"license": "ODbL 1.0 (Share-Alike)", "attribution": "© OpenStreetMap / Overpass", "commercialOk": True, "requiresAttribution": True},
@@ -1981,6 +2428,7 @@ _SOURCE_LICENSE_MATRIX = {
     "Web Oficial": {"license": "Public Web B2B Facts", "attribution": "Sitio Web Corporativo", "commercialOk": True, "requiresAttribution": False},
     "RDAP Dominio": {"license": "ICANN Public RDAP", "attribution": "RDAP / DNS Público", "commercialOk": True, "requiresAttribution": False},
     "NJParcels Clerk/Tax": {"license": "NJ Tax Public Index", "attribution": "NJParcels Public Index", "commercialOk": True, "requiresAttribution": False},
+    "Google Maps Places": {"license": "Google Maps Platform API", "attribution": "Google Maps Places", "commercialOk": True, "requiresAttribution": True},
     "Google Satellite Z20/Z21": {"license": "Google Maps Visual Terms (Sin redistribución cruda)", "attribution": "© Google Satellite", "commercialOk": False, "requiresAttribution": True},
     "Esri Wayback": {"license": "Esri Imagery Terms (Ref. Visual)", "attribution": "Esri / NJGIN 2020", "commercialOk": False, "requiresAttribution": True},
     "Gemini Google Search": {"license": "AI Search Grounding (Corroborar)", "attribution": "Google Gemini Search", "commercialOk": True, "requiresAttribution": False},
@@ -2019,17 +2467,17 @@ def build_license_matrix(sources, fetched_at=None):
     return rows
 
 
-def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key=""):
+def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_photos_fn=None, cache_dir=None, gemini_key="", maps_key=""):
     """
     Pipeline gratuito con Jerarquía Explícita de Autoridad (Bloque A):
-    1) Oficial: MOD-IV Parcel (PAMS_PIN) + NJParcels Clerk/Tax + SEC EDGAR + US Census
-    2) Catastro CAD/OSM + Sitio Web Oficial (JSON-LD/HTML/MX/RDAP)
+    1) Oficial: MOD-IV Parcel (PAMS_PIN) + NJParcels Clerk/Tax + SEC EDGAR + US Census + CMS NPPES + GLEIF + IRS 990
+    2) Catastro CAD/OSM + Sitio Web Oficial (JSON-LD/HTML/MX/RDAP) + Google Places (si hay key)
     3) LLM Fallback: Gemini Google Search Grounding solo para huecos reales (sin sobrescribir fuentes oficiales)
     """
     pin_id = (parcel_info or {}).get("pamsPin") or ""
     mt_flag = "mt1" if base_result.get("multiTenantNeedsReview") else "mt0"
     bname_norm = re.sub(r"\W+", "", str(base_result.get("name") or "").lower())[:24]
-    ckey = f"{pin_id or f'{round(float(lat), 4)}_{round(float(lon), 4)}'}_{mt_flag}_{bname_norm}_{'g1' if gemini_key else 'g0'}"
+    ckey = f"{pin_id or f'{round(float(lat), 4)}_{round(float(lon), 4)}'}_{mt_flag}_{bname_norm}_{'g1' if gemini_key else 'g0'}_{'m1' if maps_key else 'm0'}"
     now = time.time()
     with _INTEL_LOCK:
         if ckey in _LOOKUP_DEEP_CACHE:
@@ -2088,22 +2536,50 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
 
     def _q_photon():
         try:
-            d = _http_get_json(f"https://photon.komoot.io/reverse?lat={float(lat):.6f}&lon={float(lon):.6f}", timeout=4.0)
+            d = _http_get_json(f"https://photon.komoot.io/reverse?lat={float(lat):.6f}&lon={float(lon):.6f}&limit=5", timeout=4.0)
             feats = d.get("features") or []
+            p_ring = (parcel_info or {}).get("polygon")
             if feats:
-                p = feats[0].get("properties") or {}
-                addr_p = " ".join(x for x in [p.get("housenumber"), p.get("street")] if x).strip()
-                return {"name": p.get("name") or "", "address": addr_p, "postcode": p.get("postcode") or ""}
+                p0 = feats[0].get("properties") or {}
+                addr_p = " ".join(x for x in [p0.get("housenumber"), p0.get("street")] if x).strip()
+                poi_name = ""
+                for ft in feats[:5]:
+                    pr = ft.get("properties") or {}
+                    if str(pr.get("osm_key") or "").lower() == "highway":
+                        continue
+                    gc = (ft.get("geometry") or {}).get("coordinates") or []
+                    in_same_spot = False
+                    if len(gc) >= 2:
+                        f_lon, f_lat = float(gc[0]), float(gc[1])
+                        d_m = math.hypot((f_lat - float(lat)) * 111132.0, (f_lon - float(lon)) * 84600.0)
+                        in_same_spot = (d_m <= 38.0) or bool(p_ring and point_in_ring(f_lat, f_lon, p_ring))
+                    ext = pr.get("extent")
+                    if not in_same_spot and isinstance(ext, list) and len(ext) == 4:
+                        min_lo, max_la, max_lo, min_la = [float(v) for v in ext]
+                        if (min_la - 0.00015) <= float(lat) <= (max_la + 0.00015) and (min_lo - 0.00020) <= float(lon) <= (max_lo + 0.00020):
+                            in_same_spot = True
+                    if not in_same_spot:
+                        continue
+                    cand_n = str(pr.get("name") or "").strip()
+                    st_n = str(pr.get("street") or "").strip()
+                    if cand_n and cand_n.lower() != st_n.lower() and not _is_bare_address_name(cand_n, addr_p):
+                        poi_name = cand_n
+                        if not addr_p and (pr.get("housenumber") or pr.get("street")):
+                            addr_p = " ".join(x for x in [pr.get("housenumber"), pr.get("street")] if x).strip()
+                        break
+                return {"name": poi_name or p0.get("name") or "", "poiName": poi_name, "address": addr_p, "postcode": p0.get("postcode") or ""}
         except Exception:
             pass
         return {}
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         f_cen = pool.submit(_q_census)
         f_pho = pool.submit(_q_photon)
+        f_gp = pool.submit(_google_places_lookup, lat, lon, base_result.get("address", ""), base_result.get("name", ""), maps_key, cache_dir) if maps_key else None
         f_pho_img = pool.submit(fetch_photos_fn, lat, lon, base_result.get("name", ""), base_result.get("website", "")) if fetch_photos_fn else None
         cen = f_cen.result(timeout=5.5)
         pho = f_pho.result(timeout=4.5)
+        gp_r = f_gp.result(timeout=5.0) if f_gp else {}
         extra_photos = f_pho_img.result(timeout=6.0) if f_pho_img else []
 
     clean_extra = [
@@ -2121,6 +2597,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         "canonicalAddress": cen.get("canonicalAddress", ""),
         "address": "",
         "name": "",
+        "resolvedBusinessName": "",
         "zip": base_result.get("zip") or pho.get("postcode") or "08873",
         "ownerName": "",
         "operator": "",
@@ -2136,6 +2613,9 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         "emailProvider": "",
         "registrantOrg": "",
         "secCorporate": {},
+        "nppesRecords": [],
+        "nonprofitRecord": {},
+        "gleifEntity": {},
         "buildingPhotos": kv_photos + clean_extra,
         "sources": [],
         "fieldProvenance": {},
@@ -2203,6 +2683,18 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         _apply_authoritative_field(out, field_prov, conflicts, "address", pho["address"], "Photon")
     if pho.get("name"):
         _apply_authoritative_field(out, field_prov, conflicts, "name", pho["name"], "Photon")
+    if gp_r:
+        out["sources"].append("Google Maps Places")
+        if gp_r.get("name"):
+            _apply_authoritative_field(out, field_prov, conflicts, "operator", gp_r["name"], "Google Maps Places")
+        if gp_r.get("address"):
+            _apply_authoritative_field(out, field_prov, conflicts, "address", gp_r["address"], "Google Maps Places")
+        if gp_r.get("phone"):
+            _apply_authoritative_field(out, field_prov, conflicts, "phone", gp_r["phone"], "Google Maps Places")
+        if gp_r.get("website"):
+            _apply_authoritative_field(out, field_prov, conflicts, "website", gp_r["website"], "Google Maps Places")
+        if gp_r.get("googleMapsUrl"):
+            out["googleMapsUrl"] = gp_r["googleMapsUrl"]
     if extra_photos:
         out["sources"].append("Wikimedia / Web Fotos")
 
@@ -2217,12 +2709,14 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
 
     wd_r = {}
     wd_brand_website_only = False
+    wd_qid_hint = base_result.get("wikidataQid") or ""
     if not out["multiTenantNeedsReview"]:
         wd_r = _wikidata_enrich(
             out["operator"] or out["name"] or base_result.get("name", ""),
             city=base_result.get("city", "Somerset"),
             state=base_result.get("state", "NJ"),
             cache_dir=cache_dir,
+            wikidata_qid=wd_qid_hint,
         )
         if wd_r:
             out["sources"].append("Wikidata")
@@ -2239,11 +2733,14 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     wd_att_reason = ("wikidata_brand_p856" if wd_r.get("scope") == "brand" else "wikidata_exact_p856") if (wd_r.get("website") or wd_r.get("qid")) else ("multi_inquilino_omitido" if out["multiTenantNeedsReview"] else "sin_match_wikidata")
     stage_attempts.append({"source": "Wikidata", "url": f"https://www.wikidata.org/wiki/{wd_r.get('qid','')}" if wd_r.get("qid") else _SOURCE_URLS["Wikidata"], "reason": wd_att_reason, "at": _now_iso})
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=7) as pool:
         f_w = pool.submit(_scrape_website_deep, out["website"], cache_dir) if out["website"] else None
         f_d = pool.submit(_dns_and_rdap_enrich, out["website"]) if out["website"] else None
         f_s = pool.submit(_sec_edgar_lookup, out["ownerName"] or out["operator"] or out["name"])
         f_nj = pool.submit(fetch_njparcels_enrichment, nj_mun, nj_blk, nj_lot, cache_dir) if (nj_mun and nj_blk and nj_lot) else None
+        f_np = pool.submit(_nppes_lookup, out["address"] or out["canonicalAddress"], out["name"] or out["operator"], base_result.get("city", "Somerset"), base_result.get("state", "NJ"), out["zip"], cache_dir)
+        f_pp = pool.submit(_propublica_nonprofit_lookup, out["name"], out["address"] or out["canonicalAddress"], out["ownerName"], base_result.get("city", "Somerset"), base_result.get("state", "NJ"), cache_dir)
+        f_gl = pool.submit(_gleif_corporate_lookup, out["ownerName"] or out["operator"] or out["name"], cache_dir)
         try:
             web = f_w.result(timeout=9.0) if f_w else {}
         except Exception:
@@ -2260,6 +2757,18 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
             nj_ext = f_nj.result(timeout=5.5) if f_nj else {}
         except Exception:
             nj_ext = {}
+        try:
+            nppes_r = f_np.result(timeout=5.5)
+        except Exception:
+            nppes_r = {}
+        try:
+            pp_r = f_pp.result(timeout=5.5)
+        except Exception:
+            pp_r = {}
+        try:
+            gleif_r = f_gl.result(timeout=5.5)
+        except Exception:
+            gleif_r = {}
 
     if nj_ext and out.get("parcel") is not None:
         for k, v in nj_ext.items():
@@ -2306,6 +2815,33 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         if sec_r.get("corporatePhone"):
             _apply_authoritative_field(out, field_prov, conflicts, "phone", sec_r["corporatePhone"], "SEC EDGAR")
         out["sources"].append("SEC EDGAR")
+
+    if nppes_r:
+        out["nppesRecords"] = nppes_r.get("organizations") or []
+        if nppes_r.get("phone"):
+            _apply_authoritative_field(out, field_prov, conflicts, "phone", nppes_r["phone"], "CMS NPPES (US Gov)")
+        if nppes_r.get("primaryOrg") and not out["multiTenantNeedsReview"]:
+            _apply_authoritative_field(out, field_prov, conflicts, "operator", nppes_r["primaryOrg"], "CMS NPPES (US Gov)")
+        for dm in nppes_r.get("decisionMakers") or []:
+            if not any(d.get("name", "").lower() == dm["name"].lower() for d in out["decisionMakers"]):
+                out["decisionMakers"].append(dm)
+        out["sources"].append("CMS NPPES (US Gov)")
+
+    if gleif_r:
+        out["gleifEntity"] = gleif_r
+        if gleif_r.get("legalName"):
+            _apply_authoritative_field(out, field_prov, conflicts, "ownerName", gleif_r["legalName"], "GLEIF LEI Registry")
+        out["sources"].append("GLEIF LEI Registry")
+
+    if pp_r:
+        out["nonprofitRecord"] = pp_r
+        if pp_r.get("legalName") and not out["multiTenantNeedsReview"]:
+            _apply_authoritative_field(out, field_prov, conflicts, "operator", pp_r["legalName"], "ProPublica IRS 990")
+        if pp_r.get("careOfName"):
+            cname = pp_r["careOfName"]
+            if not any(d.get("name", "").lower() == cname.lower() for d in out["decisionMakers"]):
+                out["decisionMakers"].append({"name": cname, "title": "Care-of / Oficial IRS 990", "source": "ProPublica IRS 990", "needsHumanReview": False})
+        out["sources"].append("ProPublica IRS 990")
 
     # Paso 3B: Gemini Google Search Grounding (SOLO para huecos restantes, nunca sobrescribe fuentes oficiales)
     need_grounding = bool(_split_api_keys(gemini_key)) and not (out["website"] and out["ownerName"] and out["phone"])
@@ -2362,6 +2898,9 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
     stage_attempts.append({"source": "Web Oficial", "url": out.get("website") or _SOURCE_URLS["Web Oficial"], "reason": "ok" if web else ("sin_website_para_scrape" if not out.get("website") else "sin_datos_scrape"), "at": _now_iso})
     stage_attempts.append({"source": "RDAP Dominio", "url": _SOURCE_URLS["RDAP Dominio"], "reason": "ok" if dns_r else ("sin_website" if not out.get("website") else "sin_rdap"), "at": _now_iso})
     stage_attempts.append({"source": "SEC EDGAR", "url": _SOURCE_URLS["SEC EDGAR"], "reason": "ok" if sec_r else "sin_match_edgar", "at": _now_iso})
+    stage_attempts.append({"source": "CMS NPPES (US Gov)", "url": _SOURCE_URLS["CMS NPPES (US Gov)"], "reason": "ok" if nppes_r else "sin_match_nppes", "at": _now_iso})
+    stage_attempts.append({"source": "GLEIF LEI Registry", "url": _SOURCE_URLS["GLEIF LEI Registry"], "reason": "ok" if gleif_r else "sin_match_lei", "at": _now_iso})
+    stage_attempts.append({"source": "ProPublica IRS 990", "url": _SOURCE_URLS["ProPublica IRS 990"], "reason": "ok" if pp_r else "sin_match_irs990", "at": _now_iso})
     stage_attempts.append({"source": "NJParcels Clerk/Tax", "url": _SOURCE_URLS["NJParcels Clerk/Tax"], "reason": "ok" if nj_ext else "sin_datos_njparcels", "at": _now_iso})
     if need_grounding:
         stage_attempts.append({"source": "Gemini Google Search", "url": _SOURCE_URLS["Gemini Google Search"], "reason": "ok" if (locals().get("g_res")) else "sin_resultado_o_cooldown", "at": _now_iso})
@@ -2369,6 +2908,32 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
         stage_attempts.append({"source": "Gemini Google Search", "url": _SOURCE_URLS["Gemini Google Search"], "reason": "no_requerido_o_sin_key", "at": _now_iso})
 
     # Garantizar contrato completo de fieldProvenance para TODOS los campos (incluyendo no encontrados tras N fuentes)
+    sign_list = list(base_result.get("streetSignage") or [])
+    g_res_safe = locals().get("g_res") or {}
+    multi_label = f"{out['tenants'][0]} (+{len(out['tenants']) - 1} emp.)" if (out.get("multiTenantNeedsReview") and len(out.get("tenants") or []) >= 2) else ""
+    biz_candidates = [
+        (gp_r.get("name"), "Google Maps Places"),
+        (out.get("primaryTenant"), "Overpass POIs"),
+        (g_res_safe.get("company"), "Gemini Google Search"),
+        ((nppes_r or {}).get("primaryOrg"), "CMS NPPES (US Gov)"),
+        ((pp_r or {}).get("legalName"), "ProPublica IRS 990"),
+        ((web or {}).get("company") if not wd_brand_website_only else "", "Web Oficial JSON-LD"),
+        (pho.get("poiName"), "Photon"),
+        (sign_list[0] if sign_list else "", "Visión Rótulos Calle"),
+        (multi_label, "Overpass POIs (Multi-Inquilino)"),
+        (out.get("operator"), "Directorio / Operador"),
+        ((parcel_info or {}).get("facName"), "NJOGIS Catastro MOD-IV"),
+    ]
+    for cand_bn, cand_src in biz_candidates:
+        bn_clean = str(cand_bn or "").strip()[:95]
+        if bn_clean and not _is_bare_address_name(bn_clean, out.get("address") or ""):
+            out["resolvedBusinessName"] = bn_clean
+            if _is_bare_address_name(out.get("name"), out.get("address") or ""):
+                out["name"] = bn_clean
+                if "name" not in field_prov or _is_bare_address_name(field_prov["name"].get("value"), out.get("address") or ""):
+                    _apply_authoritative_field(out, field_prov, conflicts, "name", bn_clean, cand_src)
+            break
+
     for req_f in ("pamsPin", "address", "phone", "email", "website", "ownerName", "operator", "decisionMakers"):
         if req_f == "pamsPin" and not out.get("pamsPin") and (out.get("parcel") or {}).get("pamsPin"):
             p_pin_v = (out.get("parcel") or {}).get("pamsPin", "")
@@ -2383,21 +2948,24 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
                 "status": "verified",
                 "allSources": ["NJOGIS Catastro MOD-IV"],
                 "attempts": [a for a in stage_attempts if "NJOGIS" in a["source"]] or list(stage_attempts[-2:]),
+                "fieldConfidence": _calculate_field_confidence(100, 1, "verified", "NJOGIS Catastro MOD-IV"),
             }
         elif req_f == "decisionMakers" and out.get("decisionMakers"):
             dm0 = out["decisionMakers"][0]
             dm_src = dm0.get("source") or "Web Oficial JSON-LD"
+            dm_rank = _AUTHORITY_RANK.get(dm_src, 55)
             field_prov["decisionMakers"] = {
                 "value": f"{len(out['decisionMakers'])} contacto(s): {dm0.get('name', '')}",
                 "source": dm_src,
                 "url": out.get("website") or _SOURCE_URLS.get(dm_src, ""),
                 "fetchedAtIso": _now_iso,
                 "license": _source_license_for(dm_src),
-                "authorityRank": _AUTHORITY_RANK.get(dm_src, 55),
-                "rank": _AUTHORITY_RANK.get(dm_src, 55),
+                "authorityRank": dm_rank,
+                "rank": dm_rank,
                 "status": "review_llm" if "gemini" in str(dm_src).lower() else "suggested",
                 "allSources": [dm_src],
                 "attempts": list(stage_attempts[-8:]),
+                "fieldConfidence": _calculate_field_confidence(dm_rank, 1, "review_llm" if "gemini" in str(dm_src).lower() else "suggested", dm_src),
             }
         elif req_f not in field_prov or not str(field_prov[req_f].get("value") or "").strip():
             # Campo no resuelto tras N fuentes: registrar último motivo y lista completa de attempts
@@ -2415,6 +2983,7 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
                 "lastReason": f"No encontrado tras {len(atts_for_field)} fuentes ({last_reason})",
                 "allSources": [],
                 "attempts": atts_for_field,
+                "fieldConfidence": 0,
             }
         else:
             fp_cur = field_prov[req_f]
@@ -2427,6 +2996,12 @@ def triangulate_property_and_contacts(lat, lon, base_result, parcel_info, fetch_
             fp_cur.setdefault("authorityRank", int(fp_cur.get("rank") or 30))
             fp_cur.setdefault("license", _source_license_for(fp_cur.get("source")))
             fp_cur.setdefault("url", _SOURCE_URLS.get(fp_cur.get("source"), ""))
+            fp_cur.setdefault("fieldConfidence", _calculate_field_confidence(
+                int(fp_cur.get("authorityRank") or 30),
+                len(fp_cur.get("allSources") or [fp_cur.get("source")]),
+                fp_cur.get("status") or "suggested",
+                fp_cur.get("source") or ""
+            ))
 
     out["decisionMakers"] = out["decisionMakers"][:6]
     out["buildingPhotos"] = out["buildingPhotos"][:6]

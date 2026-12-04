@@ -32,6 +32,7 @@ const HVACLeadExporter = {
         roofPolygon: building.roofPolygon || null,
         innerPolygons: building.innerPolygons || [],
         contact: building.contact || {},
+        curatedDossier: (building.contact && building.contact.curatedDossier) || null,
         buildingMetrics: building.buildingMetrics || {},
         units: building.preAuditRTUs || [],
         evidenceSnapshot: building.evidenceSnapshot || null,
@@ -68,6 +69,15 @@ const HVACLeadExporter = {
     }
   },
 
+  _escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   /**
    * Genera y abre en una ventana imprimible la Hoja Ejecutiva de Prospección del Inmueble
    */
@@ -75,6 +85,7 @@ const HVACLeadExporter = {
     if (!building) return;
 
     const b = building;
+    const esc = (v) => this._escapeHtml(v);
     const stats = this._calculateBuildingSummary(b);
     const dateStr = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
 
@@ -89,62 +100,64 @@ const HVACLeadExporter = {
       <html lang="es">
       <head>
         <meta charset="UTF-8">
-        <title>Auditoría HVAC & Hoja de Prospección - ${b.name}</title>
+        <title>Auditoría HVAC & Hoja de Prospección - ${esc(b.name)}</title>
         <style>
-          @page { size: letter; margin: 18mm; }
+          @page { size: letter; margin: 16mm; }
+          * { box-sizing: border-box; }
           body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            color: #1e293b;
-            line-height: 1.5;
-            font-size: 13px;
+            color: #0f172a;
+            line-height: 1.45;
+            font-size: 12px;
             background: #fff;
             margin: 0;
-            padding: 20px;
+            padding: 0;
           }
           .header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
             border-bottom: 2px solid #0f172a;
-            padding-bottom: 14px;
-            margin-bottom: 20px;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
           }
           .brand-title {
-            font-size: 20px;
+            font-size: 19px;
             font-weight: 800;
             color: #0f172a;
-            letter-spacing: -0.5px;
+            letter-spacing: -0.4px;
           }
           .brand-sub {
-            font-size: 11px;
-            color: #059669;
+            font-size: 10.5px;
+            color: #1d4ed8;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.5px;
           }
           .report-meta {
             text-align: right;
-            font-size: 11px;
-            color: #64748b;
+            font-size: 10.5px;
+            color: #475569;
           }
           .grid-2 {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 20px;
+            gap: 14px;
+            margin-bottom: 16px;
           }
           .card {
             background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 12px;
+            break-inside: avoid;
           }
           .card-title {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
-            color: #475569;
+            color: #1e293b;
             text-transform: uppercase;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
             border-bottom: 1px solid #e2e8f0;
             padding-bottom: 4px;
           }
@@ -152,25 +165,25 @@ const HVACLeadExporter = {
             display: flex;
             align-items: center;
             gap: 9px;
-            margin: 22px 0 10px;
-            padding-bottom: 6px;
-            border-bottom: 2px solid #e2e8f0;
+            margin: 18px 0 8px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #cbd5e1;
             break-after: avoid;
           }
           .section-num {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 25px;
-            height: 25px;
-            border-radius: 6px;
-            background: #2563eb;
+            width: 24px;
+            height: 24px;
+            border-radius: 5px;
+            background: #1d4ed8;
             color: #fff;
             font-size: 10px;
             font-weight: 800;
           }
           .section-title {
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 800;
             color: #0f172a;
             text-transform: uppercase;
@@ -184,32 +197,34 @@ const HVACLeadExporter = {
           .info-row {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 6px;
-            font-size: 12px;
+            gap: 8px;
+            margin-bottom: 5px;
+            font-size: 11px;
           }
-          .info-label { color: #64748b; }
-          .info-val { font-weight: 600; color: #0f172a; }
+          .info-label { color: #64748b; shrink: 0; }
+          .info-val { font-weight: 600; color: #0f172a; text-align: right; }
           .stat-banner {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin-bottom: 24px;
+            gap: 10px;
+            margin-bottom: 16px;
+            break-inside: avoid;
           }
           .stat-item {
-            background: #f1f5f9;
+            background: #f8fafc;
             border: 1px solid #cbd5e1;
-            padding: 12px;
-            border-radius: 8px;
+            padding: 10px;
+            border-radius: 6px;
             text-align: center;
           }
           .stat-num {
-            font-size: 22px;
+            font-size: 19px;
             font-weight: 800;
             color: #0f172a;
             margin-bottom: 2px;
           }
           .stat-desc {
-            font-size: 10px;
+            font-size: 9.5px;
             font-weight: 600;
             color: #475569;
             text-transform: uppercase;
@@ -217,21 +232,22 @@ const HVACLeadExporter = {
           table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 24px;
-            font-size: 11px;
+            margin-bottom: 16px;
+            font-size: 10.5px;
           }
           th {
-            background: #0f172a;
+            background: #111827;
             color: #fff;
             text-align: left;
-            padding: 8px 10px;
-            font-size: 10px;
+            padding: 7px 8px;
+            font-size: 9.5px;
             text-transform: uppercase;
           }
           td {
-            padding: 8px 10px;
+            padding: 7px 8px;
             border-bottom: 1px solid #e2e8f0;
           }
+          tr { break-inside: avoid; }
           tr:nth-child(even) { background: #f8fafc; }
           .badge {
             display: inline-block;
@@ -244,27 +260,20 @@ const HVACLeadExporter = {
           .badge-critical { background: #fee2e2; color: #991b1b; }
           .badge-aged { background: #fef3c7; color: #92400e; }
           .badge-ok { background: #d1fae5; color: #065f46; }
-          .alert-box {
-            background: #fffbeb;
-            border-left: 4px solid #f59e0b;
-            padding: 12px 16px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-            font-size: 12px;
-          }
           .pitch-box {
             background: #f0fdf4;
             border: 1px solid #bbf7d0;
-            padding: 14px;
-            border-radius: 8px;
-            margin-bottom: 20px;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            break-inside: avoid;
           }
           .footer {
-            margin-top: 30px;
-            border-top: 1px solid #e2e8f0;
-            padding-top: 10px;
-            font-size: 10px;
-            color: #94a3b8;
+            margin-top: 20px;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 8px;
+            font-size: 9.5px;
+            color: #64748b;
             display: flex;
             justify-content: space-between;
           }
@@ -272,15 +281,14 @@ const HVACLeadExporter = {
             background: #059669;
             color: #fff;
             border: none;
-            padding: 10px 18px;
+            padding: 9px 16px;
             border-radius: 6px;
             font-weight: 700;
             cursor: pointer;
-            font-size: 13px;
+            font-size: 12px;
           }
           @media print {
             .no-print { display: none !important; }
-            body { padding: 0; }
           }
         </style>
       </head>
@@ -291,93 +299,62 @@ const HVACLeadExporter = {
 
         <div class="header">
           <div>
-            <div class="brand-sub">Dossier de Prospección Comercial B2B</div>
-            <div class="brand-title">Auditoría Aérea de Climatización Rooftop</div>
-            <div style="font-size: 12px; color: #475569; margin-top: 2px;">Somerset County • Franklin Township, NJ 08873</div>
+            <div class="brand-sub">Informe Técnico por Etapas · Inteligencia Inmobiliaria HVAC</div>
+            <div class="brand-title">${esc(b.name || 'Inmueble Auditado')}</div>
+            <div style="font-size: 11.5px; color: #475569; margin-top: 2px;">${esc(b.address)}, ${esc(b.city || 'Somerset')}, ${esc(b.state || 'NJ')} ${esc(b.zip || '08873')}</div>
           </div>
           <div class="report-meta">
-            <div><strong>Fecha:</strong> ${dateStr}</div>
-            <div><strong>Inmueble ID:</strong> ${b.id}</div>
+            <div><strong>Fecha del informe:</strong> ${esc(dateStr)}</div>
+            <div><strong>Inmueble ID:</strong> ${esc(b.id)}</div>
             <div><strong>Inspección:</strong> Fotogrametría Satelital de Alta Resolución</div>
           </div>
         </div>
 
-        <!-- Métricas Clave de Negocio -->
+        <!-- ETAPA 1: Foto(s) del inmueble al inicio + Métricas de apertura -->
         <div class="section-head">
-          <span class="section-num">01</span>
-          <span class="section-title">Lectura ejecutiva</span>
-          <span class="section-sub">Conteo, capacidad y valor N0/N1</span>
+          <span class="section-num">E1</span>
+          <span class="section-title">Etapa 1 · Identificación visual y síntesis de apertura</span>
+          <span class="section-sub">Fotografía exterior al inicio · métricas clave · emitido ${esc(dateStr)}</span>
         </div>
-        <div class="stat-banner">
-          <div class="stat-item">
-            <div class="stat-num">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'}</div>
-            <div class="stat-desc">RTUs en Azotea</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-num">${stats.tonnageHeadline}</div>
-            <div class="stat-desc">Capacidad (${stats.capacityMethod} · ${stats.capacityStatus})</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-num" style="color: #059669;">${stats.pipelineValueFormatted}</div>
-            <div class="stat-desc">Valor Reemplazo (Solo N0/N1)</div>
-          </div>
-          <div class="stat-item">
-            <div class="stat-num" style="color: #2563eb;">${stats.annualPmFormatted}</div>
-            <div class="stat-desc">Contrato PM (Solo N0/N1)</div>
-          </div>
-        </div>
+        ${(() => {
+          const autoP = Array.isArray(b.contact && b.contact.buildingPhotos) ? b.contact.buildingPhotos.map(p => ({ url: p && p.url, label: (p && (p.source || p.title)) || 'Web' })) : [];
+          const manP = Array.isArray(b.photoEvidence && b.photoEvidence.photos) ? b.photoEvidence.photos.map(u => ({ url: u, label: 'Evidencia de campo' })) : [];
+          const allP = [...autoP, ...manP].filter(x => x.url && /^https?:\/\//i.test(String(x.url))).slice(0, 3);
+          return `
+            <div class="grid-2" style="margin-bottom: 14px;">
+              <div class="card" style="text-align: center;">
+                <div class="card-title">Fotografía del Inmueble (Inicio)</div>
+                ${allP.length ? `
+                  <img src="${esc(allP[0].url)}" alt="Fachada" style="width: 100%; max-height: 190px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1;" />
+                  <div style="font-size: 10px; color: #64748b; margin-top: 4px;">${esc(allP[0].label)}</div>
+                  ${allP.length > 1 ? `<div style="display:flex; gap:6px; margin-top:6px;">${allP.slice(1).map(p => `<img src="${esc(p.url)}" style="width:48%; height:64px; object-fit:cover; border-radius:4px; border:1px solid #cbd5e1;" />`).join('')}</div>` : ''}
+                ` : `<div style="font-size: 11px; color: #64748b; padding: 28px 10px;">Sin fotografía exterior capturada aún.</div>`}
+              </div>
+              <div class="card">
+                <div class="card-title">Indicadores Clave del Sitio</div>
+                <div class="stat-banner" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 10px;">
+                  <div class="stat-item"><div class="stat-num">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'}</div><div class="stat-desc">RTUs en Azotea</div></div>
+                  <div class="stat-item"><div class="stat-num">${esc(stats.tonnageHeadline)}</div><div class="stat-desc">Capacidad Est.</div></div>
+                  <div class="stat-item"><div class="stat-num" style="color: #059669;">${b.buildingMetrics && b.buildingMetrics.roofSqFt ? Number(b.buildingMetrics.roofSqFt).toLocaleString() : 'N/D'}</div><div class="stat-desc">Área Techo (sq ft)</div></div>
+                  <div class="stat-item"><div class="stat-num" style="color: #1d4ed8;">${(b.contact && b.contact.curatedDossier && b.contact.curatedDossier.readinessPct != null) ? b.contact.curatedDossier.readinessPct + '%' : (((b.contact && b.contact.contactVerification && b.contact.contactVerification.scorePct) || 0) + '%')}</div><div class="stat-desc">Cobertura Intel</div></div>
+                </div>
+                <div class="info-row"><span class="info-label">Giro / Actividad:</span><span class="info-val">${esc(b.industry)}</span></div>
+                <div class="info-row"><span class="info-label">Titular / Propietario:</span><span class="info-val">${esc((b.contact && (b.contact.ownerName || b.contact.propertyManager)) || 'Pendiente')}</span></div>
+                ${(() => {
+                  const svu = (b.photoEvidence && b.photoEvidence.streetViewUrl) || b.streetViewUrl || '';
+                  if (!svu) return '';
+                  return `<div class="info-row"><span class="info-label">Google Street View:</span><span class="info-val"><a href="${esc(svu)}" target="_blank" rel="noopener noreferrer">Abrir vista frontal »</a></span></div>`;
+                })()}
+              </div>
+            </div>
+          `;
+        })()}
 
-        <!-- Datos del Cliente y Ficha de Contacto -->
+        <!-- ETAPA 2: Inventario de RTUs Detectadas -->
         <div class="section-head">
-          <span class="section-num">02</span>
-          <span class="section-title">Ficha del inmueble y contactos posibles</span>
-          <span class="section-sub">Mismo perfil · información pública y verificable</span>
-        </div>
-        <div class="grid-2">
-          <div class="card">
-            <div class="card-title">Datos del Inmueble & Propietario</div>
-            <div class="info-row"><span class="info-label">Edificio:</span><span class="info-val">${b.name}</span></div>
-            <div class="info-row"><span class="info-label">Dirección:</span><span class="info-val">${b.address}, ${b.city}, ${b.state} ${b.zip}</span></div>
-            <div class="info-row"><span class="info-label">Giro / Actividad:</span><span class="info-val">${b.industry}</span></div>
-            <div class="info-row"><span class="info-label">Superficie Total:</span><span class="info-val">${b.buildingMetrics.totalSqFt != null ? Number(b.buildingMetrics.totalSqFt).toLocaleString() + " sq ft" : "Sin medir"}</span></div>
-            <div class="info-row"><span class="info-label">Superficie Techo:</span><span class="info-val">${b.buildingMetrics.roofSqFt != null ? Number(b.buildingMetrics.roofSqFt).toLocaleString() + " sq ft" : "Sin medir"}</span></div>
-            <div class="info-row"><span class="info-label">Membrana Cubierta:</span><span class="info-val">${b.buildingMetrics.roofMembrane || "Sin medir"}</span></div>
-          </div>
-
-          <div class="card">
-            <div class="card-title">Contactos posibles para acercamiento</div>
-            <div class="info-row"><span class="info-label">Responsable:</span><span class="info-val">${b.contact.propertyManager}</span></div>
-            <div class="info-row"><span class="info-label">Rol / cargo:</span><span class="info-val">${b.contact.decisionMakerTitle}</span></div>
-            <div class="info-row"><span class="info-label">Teléfono Directo:</span><span class="info-val">${b.contact.phone}</span></div>
-            <div class="info-row"><span class="info-label">Línea Secundaria:</span><span class="info-val">${b.contact.altPhone}</span></div>
-            <div class="info-row"><span class="info-label">Correo Electrónico:</span><span class="info-val">${b.contact.email}</span></div>
-            <div class="info-row"><span class="info-label">Sitio Web:</span><span class="info-val">${b.contact.website}</span></div>
-            ${(() => {
-              const extra = Array.isArray(b.contact.outreachContacts) ? b.contact.outreachContacts.slice(0, 8) : [];
-              if (!extra.length) return '';
-              return `<div class="info-row"><span class="info-label">Contactos del perfil (${extra.length}):</span><span class="info-val">${extra.map(x => [x.name, x.role, x.email, x.phone, x.source].filter(Boolean).join(' · ')).join(' | ')}</span></div>`;
-            })()}
-          </div>
-        </div>
-
-        <!-- Alerta Regulatoria EPA AIM Act -->
-        <div class="section-head">
-          <span class="section-num">03</span>
-          <span class="section-title">Alerta regulatoria y estado del expediente</span>
-          <span class="section-sub">EPA AIM Act · 3 checks manuales</span>
-        </div>
-        <div class="alert-box">
-          <strong>⚠️ Alerta de Transición Regulatoria EPA AIM Act (2025-2026):</strong><br>
-          Este inmueble posee <strong>${stats.r22Count} unidades con gas R-22</strong> (producción virgen prohibida) y 
-          <strong>${stats.r410aCount} unidades con gas R-410A</strong> que entran en la reducción obligatoria del 70% de producción para 2029. 
-          Cualquier fuga en serpentines o compresores implicará sobrecostos severos de reparación, haciendo urgente la sustitución proactiva a refrigerantes A2L (R-454B / R-32).
-        </div>
-
-        <!-- Inventario de RTUs Detectadas -->
-        <div class="section-head">
-          <span class="section-num">04</span>
-          <span class="section-title">Inventario fotogramétrico de unidades en techo</span>
-          <span class="section-sub">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'} RTUs · capacidad aproximada hasta placa/modelo</span>
+          <span class="section-num">E2</span>
+          <span class="section-title">Etapa 2 · Inventario técnico de unidades en azotea</span>
+          <span class="section-sub">${stats.totalUnits !== null ? stats.totalUnits : 'Pendiente'} RTUs · clasificación física sin estimaciones financieras</span>
         </div>
         <table>
           <thead>
@@ -388,7 +365,6 @@ const HVACLeadExporter = {
               <th>Método / Estado</th>
               <th>Refrigerante (placa)</th>
               <th>Edad / Estado</th>
-              <th>Costo Reemplazo</th>
             </tr>
           </thead>
           <tbody>
@@ -396,44 +372,56 @@ const HVACLeadExporter = {
               const uc = this._unitCapInfo(u);
               return `
               <tr>
-                <td><strong>${u.id}</strong></td>
-                <td>${u.label}</td>
-                <td><strong>${uc.rango}</strong></td>
-                <td>${uc.method} • ${uc.status} (${uc.confidence}%)</td>
-                <td>${u.refrigerant}</td>
+                <td><strong>${esc(u.id)}</strong></td>
+                <td>${esc(u.label || 'RTU')}</td>
+                <td><strong>${esc(uc.rango)}</strong></td>
+                <td>${esc(uc.method)} • ${esc(uc.status)} (${uc.confidence}%)</td>
+                <td>${esc(u.refrigerant || 'Sin placa')}</td>
                 <td>
                   <span class="badge ${(u.conditionTier || '').includes('Tier 4') ? 'badge-critical' : ((u.conditionTier || '').includes('Tier 3') ? 'badge-aged' : 'badge-ok')}">
-                    ${u.ageRangeEst || (u.ageYears != null ? `${u.ageYears} años` : 'Est. pendiente')} • ${(u.conditionTier || '').split(':')[0]}
+                    ${esc(u.ageRangeEst || (u.ageYears != null ? `${u.ageYears} años` : 'Est. pendiente'))} • ${esc((u.conditionTier || '').split(':')[0])}
                   </span>
                 </td>
-                <td>${(uc.allowMoney && u.estReplacementCost != null) ? `$${Number(u.estReplacementCost).toLocaleString()}` : 'Pendiente de placa'}</td>
               </tr>
             `;
             }).join('')}
           </tbody>
         </table>
 
-        <!-- Nota Técnica y Condiciones -->
+        <!-- ETAPA 3: Propiedad Legal y Contactos -->
         <div class="section-head">
-          <span class="section-num">05</span>
-          <span class="section-title">Resumen de inspección</span>
-          <span class="section-sub">BETA · verificación en campo pendiente</span>
+          <span class="section-num">E3</span>
+          <span class="section-title">Etapa 3 · Propiedad legal y contactos catalogados</span>
+          <span class="section-sub">Catastro, registros y canales verificados</span>
         </div>
-        <div class="pitch-box">
-          <div style="font-weight: 700; color: #166534; font-size: 12px; margin-bottom: 6px;">💡 Resumen de Inspección (BETA) para ${b.contact.propertyManager}:</div>
-          <p style="margin: 0; color: #14532d; font-size: 11.5px;">
-            Esta inspección aérea BETA identifica ${stats.totalUnits} unidad(es) en azotea (${stats.tonnageHeadline}; ${stats.criticalCount} marcadas como prioridad de inspección). Las capacidades por huella requieren confirmación física de placa modelo/serie para emitir cotización definitiva.
-          </p>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">Catastro &amp; Titularidad</div>
+            <div class="info-row"><span class="info-label">Catastro PIN:</span><span class="info-val">${esc((b.contact && b.contact.parcel && b.contact.parcel.pamsPin) || "N/D")}</span></div>
+            <div class="info-row"><span class="info-label">Responsable / Dueño:</span><span class="info-val">${esc((b.contact && (b.contact.ownerName || b.contact.propertyManager)) || "Pendiente")}</span></div>
+            <div class="info-row"><span class="info-label">Operador / Real Estate:</span><span class="info-val">${esc((b.contact && (b.contact.operator || b.contact.leasingCompany)) || "Pendiente")}</span></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Canales Directos</div>
+            <div class="info-row"><span class="info-label">Teléfono Directo:</span><span class="info-val">${esc((b.contact && b.contact.phone) || "Bloqueado")}</span></div>
+            <div class="info-row"><span class="info-label">Correo Electrónico:</span><span class="info-val">${esc((b.contact && b.contact.email) || "Bloqueado")}</span></div>
+            <div class="info-row"><span class="info-label">Sitio Web:</span><span class="info-val">${esc((b.contact && b.contact.website) || "Bloqueado")}</span></div>
+            ${(() => {
+              const extra = Array.isArray(b.contact && b.contact.outreachContacts) ? b.contact.outreachContacts.slice(0, 6) : [];
+              if (!extra.length) return '';
+              return `<div class="info-row"><span class="info-label">Contactos (${extra.length}):</span><span class="info-val">${extra.map(x => esc([x.name, x.role, x.email, x.phone].filter(Boolean).join(' · '))).join(' | ')}</span></div>`;
+            })()}
+          </div>
         </div>
 
         <div class="section-head">
-          <span class="section-num">06</span>
-          <span class="section-title">Cierre y trazabilidad</span>
-          <span class="section-sub">Mismo perfil del inmueble · 100% trazable / 0 invenciones</span>
+          <span class="section-num">E4</span>
+          <span class="section-title">Etapa 4 · Cierre y trazabilidad</span>
+          <span class="section-sub">Emitido ${esc(dateStr)} · 100% trazable / 0 invenciones</span>
         </div>
         <div class="footer">
-          <div>Reporte generado con HVAC Rooftop Units & Packages Locator • Somerset, NJ Edition</div>
-          <div>Fuentes: ${(b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' + ') : 'OSM (ODbL 1.0) / NJOGIS MOD-IV / USGS LiDAR'}</div>
+          <div>Informe emitido el ${esc(dateStr)} · HVAC Rooftop Units &amp; Packages Locator</div>
+          <div>Fuentes: ${esc((b.contact && b.contact.sources && b.contact.sources.length) ? b.contact.sources.join(' + ') : 'OSM (ODbL 1.0) / NJOGIS MOD-IV / USGS LiDAR')}</div>
         </div>
       </body>
       </html>
@@ -540,10 +528,14 @@ const HVACLeadExporter = {
     if ((minT === null || maxT === null) && allowMoney && u.estimatedTonnage != null) {
       minT = maxT = Number(u.estimatedTonnage);
     } else if ((minT === null || maxT === null) && typeof u.capacityRange === 'string') {
-      const m = u.capacityRange.match(/([\d.]+)(?:\s*[-–]\s*([\d.]+))?/);
+      const m = u.capacityRange.match(/(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?/);
       if (m) {
-        minT = parseFloat(m[1]);
-        maxT = m[2] ? parseFloat(m[2]) : minT;
+        const a = parseFloat(m[1]);
+        const b = m[2] ? parseFloat(m[2]) : a;
+        if (Number.isFinite(a)) {
+          minT = a;
+          maxT = Number.isFinite(b) ? b : a;
+        }
       }
     }
     const rango = (minT != null && maxT != null)

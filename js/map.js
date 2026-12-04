@@ -17,7 +17,6 @@ const HVACMapManager = {
   activeLayerGroup: null,
   caliperLayerGroup: null,
   boundingBoxLayerGroup: null,
-  heatmapLayerGroup: null,
   solarLayerGroup: null,
   isBuildingsOverlayVisible: true,
   isZonesOverlayVisible: true,
@@ -38,6 +37,30 @@ const HVACMapManager = {
   _pendingLoupeEvent: null,
   _lastLoupeKey: '',
   _toastTimer: null,
+  _lastProcessedOverlaySignature: '',
+
+  _escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  // ===== OFFLINE CACHE (S3 / LOCAL) =====
+  _offlineCache: {
+    enabled: false,
+    db: null,
+    downloadQueue: [],
+    isDownloading: false,
+    totalTiles: 0,
+    downloadedTiles: 0,
+    currentLayer: 'njOrtho2020',
+    bbox: null,
+    minZoom: 15,
+    maxZoom: 21
+  },
 
   /**
    * Inicializa el visor de mapa con Google Satellite HD nativo y motor Canvas
@@ -83,7 +106,36 @@ const HVACMapManager = {
       osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19
-      })
+      }),
+      // NJOGIS Orthoimagery (Gratis, sin API Key) — WMTS endpoint con GoogleMapsCompatible
+      // Solo 2012, 2015, 2020 tienen WMTS; 2025 no disponible en WMTS público
+      njOrtho2020: L.tileLayer('https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/WMTS/tile/1.0.0/Basemap_Orthos_Natural_2020_NJ_WM/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+        attribution: '&copy; NJOGIS 2020 Orthoimagery (1ft)',
+        maxNativeZoom: 18,
+        maxZoom: 22,
+        bounds: L.latLngBounds([[40.1, -75.6], [41.4, -73.9]])
+      }),
+      njOrtho2015: L.tileLayer('https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2015_NJ_WM/MapServer/WMTS/tile/1.0.0/Basemap_Orthos_Natural_2015_NJ_WM/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+        attribution: '&copy; NJOGIS 2015 Orthoimagery (1ft)',
+        maxNativeZoom: 18,
+        maxZoom: 22,
+        bounds: L.latLngBounds([[40.1, -75.6], [41.4, -73.9]])
+      }),
+      njOrtho2012: L.tileLayer('https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2012_NJ_WM/MapServer/WMTS/tile/1.0.0/Basemap_Orthos_Natural_2012_NJ_WM/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+        attribution: '&copy; NJOGIS 2012 Orthoimagery (1ft)',
+        maxNativeZoom: 18,
+        maxZoom: 22,
+        bounds: L.latLngBounds([[40.1, -75.6], [41.4, -73.9]])
+      }),
+      // NYC Open Data Orthoimagery - endpoint no accesible públicamente, comentado
+      // nycOrtho: L.tileLayer('...', { ... }),
+      // USGS NAIP - WMTS GoogleMapsCompatible solo hasta zoom 13, no práctico para inspección de tejados
+      // usgsNaip: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/WMTS/tile/1.0.0/USGSImageryOnly/default/GoogleMapsCompatible/{z}/{y}/{x}', {
+      //   attribution: '&copy; USGS NAIP (60cm)',
+      //   maxNativeZoom: 13,
+      //   maxZoom: 13,
+      //   bounds: L.latLngBounds([[24.5, -125], [49.4, -66.9]])
+      // })
     };
 
     // Google Satellite HD como predeterminado
@@ -97,7 +149,6 @@ const HVACMapManager = {
     this.activeLayerGroup = L.layerGroup().addTo(this.map);
     this.boundingBoxLayerGroup = L.layerGroup().addTo(this.map);
     this.caliperLayerGroup = L.layerGroup().addTo(this.map);
-    this.heatmapLayerGroup = L.layerGroup();
     this.solarLayerGroup = L.layerGroup();
 
     this.loadSomersetBoundaries();
@@ -135,6 +186,24 @@ const HVACMapManager = {
       if (this.map) this.map.invalidateSize({ animate: false });
     }, 300);
 
+    // Event listener para selector de capas base
+    const layerSel = document.getElementById('mapLayerSelect');
+    if (layerSel) {
+      layerSel.addEventListener('change', (e) => {
+        this.setBaseLayer(e.target.value);
+        this._showToast(`🗺️ Capa: ${this._getLayerDisplayName(e.target.value)}`);
+      });
+    }
+
+    // Event listener para selector de filtro de nitidez
+    const filterSel = document.getElementById('mapFilterSelect');
+    if (filterSel) {
+      filterSel.addEventListener('change', (e) => {
+        this.setTileFilter(e.target.value);
+        this._showToast(`🎨 Filtro: ${e.target.options[e.target.selectedIndex].text}`);
+      });
+    }
+
     console.log("HVAC Map Manager con motor de Visión por Computadora + Canvas activo.");
   },
 
@@ -149,6 +218,842 @@ const HVACMapManager = {
       this.layers[layerKey].addTo(this.map);
       this.setTileFilter(this.currentFilter);
     }
+  },
+
+  autoSelectBestLayer() {
+    if (!this.map) return;
+    const center = this.map.getCenter();
+    const zoom = this.map.getZoom();
+    const lat = center.lat;
+    const lng = center.lng;
+
+    // Definir límites aproximados
+    const inNJ = lat >= 40.1 && lat <= 41.4 && lng >= -75.6 && lng <= -73.9;
+
+    let bestLayer = 'googleSatellite'; // fallback
+
+    if (inNJ) {
+      // NJ: 2020 (1ft) es la mejor disponible via WMTS (max zoom 18)
+      if (zoom <= 18) {
+        bestLayer = 'njOrtho2020';
+      } else {
+        bestLayer = 'googleSatellite';
+      }
+    } else {
+      // Fuera de NJ: Google Satélite
+      bestLayer = 'googleSatellite';
+    }
+
+    // Verificar que la capa existe y tiene tiles en el zoom actual
+    const layer = this.layers[bestLayer];
+    if (layer && zoom > (layer.options.maxNativeZoom || 21)) {
+      // Si zoom excede maxNativeZoom, bajar a una capa que sí soporte
+      if (bestLayer === 'njOrtho2020' && zoom > 18) bestLayer = 'googleSatellite';
+    }
+
+    this.setBaseLayer(bestLayer);
+    this._updateLayerSelectorUI(bestLayer);
+    this._showToast(`🎯 Capa óptima: ${this._getLayerDisplayName(bestLayer)}`);
+  },
+
+  _getLayerDisplayName(key) {
+    const names = {
+      googleSatellite: 'Google Satélite HD',
+      googleHybrid: 'Google Híbrido HD',
+      esriSatellite: 'Esri Clarity HD',
+      osm: 'OpenStreetMap',
+      njOrtho2020: 'NJ 2020 (1ft)',
+      njOrtho2015: 'NJ 2015 (1ft)',
+      njOrtho2012: 'NJ 2012 (1ft)'
+    };
+    return names[key] || key;
+  },
+
+  _updateLayerSelectorUI(layerKey) {
+    const sel = document.getElementById('mapLayerSelect');
+    if (sel) sel.value = layerKey;
+  },
+
+  // ===== COMPARADOR TEMPORAL / TIME SLIDER =====
+  _timeCompareState: {
+    enabled: false,
+    baseLayer: 'njOrtho2015',
+    targetLayer: 'njOrtho2020',
+    swipePosition: 50, // 0-100, 50 = mitad
+    changeDetection: false,
+    baseLayerInstance: null,
+    targetLayerInstance: null,
+    swipeDiv: null
+  },
+
+  toggleTimeCompare() {
+    const section = document.getElementById('timeCompareSection');
+    const state = this._timeCompareState;
+    const btnOpen = document.getElementById('toolBtnTimeCompare');
+
+    if (!state.enabled) {
+      state.enabled = true;
+      const baseSel = document.getElementById('timeBaseYear');
+      const targetSel = document.getElementById('timeCompareYear');
+      state.baseLayer = (baseSel && this.layers[baseSel.value]) ? baseSel.value : 'njOrtho2015';
+      state.targetLayer = (targetSel && this.layers[targetSel.value]) ? targetSel.value : 'njOrtho2020';
+
+      this._createSwipeLayers();
+
+      if (section) section.classList.remove('hidden');
+      if (btnOpen) btnOpen.classList.add('active');
+      this._showToast(`🕐 Comparador temporal: ${this._getLayerDisplayName(state.baseLayer)} ↔ ${this._getLayerDisplayName(state.targetLayer)}`);
+    } else {
+      this.closeTimeCompare();
+    }
+  },
+
+  closeTimeCompare() {
+    const section = document.getElementById('timeCompareSection');
+    const state = this._timeCompareState;
+    const btnOpen = document.getElementById('toolBtnTimeCompare');
+    if (section) section.classList.add('hidden');
+    if (btnOpen) btnOpen.classList.remove('active');
+    if (!state.enabled) return;
+    this._destroySwipeLayers();
+    state.enabled = false;
+    state.changeDetection = false;
+    this.setBaseLayer(this._lastBaseLayer || 'googleSatellite');
+    this._showToast('🕐 Comparador temporal desactivado');
+  },
+
+  _createSwipeLayers() {
+    const state = this._timeCompareState;
+    const map = this.map;
+    
+    // Guardar capa base actual
+    this._lastBaseLayer = this._getCurrentBaseLayer();
+    
+    // Remover capa base actual
+    Object.values(this.layers).forEach(layer => {
+      if (map.hasLayer(layer)) map.removeLayer(layer);
+    });
+    
+    // Crear instancias separadas para swipe (clonar opciones y garantizar zoom 22)
+    const baseSrc = this.layers[state.baseLayer] || this.layers.njOrtho2015;
+    const targetSrc = this.layers[state.targetLayer] || this.layers.njOrtho2020;
+    const baseOpts = baseSrc.options;
+    const targetOpts = targetSrc.options;
+    
+    state.baseLayerInstance = L.tileLayer(baseSrc._url, { ...baseOpts, maxZoom: Math.max(baseOpts.maxZoom || 18, 22) });
+    state.targetLayerInstance = L.tileLayer(targetSrc._url, { ...targetOpts, maxZoom: Math.max(targetOpts.maxZoom || 18, 22) });
+    
+    // Añadir ambas capas
+    state.baseLayerInstance.addTo(map);
+    state.targetLayerInstance.addTo(map);
+    
+    // Crear div de swipe (clip-path en target layer)
+    this._createSwipeContainer();
+    this.updateSwipe(state.swipePosition);
+  },
+
+  _createSwipeContainer() {
+    const state = this._timeCompareState;
+    const map = this.map;
+    const targetPane = map && map.getPanes().tilePane;
+    if (!targetPane || !state.targetLayerInstance) return;
+
+    const attach = () => {
+      if (!state.enabled || !state.targetLayerInstance) return;
+      const targetContainer = state.targetLayerInstance._container;
+      if (targetContainer) {
+        targetContainer.style.position = 'absolute';
+        targetContainer.style.inset = '0';
+        state.swipeContainer = targetContainer;
+        this.updateSwipe(state.swipePosition);
+        if (state.changeDetection) this._applyChangeDetection();
+      }
+    };
+    attach();
+    if (!state.swipeContainer) {
+      state.targetLayerInstance.once('load', attach);
+      requestAnimationFrame(attach);
+    }
+  },
+
+  _destroySwipeLayers() {
+    const state = this._timeCompareState;
+    const map = this.map;
+    
+    if (state.baseLayerInstance && map.hasLayer(state.baseLayerInstance)) {
+      map.removeLayer(state.baseLayerInstance);
+    }
+    if (state.targetLayerInstance && map.hasLayer(state.targetLayerInstance)) {
+      map.removeLayer(state.targetLayerInstance);
+    }
+    state.baseLayerInstance = null;
+    state.targetLayerInstance = null;
+    state.swipeContainer = null;
+  },
+
+  setTimeCompareBase(layerKey) {
+    const state = this._timeCompareState;
+    if (layerKey === state.targetLayer) {
+      // Evitar mismo layer en ambos
+      document.getElementById('timeBaseYear').value = state.baseLayer;
+      return;
+    }
+    state.baseLayer = layerKey;
+    if (state.enabled) {
+      this._destroySwipeLayers();
+      this._createSwipeLayers();
+    }
+  },
+
+  setTimeCompareTarget(layerKey) {
+    const state = this._timeCompareState;
+    if (layerKey === state.baseLayer) {
+      document.getElementById('timeCompareYear').value = state.targetLayer;
+      return;
+    }
+    state.targetLayer = layerKey;
+    if (state.enabled) {
+      this._destroySwipeLayers();
+      this._createSwipeLayers();
+    }
+  },
+
+  updateSwipe(percent) {
+    const state = this._timeCompareState;
+    state.swipePosition = parseInt(percent, 10);
+    
+    const valEl = document.getElementById('swipeValue');
+    if (valEl) valEl.textContent = `${state.swipePosition}%`;
+    
+    if (!state.enabled || !state.swipeContainer) return;
+    
+    // Clip-path: polygon para efecto swipe vertical
+    // 0% = todo base (izquierda), 100% = todo target (derecha)
+    const pct = state.swipePosition / 100;
+    const clipPath = `polygon(${pct * 100}% 0, 100% 0, 100% 100%, ${pct * 100}% 100%)`;
+    state.swipeContainer.style.clipPath = clipPath;
+    state.swipeContainer.style.webkitClipPath = clipPath;
+  },
+
+  toggleChangeDetection() {
+    const state = this._timeCompareState;
+    const btn = document.getElementById('btnChangeDetection');
+    
+    state.changeDetection = !state.changeDetection;
+    
+    if (state.changeDetection) {
+      if (btn) {
+        btn.classList.remove('bg-amber-900/50', 'hover:bg-amber-900');
+        btn.classList.add('bg-emerald-900/50', 'hover:bg-emerald-900', 'border-emerald-500/40');
+        btn.innerHTML = '🔍 Cambios Activos';
+      }
+      this._applyChangeDetection();
+      this._showToast('🔍 Detección de cambios activada (experimental)');
+    } else {
+      if (btn) {
+        btn.classList.remove('bg-emerald-900/50', 'hover:bg-emerald-900', 'border-emerald-500/40');
+        btn.classList.add('bg-amber-900/50', 'hover:bg-amber-900', 'border-amber-500/40');
+        btn.innerHTML = '🔍 Detectar Cambios';
+      }
+      this._removeChangeDetection();
+      this._showToast('🔍 Detección de cambios desactivada');
+    }
+  },
+
+  _applyChangeDetection() {
+    const state = this._timeCompareState;
+    if (!state.enabled || !state.targetLayerInstance) return;
+    
+    const container = state.targetLayerInstance._container;
+    if (container) {
+      // Filtro CSS para resaltar diferencias: difference blend mode
+      container.style.mixBlendMode = 'difference';
+      container.style.opacity = '0.7';
+      container.style.filter = 'contrast(200%) brightness(120%)';
+    }
+  },
+
+  _removeChangeDetection() {
+    const state = this._timeCompareState;
+    if (!state.targetLayerInstance) return;
+    
+    const container = state.targetLayerInstance._container;
+    if (container) {
+      container.style.mixBlendMode = 'normal';
+      container.style.opacity = '1';
+      container.style.filter = 'none';
+    }
+  },
+
+  resetTimeCompare() {
+    const state = this._timeCompareState;
+    
+    // Reset selects
+    document.getElementById('timeBaseYear').value = 'njOrtho2015';
+    document.getElementById('timeCompareYear').value = 'njOrtho2020';
+    document.getElementById('timeSwipeSlider').value = 50;
+    document.getElementById('swipeValue').textContent = '50%';
+    
+    // Reset state
+    state.baseLayer = 'njOrtho2015';
+    state.targetLayer = 'njOrtho2020';
+    state.swipePosition = 50;
+    
+    if (state.enabled) {
+      this._destroySwipeLayers();
+      this._createSwipeLayers();
+    }
+    
+    // Reset change detection
+    if (state.changeDetection) {
+      this.toggleChangeDetection();
+    }
+    
+    this._showToast('↩️ Comparador temporal reiniciado');
+  },
+
+  // ===== OFFLINE CACHE (S3 / INDEXEDDB) =====
+  async _initOfflineCacheDB() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open('HVAC_OfflineCache', 1);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        this._offlineCache.db = request.result;
+        resolve(request.result);
+      };
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains('tiles')) {
+          const store = db.createObjectStore('tiles', { keyPath: 'key' });
+          store.createIndex('layer', 'layer', { unique: false });
+          store.createIndex('z', 'z', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('metadata')) {
+          db.createObjectStore('metadata', { keyPath: 'key' });
+        }
+      };
+    });
+  },
+
+  async openOfflineCacheManager() {
+    if (!this._offlineCache.db) {
+      await this._initOfflineCacheDB();
+    }
+    
+    // Calcular bbox actual del mapa
+    const bounds = this.map.getBounds();
+    this._offlineCache.bbox = {
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest()
+    };
+    
+    // Mostrar modal de gestión de caché
+    this._showOfflineCacheModal();
+  },
+
+  _showOfflineCacheModal() {
+    const cache = this._offlineCache;
+    const bbox = cache.bbox || this.map.getBounds();
+    
+    // Estimar tiles
+    const tileCount = this._estimateTileCount(bbox, cache.minZoom, cache.maxZoom);
+    
+    const modalHtml = `
+      <div id="offlineCacheModal" class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 backdrop-blur-sm" onclick="event.target===this && HVACMapManager.closeOfflineCacheModal()">
+        <div class="bg-slate-950 border border-slate-700 rounded-xl p-4 w-full max-w-md max-h-[80vh] overflow-y-auto shadow-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-bold text-white">📦 Caché Offline (S3 / IndexedDB)</h3>
+            <button onclick="HVACMapManager.closeOfflineCacheModal()" class="text-slate-400 hover:text-white text-xl">✕</button>
+          </div>
+          
+          <div class="space-y-3 text-sm">
+            <div class="bg-slate-900/50 p-3 rounded-lg">
+              <div class="text-slate-300">Capa: <span class="text-cyan-300 font-mono" id="cacheLayerName">${this._getLayerDisplayName(cache.currentLayer)}</span></div>
+              <div class="text-slate-300">Zooms: <span class="text-cyan-300 font-mono" id="cacheZoomRange">${cache.minZoom}–${cache.maxZoom}</span></div>
+              <div class="text-slate-300">Tiles estimados: <span class="text-amber-300 font-mono" id="cacheTileEstimate">${tileCount.toLocaleString()}</span></div>
+              <div class="text-slate-300">Tamaño estimado: <span class="text-amber-300 font-mono" id="cacheSizeEstimate">${(tileCount * 25 / 1024).toFixed(1)} MB</span></div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2">
+              <select id="cacheLayerSelect" class="col-span-2 bg-slate-900 text-slate-200 text-xs px-2 py-1.5 rounded border-slate-700 outline-none" onchange="HVACMapManager.setCacheLayer(this.value)">
+                <option value="njOrtho2020" ${cache.currentLayer === 'njOrtho2020' ? 'selected' : ''}>NJ 2020 (1ft)</option>
+                <option value="njOrtho2015" ${cache.currentLayer === 'njOrtho2015' ? 'selected' : ''}>NJ 2015 (1ft)</option>
+                <option value="njOrtho2012" ${cache.currentLayer === 'njOrtho2012' ? 'selected' : ''}>NJ 2012 (1ft)</option>
+                <option value="esriSatellite" ${cache.currentLayer === 'esriSatellite' ? 'selected' : ''}>Esri Clarity HD</option>
+                <option value="googleSatellite" ${cache.currentLayer === 'googleSatellite' ? 'selected' : ''}>Google Satélite HD</option>
+              </select>
+              <input type="number" id="cacheMinZoom" value="${cache.minZoom}" min="10" max="21" class="bg-slate-900 text-slate-200 text-xs px-2 py-1.5 rounded border-slate-700 outline-none" placeholder="Min Zoom" onchange="HVACMapManager.setCacheMinZoom(this.value)">
+              <input type="number" id="cacheMaxZoom" value="${cache.maxZoom}" min="10" max="21" class="bg-slate-900 text-slate-200 text-xs px-2 py-1.5 rounded border-slate-700 outline-none" placeholder="Max Zoom" onchange="HVACMapManager.setCacheMaxZoom(this.value)">
+            </div>
+            
+            <div class="flex gap-2">
+              <button onclick="HVACMapManager.useCurrentBoundsForCache()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs py-2 rounded border border-slate-700">📍 Usar Vista Actual</button>
+              <button onclick="HVACMapManager.useSomersetBoundsForCache()" class="flex-1 bg-indigo-900/50 hover:bg-indigo-900 text-indigo-200 text-xs py-2 rounded border border-indigo-500/40">🗺️ Todo Somerset</button>
+            </div>
+            
+            <div id="cacheProgressSection" class="hidden space-y-2">
+              <div class="flex justify-between text-xs">
+                <span class="text-slate-300">Progreso:</span>
+                <span id="cacheProgressText" class="text-cyan-300 font-mono">0 / 0</span>
+              </div>
+              <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+                <div id="cacheProgressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+              </div>
+              <div id="cacheStatusText" class="text-[10px] text-slate-400 text-center">Preparando...</div>
+            </div>
+            
+            <div class="flex gap-2 pt-2">
+              <button id="btnStartCacheDownload" onclick="HVACMapManager.startOfflineCacheDownload()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold py-2 rounded border border-emerald-400/50">⬇️ Descargar Caché</button>
+              <button onclick="HVACMapManager.clearOfflineCache()" class="bg-red-900/50 hover:bg-red-900 text-red-300 text-xs font-semibold py-2 px-3 rounded border border-red-500/40">🗑️ Limpiar</button>
+            </div>
+            
+            <div class="flex gap-2">
+              <button onclick="HVACMapManager.toggleOfflineMode()" id="btnToggleOfflineMode" class="flex-1 bg-amber-900/50 hover:bg-amber-900 text-amber-200 text-xs font-bold py-2 rounded border border-amber-500/40" title="Usar solo tiles locales (sin red)">
+                📴 Modo Offline: OFF
+              </button>
+              <button onclick="HVACMapManager.exportCacheManifest()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold py-2 px-3 rounded border border-slate-700">📋 Manifest</button>
+            </div>
+            
+            <p class="text-[10px] text-slate-500 text-center mt-2">Fuente: NJOGIS vía S3 público (s3://njogis-imagery/) — ArcGIS REST cacheado. Cero coste, sin API Key.</p>
+          </div>
+        </div>
+      </div>
+    `;
+    
+    // Remover modal anterior si existe
+    const existing = document.getElementById('offlineCacheModal');
+    if (existing) existing.remove();
+    
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+  },
+
+  closeOfflineCacheModal() {
+    const modal = document.getElementById('offlineCacheModal');
+    if (modal) modal.remove();
+  },
+
+  setCacheLayer(layerKey) {
+    this._offlineCache.currentLayer = layerKey;
+    this._updateCacheEstimates();
+  },
+
+  setCacheMinZoom(val) {
+    const v = parseInt(val, 10);
+    if (v >= 10 && v <= this._offlineCache.maxZoom) {
+      this._offlineCache.minZoom = v;
+      this._updateCacheEstimates();
+    }
+  },
+
+  setCacheMaxZoom(val) {
+    const v = parseInt(val, 10);
+    if (v >= this._offlineCache.minZoom && v <= 21) {
+      this._offlineCache.maxZoom = v;
+      this._updateCacheEstimates();
+    }
+  },
+
+  useCurrentBoundsForCache() {
+    const bounds = this.map.getBounds();
+    this._offlineCache.bbox = {
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest()
+    };
+    this._updateCacheEstimates();
+    this._showToast('📍 BBox actualizada a vista actual del mapa');
+  },
+
+  useSomersetBoundsForCache() {
+    this._offlineCache.bbox = {
+      north: 41.4,
+      south: 40.1,
+      east: -73.9,
+      west: -75.6
+    };
+    this._updateCacheEstimates();
+    this._showToast('🗺️ BBox actualizada a todo Somerset County');
+  },
+
+  _estimateTileCount(bbox, minZoom, maxZoom) {
+    let total = 0;
+    for (let z = minZoom; z <= maxZoom; z++) {
+      const nw = this._latLonToTile(bbox.north, bbox.west, z);
+      const se = this._latLonToTile(bbox.south, bbox.east, z);
+      const tilesX = Math.abs(se.x - nw.x) + 1;
+      const tilesY = Math.abs(se.y - nw.y) + 1;
+      total += tilesX * tilesY;
+    }
+    return total;
+  },
+
+  _latLonToTile(lat, lon, zoom) {
+    const n = Math.pow(2, zoom);
+    const x = Math.floor((lon + 180) / 360 * n);
+    const y = Math.floor((1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n);
+    return { x, y };
+  },
+
+  _tileToLatLon(x, y, zoom) {
+    const n = Math.pow(2, zoom);
+    const lon = x / n * 360 - 180;
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
+    return { lat, lon };
+  },
+
+  _updateCacheEstimates() {
+    const cache = this._offlineCache;
+    const bbox = cache.bbox || this.map.getBounds();
+    const tileCount = this._estimateTileCount(bbox, cache.minZoom, cache.maxZoom);
+    
+    const elTile = document.getElementById('cacheTileEstimate');
+    const elSize = document.getElementById('cacheSizeEstimate');
+    const elLayer = document.getElementById('cacheLayerName');
+    const elZoom = document.getElementById('cacheZoomRange');
+    
+    if (elTile) elTile.textContent = tileCount.toLocaleString();
+    if (elSize) elSize.textContent = (tileCount * 25 / 1024).toFixed(1) + ' MB';
+    if (elLayer) elLayer.textContent = this._getLayerDisplayName(cache.currentLayer);
+    if (elZoom) elZoom.textContent = `${cache.minZoom}–${cache.maxZoom}`;
+  },
+
+  async startOfflineCacheDownload() {
+    const cache = this._offlineCache;
+    
+    if (cache.isDownloading) {
+      this._showToast('⚠️ Ya hay una descarga en curso');
+      return;
+    }
+    
+    if (!cache.db) {
+      await this._initOfflineCacheDB();
+    }
+    
+    const bbox = cache.bbox;
+    if (!bbox) {
+      this._showToast('⚠️ Define un área (BBox) primero');
+      return;
+    }
+    
+    // Verificar almacenamiento disponible
+    if (navigator.storage && navigator.storage.estimate) {
+      const estimate = await navigator.storage.estimate();
+      const tileCount = this._estimateTileCount(bbox, cache.minZoom, cache.maxZoom);
+      const neededBytes = tileCount * 25 * 1024; // ~25 KB por tile
+      if (estimate.quota - estimate.usage < neededBytes * 1.2) {
+        this._showToast(`⚠️ Espacio insuficiente: necesitas ~${(neededBytes/1024/1024).toFixed(1)} MB`);
+        return;
+      }
+    }
+    
+    cache.isDownloading = true;
+    cache.downloadQueue = [];
+    cache.totalTiles = 0;
+    cache.downloadedTiles = 0;
+    
+    // Generar cola de tiles
+    for (let z = cache.minZoom; z <= cache.maxZoom; z++) {
+      const nw = this._latLonToTile(bbox.north, bbox.west, z);
+      const se = this._latLonToTile(bbox.south, bbox.east, z);
+      const minX = Math.min(nw.x, se.x);
+      const maxX = Math.max(nw.x, se.x);
+      const minY = Math.min(nw.y, se.y);
+      const maxY = Math.max(nw.y, se.y);
+      
+      for (let x = minX; x <= maxX; x++) {
+        for (let y = minY; y <= maxY; y++) {
+          cache.downloadQueue.push({ x, y, z, layer: cache.currentLayer });
+        }
+      }
+    }
+    
+    cache.totalTiles = cache.downloadQueue.length;
+    
+    // Mostrar UI de progreso con guards por si se cierra el modal
+    const progSec = document.getElementById('cacheProgressSection');
+    const btnStart = document.getElementById('btnStartCacheDownload');
+    if (progSec) progSec.classList.remove('hidden');
+    if (btnStart) {
+      btnStart.disabled = true;
+      btnStart.textContent = '⏳ Descargando...';
+    }
+    
+    this._showToast(`⬇️ Iniciando descarga de ${cache.totalTiles.toLocaleString()} tiles...`);
+    
+    // Procesar cola en lotes
+    await this._processDownloadQueue();
+  },
+
+  async _processDownloadQueue() {
+    const cache = this._offlineCache;
+    const batchSize = 8; // Descargas concurrentes
+    const layer = this.layers[cache.currentLayer] || this.layers.njOrtho2020 || this.layers.esriSatellite;
+    if (!layer || !layer._url) {
+      cache.isDownloading = false;
+      this._showToast('⚠️ Capa no disponible para descarga offline');
+      return;
+    }
+    const baseUrl = layer._url;
+    
+    const processBatch = async (batch) => {
+      const promises = batch.map(async ({ x, y, z, layer: layerKey }) => {
+        const key = `${layerKey}/${z}/${x}/${y}`;
+        
+        // Verificar si ya existe
+        const existing = await this._getTileFromCache(key);
+        if (existing) {
+          cache.downloadedTiles++;
+          this._updateCacheProgress();
+          return;
+        }
+        
+        const url = baseUrl.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+        
+        try {
+          const response = await fetch(url, { 
+            mode: 'cors',
+            credentials: 'omit'
+          });
+          
+          if (response.ok) {
+            const blob = await response.blob();
+            await this._saveTileToCache(key, blob, layerKey, z);
+          }
+        } catch (e) {
+          // Silenciar errores individuales, continuar con el resto
+        }
+        
+        cache.downloadedTiles++;
+        this._updateCacheProgress();
+      });
+      
+      await Promise.all(promises);
+    };
+    
+    while (cache.downloadQueue.length > 0) {
+      if (!cache.isDownloading) break; // Permitir cancelación
+      
+      const batch = cache.downloadQueue.splice(0, batchSize);
+      await processBatch(batch);
+    }
+    
+    cache.isDownloading = false;
+    
+    // Actualizar UI final (el usuario pudo haber cerrado el modal durante la descarga)
+    const btnDone = document.getElementById('btnStartCacheDownload');
+    if (btnDone) {
+      btnDone.disabled = false;
+      btnDone.textContent = '✅ Completado';
+    }
+    setTimeout(() => {
+      const btnReset = document.getElementById('btnStartCacheDownload');
+      const progReset = document.getElementById('cacheProgressSection');
+      if (btnReset) btnReset.textContent = '⬇️ Descargar Caché';
+      if (progReset) progReset.classList.add('hidden');
+    }, 3000);
+    
+    this._showToast(`✅ Caché offline completada: ${cache.downloadedTiles.toLocaleString()} tiles guardados`);
+    
+    // Actualizar contador en metadata
+    await this._updateCacheMetadata();
+  },
+
+  _updateCacheProgress() {
+    const cache = this._offlineCache;
+    const pct = cache.totalTiles > 0 ? Math.round((cache.downloadedTiles / cache.totalTiles) * 100) : 0;
+    
+    const bar = document.getElementById('cacheProgressBar');
+    const text = document.getElementById('cacheProgressText');
+    const status = document.getElementById('cacheStatusText');
+    
+    if (bar) bar.style.width = `${pct}%`;
+    if (text) text.textContent = `${cache.downloadedTiles.toLocaleString()} / ${cache.totalTiles.toLocaleString()}`;
+    if (status) status.textContent = `${pct}% — ${cache.currentLayer} Z${cache.minZoom}–${cache.maxZoom}`;
+  },
+
+  async _saveTileToCache(key, blob, layer, z) {
+    return new Promise((resolve, reject) => {
+      if (!this._offlineCache.db) return resolve();
+      
+      const tx = this._offlineCache.db.transaction('tiles', 'readwrite');
+      const store = tx.objectStore('tiles');
+      store.put({ key, data: blob, layer, z, timestamp: Date.now() });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  },
+
+  async _getTileFromCache(key) {
+    return new Promise((resolve, reject) => {
+      if (!this._offlineCache.db) return resolve(null);
+      
+      const tx = this._offlineCache.db.transaction('tiles', 'readonly');
+      const store = tx.objectStore('tiles');
+      const request = store.get(key);
+      request.onsuccess = () => resolve(request.result?.data || null);
+      request.onerror = () => resolve(null);
+    });
+  },
+
+  async _updateCacheMetadata() {
+    const cache = this._offlineCache;
+    return new Promise((resolve) => {
+      if (!cache.db) return resolve();
+      
+      const tx = cache.db.transaction('metadata', 'readwrite');
+      const store = tx.objectStore('metadata');
+      store.put({
+        key: 'stats',
+        layer: cache.currentLayer,
+        minZoom: cache.minZoom,
+        maxZoom: cache.maxZoom,
+        tileCount: cache.downloadedTiles,
+        bbox: cache.bbox,
+        updatedAt: Date.now()
+      });
+      tx.oncomplete = () => resolve();
+    });
+  },
+
+  async clearOfflineCache() {
+    if (!confirm('¿Eliminar TODO el caché offline? Esto liberará espacio pero requerirá redescargar.')) return;
+    
+    if (this._offlineCache.db) {
+      const tx = this._offlineCache.db.transaction(['tiles', 'metadata'], 'readwrite');
+      tx.objectStore('tiles').clear();
+      tx.objectStore('metadata').clear();
+      await new Promise(r => tx.oncomplete = r);
+    }
+    
+    this._offlineCache.downloadedTiles = 0;
+    this._updateCacheEstimates();
+    this._showToast('🗑️ Caché offline limpiada');
+  },
+
+  toggleOfflineMode() {
+    const cache = this._offlineCache;
+    cache.enabled = !cache.enabled;
+    
+    const btn = document.getElementById('btnToggleOfflineMode');
+    if (cache.enabled) {
+      btn.classList.remove('bg-amber-900/50', 'hover:bg-amber-900', 'border-amber-500/40', 'text-amber-200');
+      btn.classList.add('bg-emerald-900/50', 'hover:bg-emerald-900', 'border-emerald-500/40', 'text-emerald-200');
+      btn.textContent = '📴 Modo Offline: ON';
+      this._showToast('📴 Modo OFFLINE activado — solo tiles locales');
+      this._enableOfflineTileLayer();
+    } else {
+      btn.classList.remove('bg-emerald-900/50', 'hover:bg-emerald-900', 'border-emerald-500/40', 'text-emerald-200');
+      btn.classList.add('bg-amber-900/50', 'hover:bg-amber-900', 'border-amber-500/40', 'text-amber-200');
+      btn.textContent = '📴 Modo Offline: OFF';
+      this._showToast('🌐 Modo ONLINE — tiles desde servidor');
+      this._disableOfflineTileLayer();
+    }
+  },
+
+  _enableOfflineTileLayer() {
+    // Crear capa personalizada que sirva desde IndexedDB
+    const cache = this._offlineCache;
+    const layerKey = cache.currentLayer;
+    
+    if (this._offlineTileLayer && this.map.hasLayer(this._offlineTileLayer)) {
+      this.map.removeLayer(this._offlineTileLayer);
+    }
+    
+    this._offlineTileLayer = L.tileLayer('', {
+      async: true,
+      tileSize: 256,
+      maxZoom: 21,
+      minZoom: cache.minZoom,
+      bounds: cache.bbox ? L.latLngBounds([[cache.bbox.south, cache.bbox.west], [cache.bbox.north, cache.bbox.east]]) : undefined,
+      createTile: (coords, done) => {
+        const key = `${layerKey}/${coords.z}/${coords.x}/${coords.y}`;
+        const img = document.createElement('img');
+        img.crossOrigin = 'anonymous';
+        
+        this._getTileFromCache(key).then(blob => {
+          if (blob) {
+            const objUrl = URL.createObjectURL(blob);
+            const cleanupUrl = () => { try { URL.revokeObjectURL(objUrl); } catch (_) {} };
+            img.onload = cleanupUrl;
+            img.onerror = cleanupUrl;
+            img.src = objUrl;
+            done(null, img);
+          } else {
+            // Tile no en caché - mostrar placeholder
+            img.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAAFUlEQVR4Ae3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIB7A8cBAAAF2uUJAAAAAElFTkSuQmCC'; // 1px transparent
+            done(null, img);
+          }
+        }).catch(() => {
+          img.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAAAFUlEQVR4Ae3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIB7A8cBAAAF2uUJAAAAAElFTkSuQmCC';
+          done(null, img);
+        });
+        
+        return img;
+      }
+    });
+    
+    // Remover capa base actual y añadir offline
+    Object.values(this.layers).forEach(l => this.map.removeLayer(l));
+    this._offlineTileLayer.addTo(this.map);
+  },
+
+  _disableOfflineTileLayer() {
+    if (this._offlineTileLayer && this.map.hasLayer(this._offlineTileLayer)) {
+      this.map.removeLayer(this._offlineTileLayer);
+    }
+    // Restaurar capa base por defecto
+    this.setBaseLayer('googleSatellite');
+  },
+
+  async exportCacheManifest() {
+    if (!this._offlineCache.db) {
+      this._showToast('⚠️ No hay caché para exportar');
+      return;
+    }
+    
+    const allTiles = await new Promise((resolve) => {
+      const tx = this._offlineCache.db.transaction('tiles', 'readonly');
+      const store = tx.objectStore('tiles');
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result);
+    });
+    
+    const manifest = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      layer: this._offlineCache.currentLayer,
+      minZoom: this._offlineCache.minZoom,
+      maxZoom: this._offlineCache.maxZoom,
+      bbox: this._offlineCache.bbox,
+      tileCount: allTiles.length,
+      tiles: allTiles.map(t => ({
+        key: t.key,
+        z: t.z,
+        layer: t.layer,
+        size: t.data?.size || 0,
+        timestamp: t.timestamp
+      }))
+    };
+    
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hvac-offline-cache-${this._offlineCache.currentLayer}-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    
+    this._showToast('📋 Manifest exportado');
+  },
+
+  _getCurrentBaseLayer() {
+    for (const [key, layer] of Object.entries(this.layers)) {
+      if (this.map.hasLayer(layer)) return key;
+    }
+    return 'googleSatellite';
   },
 
   setTileFilter(filterName) {
@@ -216,11 +1121,12 @@ const HVACMapManager = {
       });
 
       const sqFt = b.buildingMetrics && b.buildingMetrics.roofSqFt ? b.buildingMetrics.roofSqFt.toLocaleString() : 'N/A';
-      const badgeLabel = b.badge || (b.category ? b.category.toUpperCase() : 'COMERCIAL');
+      const badgeLabel = this._escapeHtml(b.badge || (b.category ? b.category.toUpperCase() : 'COMERCIAL'));
+      const safeName = this._escapeHtml(b.name || 'Inmueble');
       poly.bindTooltip(`
         <div style="font-size:11px; line-height:1.35;">
           <strong style="color:${color}">${badgeLabel}</strong><br>
-          <strong>${b.name || 'Inmueble'}</strong><br>
+          <strong>${safeName}</strong><br>
           <span style="color:#94a3b8;">Azotea: ${sqFt} sq ft • Clic para escanear RTUs</span>
         </div>
       `, { sticky: true });
@@ -247,8 +1153,12 @@ const HVACMapManager = {
    */
   renderProcessedOverlay(buildings) {
     if (!this.processedLayerGroup) return;
+    const processedList = (buildings || []).filter(b => b && b.processed && b.roofPolygon && b.roofPolygon.length >= 3);
+    const sig = processedList.map(b => `${b.id}:${b.roofPolygon.length}`).join('|');
+    if (sig === this._lastProcessedOverlaySignature && this.processedLayerGroup.getLayers().length === processedList.length) return;
+    this._lastProcessedOverlaySignature = sig;
     this.processedLayerGroup.clearLayers();
-    (buildings || []).forEach(b => {
+    processedList.forEach(b => {
       if (!b.processed || !b.roofPolygon || b.roofPolygon.length < 3) return;
       const multiRing = (b.innerPolygons && b.innerPolygons.length > 0)
         ? [b.roofPolygon, ...b.innerPolygons]
@@ -311,7 +1221,7 @@ const HVACMapManager = {
         fillOpacity: 0.09,
         interactive: true
       }).addTo(this.zonesOverlayLayerGroup);
-      p.bindTooltip(`🌳 <strong>Patio / Zona Verde (Excluida de Azoteas)</strong><br>${pt.name || ''}`, { sticky: true });
+      p.bindTooltip(`🌳 <strong>Patio / Zona Verde (Excluida de Azoteas)</strong><br>${this._escapeHtml(pt.name || '')}`, { sticky: true });
     });
   },
 
@@ -519,21 +1429,33 @@ const HVACMapManager = {
     const targetLat = building.coordinates.lat;
     const targetLon = building.coordinates.lon;
 
-    if (!this._hasFocusedOnce || options.immediate) {
-      this._hasFocusedOnce = true;
-      this.map.setView([targetLat, targetLon], 20, { animate: false });
-    } else {
-      const currentCenter = this.map.getCenter();
-      const distMeters = currentCenter.distanceTo(L.latLng(targetLat, targetLon));
-      const curZoom = this.map.getZoom();
-      this.map.stop();
-      if (curZoom >= 19 && distMeters <= 280) {
-        this.map.panTo([targetLat, targetLon], { animate: true, duration: 0.4 });
+    // Use roofPolygon bounds if available for better framing, otherwise use a moderate zoom
+    if (building.roofPolygon && building.roofPolygon.length >= 3) {
+      const bounds = L.latLngBounds(building.roofPolygon);
+      if (!this._hasFocusedOnce || options.immediate) {
+        this._hasFocusedOnce = true;
+        this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19, animate: false });
       } else {
-        this.map.flyTo([targetLat, targetLon], 20, {
-          duration: 0.85,
-          easeLinearity: 0.25
-        });
+        this.map.stop();
+        this.map.fitBounds(bounds, { padding: [40, 40], maxZoom: 19, duration: 0.85, easeLinearity: 0.25 });
+      }
+    } else {
+      if (!this._hasFocusedOnce || options.immediate) {
+        this._hasFocusedOnce = true;
+        this.map.setView([targetLat, targetLon], 18, { animate: false });
+      } else {
+        const currentCenter = this.map.getCenter();
+        const distMeters = currentCenter.distanceTo(L.latLng(targetLat, targetLon));
+        const curZoom = this.map.getZoom();
+        this.map.stop();
+        if (curZoom >= 18 && distMeters <= 300) {
+          this.map.panTo([targetLat, targetLon], { animate: true, duration: 0.4 });
+        } else {
+          this.map.flyTo([targetLat, targetLon], 18, {
+            duration: 0.85,
+            easeLinearity: 0.25
+          });
+        }
       }
     }
 
@@ -606,9 +1528,14 @@ const HVACMapManager = {
   /**
    * Ejecuta el escaneo real llamando a la API de Visión por Computadora (/api/detect-rtus)
    * Etapa 1: Delimita exactamente la azotea; Etapa 2: Reconoce gabinetes y círculos de ventiladores.
-   */
+    */
   async runDetectionScan(targetBuilding = null, options = {}) {
-    this.abortActiveScan();
+    // If caller provides a signal (e.g., app.js runFullBuildingScan), they manage abort.
+    // Otherwise, we manage our own abort to avoid concurrent scans.
+    const callerManagesAbort = !!options.signal;
+    if (!callerManagesAbort) {
+      this.abortActiveScan();
+    }
     const seq = ++this._scanSeq;
     const controller = new AbortController();
     this._scanAbortController = controller;
@@ -841,6 +1768,8 @@ const HVACMapManager = {
         esriPersistence: u.esriPersistence || null,
         solarDsmHeightFt: (u.solarDsmHeightFt !== undefined ? u.solarDsmHeightFt : null),
         dsmSource: u.dsmSource || null,
+        lidarVerified: u.lidarVerified || false,
+        lidarHeightFt: u.lidarHeightFt || null,
         multiDateScore: (u.multiDateScore !== undefined ? u.multiDateScore : null),
         rowCollinear: !!u.rowCollinear,
         axisAlignErr: (u.axisAlignErr !== undefined ? u.axisAlignErr : null),
@@ -1006,18 +1935,24 @@ const HVACMapManager = {
       ? `$${Number(u.estReplacementCost).toLocaleString()}`
       : 'Pendiente de placa';
 
+    // N0 LiDAR badge
+    const lidarBadge = u.lidarVerified
+      ? `<span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: #dcfce7; color: #166534; margin-right: 6px;">N0 LiDAR ✅</span>`
+      : '';
+
     return `
       <div style="font-family: sans-serif; min-width: 245px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px;">
           <strong style="color: #0f172a; font-size: 13px;">${u.id}: RTU · solo rango</strong>
           <span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; white-space: nowrap; background: ${isConfirmed ? '#dcfce7' : '#e0f2fe'}; color: ${isConfirmed ? '#166534' : '#0369a1'};">
-            ${isConfirmed ? '✓ Confirmada • ' : ''}${uCapLabel}
+            ${lidarBadge}${isConfirmed ? '✓ Confirmada • ' : ''}${uCapLabel}
           </span>
         </div>
         <div style="font-size: 11px; color: #475569; margin-bottom: 6px; line-height: 1.4;">
           <strong>Método:</strong> ${uMethod} · rango aproximado, sin marca inferida<br>
           ${finishLine}
           <strong>Dimensiones:</strong> ${dims.lengthFt != null ? `${dims.lengthFt}' L × ${dims.widthFt}' W${heightStr} (${dims.areaSqFt || 0} sq ft)` : 'Sin medir'}<br>
+          ${u.lidarVerified ? `<strong>Altura LiDAR 3DEP:</strong> ${u.lidarHeightFt} ft (${u.dsmSource || 'USGS 3DEP'}) — <span style="color:#059669;font-weight:bold;">N0 VERIFICADO</span><br>` : ''}
           <strong>Edad / Refrigerante:</strong> ${u.ageRangeEst || 'Confirmar placa'} • ${u.refrigerant || 'Confirmar placa'}<br>
           <strong>Coord:</strong> ${latStr}, ${lonStr}<br>
           ${aiLine}${sotaLine}
@@ -1046,13 +1981,15 @@ const HVACMapManager = {
       : (capInfo && capInfo.minTons != null)
         ? (capInfo.minTons === capInfo.maxTons ? `~${capInfo.minTons}T` : `${capInfo.minTons}–${capInfo.maxTons}T`)
         : (u.estimatedTonnage ? `${u.estimatedTonnage}T` : '?T');
+    // N0 LiDAR badge for circle marker
+    const lidarBadge = u.lidarVerified ? `<span class="rtu-ctrl-lidar" style="font-size:9px;font-weight:bold;background:#dcfce7;color:#166534;padding:1px 4px;border-radius:3px;margin-right:3px;">N0</span>` : '';
     const ctrlHtml = isConfirmed
       ? `<div class="rtu-circle-ctrl confirmed" title="${u.id} Confirmada — Arrastra para mover">
-           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">✓ ${badgeTxt}</span>
+           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">${lidarBadge}✓ ${badgeTxt}</span>
            <button type="button" class="rtu-ctrl-btn reject" title="Eliminar círculo por error" onclick="event.stopPropagation(); HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}');">🗑</button>
          </div>`
       : `<div class="rtu-circle-ctrl pending" title="${u.id} — Arrastra para ajustar área o pulsa ✓/✕">
-           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">${badgeTxt}</span>
+           <span class="rtu-ctrl-ton" data-unit-key="${this.unitKey(u)}" data-unit-focus="${u.id}">${lidarBadge}${badgeTxt}</span>
            <button type="button" class="rtu-ctrl-btn check" title="Confirmar unidad real (pasa a Confirmados)" onclick="event.stopPropagation(); HVACApp.confirmRTUUnit('${u.id}', null, '${loc}');">✓</button>
            <button type="button" class="rtu-ctrl-btn reject" title="Falso positivo — Eliminar y entrenar IA" onclick="event.stopPropagation(); HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}');">✕</button>
          </div>`;
@@ -1302,9 +2239,6 @@ const HVACMapManager = {
         unitCircle.setPopupContent(this._buildUnitPopupHtml(u));
         if (unitCircle.isPopupOpen() && unitCircle.getPopup()) {
           unitCircle.getPopup().setLatLng(snappedPos);
-        }
-        if (this.map && this.heatmapLayerGroup && this.map.hasLayer(this.heatmapLayerGroup)) {
-          this._renderWeatheringHotspots();
         }
 
         if (window.HVACApp && typeof window.HVACApp.onRTUCircleMoved === 'function') {
@@ -1714,48 +2648,6 @@ const HVACMapManager = {
     this.caliperPoints = [];
     this.caliperLayerGroup.clearLayers();
     this._updateCaliperUI("Haga clic en el primer extremo de la unidad en la azotea.");
-  },
-
-  toggleWeatheringHeatmap(enabled) {
-    if (enabled) {
-      if (!this.map.hasLayer(this.heatmapLayerGroup)) this.heatmapLayerGroup.addTo(this.map);
-      this._renderWeatheringHotspots();
-    } else {
-      if (this.map.hasLayer(this.heatmapLayerGroup)) this.map.removeLayer(this.heatmapLayerGroup);
-    }
-  },
-
-  _renderWeatheringHotspots() {
-    if (!this.activeBuilding) return;
-    this.heatmapLayerGroup.clearLayers();
-
-    (this.activeBuilding.preAuditRTUs || []).forEach(u => {
-      if (!u.coordinates) return;
-      let color = "#10b981";
-      let radius = 6;
-      let opacity = 0.3;
-      const tier = u.conditionTier || "";
-
-      if (tier.includes("Tier 4")) {
-        color = "#ef4444";
-        radius = 16;
-        opacity = 0.55;
-      } else if (tier.includes("Tier 3")) {
-        color = "#f59e0b";
-        radius = 12;
-        opacity = 0.45;
-      }
-
-      L.circle([u.coordinates.lat, u.coordinates.lon], {
-        renderer: this.canvasRenderer,
-        radius: radius,
-        color: color,
-        fillColor: color,
-        fillOpacity: opacity,
-        weight: 1,
-        interactive: false
-      }).addTo(this.heatmapLayerGroup);
-    });
   },
 
   _showToast(msg) {

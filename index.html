@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>HVAC Rooftop Locator DELUXE v1.5.10-unprocessed-stage — Somerset, NJ</title>
+  <title>HVAC Rooftop Locator DELUXE v1.5.14-repair — Somerset, NJ</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>❄️</text></svg>">
 
@@ -49,51 +49,64 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- Custom App Styles -->
-  <link rel="stylesheet" href="css/styles.css?v=1.5">
+  <link rel="stylesheet" href="css/styles.css?v=1.8">
 </head>
 
 <body class="bg-[#0B0E13] text-slate-100 antialiased overflow-hidden">
 
   <!-- Cabecera Principal -->
   <header class="app-header select-none">
-    <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2.5 shrink-0 min-w-0">
       <div
-        class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-700 to-brand-400 flex items-center justify-center text-lg shadow-lg shadow-cyan-900/40">
+        class="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-700 to-brand-400 flex items-center justify-center text-base shadow-lg shadow-cyan-900/40 shrink-0">
         ❄️
       </div>
-      <div>
+      <div class="min-w-0">
         <div class="flex items-center gap-2 whitespace-nowrap">
-          <h1 class="text-base font-extrabold text-white tracking-tight">HVAC Rooftop Locator DELUXE</h1>
-          <span class="brand-badge hidden xl:inline-block">v1.5.1 • Instrument Panel · Somerset, NJ</span>
+          <h1 class="text-sm xl:text-base font-extrabold text-white tracking-tight">HVAC Rooftop Locator DELUXE</h1>
+          <button id="btnAiBrainHub" type="button" onclick="HVACApp.openAiDiagnosticModal()"
+            class="relative inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-900/90 hover:bg-indigo-950/80 border border-cyan-500/40 hover:border-cyan-400 text-cyan-300 shadow-sm transition-all shrink-0"
+            title="Panel Técnico IA: Consenso 4 Roles, Dudas Captcha y Hit Rate Real" aria-label="Panel técnico IA">
+            <svg viewBox="0 0 24 24" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .4.07.78.2 1.13A3.5 3.5 0 0 0 4 11a3.5 3.5 0 0 0 1.4 2.8A3.5 3.5 0 0 0 8.5 19H11V3h-1.5Z"/>
+              <path d="M14.5 3A3.5 3.5 0 0 1 18 6.5c0 .4-.07.78-.2 1.13A3.5 3.5 0 0 1 20 11a3.5 3.5 0 0 1-1.4 2.8A3.5 3.5 0 0 1 15.5 19H13V3h1.5Z"/>
+              <circle cx="8.5" cy="9" r="1" fill="currentColor"/>
+              <circle cx="15.5" cy="9" r="1" fill="currentColor"/>
+              <path d="M8.5 13h2M13.5 13h2M12 19v2"/>
+            </svg>
+            <span id="aiBrainBadgeCount" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-extrabold leading-[16px] text-center shadow"></span>
+          </button>
+          <span class="brand-badge hidden 2xl:inline-block">v1.5.14 • Somerset, NJ</span>
         </div>
-        <p class="text-[11px] text-slate-400 whitespace-nowrap">Inspección Fotogramétrica Aérea & Detección de RTUs por
-          Visión por Computadora</p>
+        <p class="hidden 2xl:block text-[10.5px] text-slate-400 whitespace-nowrap">Inspección Fotogramétrica Aérea & Detección de RTUs por Visión</p>
       </div>
     </div>
 
     <!-- Barra de Métricas Globales del Corredor Somerset -->
-    <div id="headerStatsBar" class="hidden md:flex items-center">
+    <div id="headerStatsBar" class="hidden md:flex flex-1 min-w-0 items-center justify-center overflow-x-auto no-scrollbar px-1">
       <!-- Se inyecta dinámicamente -->
     </div>
 
     <!-- Acciones Rápidas -->
-    <div class="flex items-center gap-2 whitespace-nowrap">
+    <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
       <button onclick="HVACApp.openWizardModal()"
-        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-500/40 transition flex items-center gap-1.5 shadow-sm"
-        title="Abrir guía interactiva paso a paso">
-        <span>❓</span>
+        class="header-icon-btn min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-200 border border-indigo-500/40 transition flex items-center justify-center gap-1.5 shadow-sm"
+        title="Abrir guía interactiva paso a paso" aria-label="Abrir guía rápida">
+        <span aria-hidden="true">❓</span>
         <span class="hidden sm:inline">Wizard</span>
       </button>
       <button id="toolBtnGuide"
-        class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5 shadow-sm">
-        <span>📖</span>
-        <span class="hidden sm:inline">Guía de Marcas</span>
+        class="header-icon-btn min-h-[40px] min-w-[40px] px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center justify-center gap-1.5 shadow-sm"
+        title="Abrir Guía Visual de Identificación de RTUs" aria-label="Abrir guía visual">
+        <span aria-hidden="true">📖</span>
+        <span class="hidden xl:inline">Guía</span>
       </button>
       <button
         onclick="HVACLeadExporter.exportBuildingsToCSV(HVACApp.filteredBuildings.length ? HVACApp.filteredBuildings : SOMERSET_BUILDINGS_DATABASE)"
-        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-md shadow-cyan-900/40 transition flex items-center gap-1.5">
-        <span>📊</span>
-        <span class="hidden sm:inline">Exportar CSV</span>
+        class="header-icon-btn min-h-[40px] sm:min-w-0 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-md shadow-cyan-900/40 transition flex items-center justify-center gap-1.5"
+        title="Exportar CSV General" aria-label="Exportar CSV general">
+        <span aria-hidden="true">📊</span>
+        <span class="hidden sm:inline">CSV</span>
       </button>
     </div>
   </header>
@@ -104,210 +117,44 @@
     <!-- BARRA LATERAL IZQUIERDA: Directorio de Inmuebles en Somerset -->
     <aside class="sidebar-buildings">
       <div class="sidebar-header">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Inmuebles en Somerset, NJ</span>
-          <span class="text-[11px] text-emerald-400 font-semibold font-mono">08873 Corridor</span>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-slate-300 uppercase tracking-wider truncate">Inmuebles en Somerset, NJ</span>
+          <button id="btnPreidentifyCatalog" type="button" onclick="HVACApp.preidentifyCatalogBuildings()"
+            class="px-2 py-0.5 rounded-md bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-600/45 text-[10px] font-bold transition shrink-0"
+            title="Identifica direcciones, propietarios y empresas reales de edificios con # antes de trabajarlos">🏷️ Identificar</button>
         </div>
         <div class="search-input-wrapper">
           <span class="search-icon">🔍</span>
           <input type="text" id="buildingSearchInput" placeholder="Buscar por empresa, dirección, tipo...">
         </div>
-        <button id="advancedToolsBtn" type="button" aria-expanded="false" onclick="HVACApp.toggleAdvancedTools()" class="sidebar-module-btn w-full mt-2 py-2 px-2 rounded-lg bg-slate-800/60 hover:bg-slate-700/70 text-slate-300 text-[12px] font-bold border border-slate-700 transition-colors">
-          ⚙️ Avanzado · herramientas poco usadas ▾
-        </button>
-        <button id="workPanelBtnOpen" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-300 text-[12px] font-bold border border-indigo-800/50 transition-colors">
-          📁 Mis estudios · etapas del edificio
-        </button>
-        <button id="workQueueBtn" type="button" class="sidebar-module-btn w-full mt-1.5 py-2 px-2 rounded-lg bg-amber-950/50 hover:bg-amber-900/60 text-amber-300 text-[12px] font-bold border border-amber-800/50 transition-colors" title="Muestra solo edificios sin procesar, ordenados por mayor potencial de RTUs">
-          📋 Cola de trabajo · sin procesar por potencial
-        </button>
-      </div>
-
-      <!-- Herramientas poco usadas: plegadas y fuera del menú flotante del mapa -->
-      <div id="advancedToolsPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-1.5">
-        <div class="text-[9px] text-slate-500 leading-tight">Herramientas poco usadas. No cambian el conteo ni los 3 checks.</div>
-        <button id="zonesBtnOpen" type="button" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 text-[12px] font-bold border border-cyan-800/50 transition-colors">
-          🔥 Radar de Zonas · ver dónde hay más equipos
-        </button>
-        <button id="visualQaBtnOpen" type="button" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 text-[12px] font-bold border border-emerald-800/50 transition-colors">
-          🔬 Auditoría Visual · métricas externas
-        </button>
-        <button id="toolBtnHeatmap" type="button" onclick="HVACApp.toggleWeatheringLayer()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 text-[12px] font-bold border border-amber-800/40 transition-colors">
-          🔥 Desgaste · mapa de calor por estado
-        </button>
-        <button id="toolBtnSomersetBounds" type="button" onclick="HVACMapManager.toggleSomersetBounds()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-300 text-[12px] font-bold border border-slate-700 transition-colors active">
-          🗺️ Límite Somerset
-        </button>
-        <button type="button" onclick="HVACMapManager.fitSomersetZone()" class="sidebar-module-btn w-full py-2 px-2 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-cyan-300 text-[12px] font-bold border border-slate-700 transition-colors">
-          🎯 Ver Toda Zona
-        </button>
       </div>
 
       <!-- Filtros por etapa del edificio: sin revisar → en trabajo → procesado -->
       <div class="filter-chips select-none">
-        <button class="filter-chip active" data-category="all">Todos</button>
         <button class="filter-chip" data-category="unreviewed">🆕 Sin Procesar</button>
         <button class="filter-chip" data-category="work">🔧 En trabajo</button>
         <button class="filter-chip" data-category="processed">✅ Procesados 3/3</button>
         <button class="filter-chip" data-category="noequipment">🚫 Sin equipos</button>
+        <button class="filter-chip active" data-category="all">Todos</button>
       </div>
 
-      <div class="px-2 pb-1.5 flex items-center gap-1.5 flex-wrap">
-        <span class="text-[9px] uppercase text-slate-500">Ordenar</span>
-        <select id="buildingSortSelect" class="flex-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-cyan-600">
+      <div class="px-2 pb-2 flex items-center gap-2 flex-wrap border-b border-slate-800/70">
+        <label for="buildingSortSelect" class="text-[10px] uppercase text-slate-500 font-bold">Ordenar</label>
+        <select id="buildingSortSelect" onchange="HVACApp.setSortMode(this.value)"
+          class="flex-1 min-h-[40px] bg-slate-950 border border-slate-800 rounded px-2 py-1.5 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
           <option value="potential">Mayor potencial primero</option>
           <option value="recent">Más recientes</option>
           <option value="name">Nombre A-Z</option>
         </select>
-        <label class="flex items-center gap-1 text-[9px] text-slate-500 whitespace-nowrap cursor-pointer" title="Muestra temporalmente los inmuebles marcados como sin equipos">
-          <input type="checkbox" id="showNoEquipmentToggle" class="accent-slate-400">
-          Ver sin equipos
+        <label class="flex items-center gap-2 min-h-[44px] px-1 text-[10px] text-slate-400 whitespace-nowrap cursor-pointer" title="Muestra temporalmente los inmuebles marcados como sin equipos">
+          <input type="checkbox" id="showNoEquipmentToggle" onchange="HVACApp.toggleNoEquipmentFilter(this.checked)" class="accent-slate-400 w-4 h-4">
+          <span>Ver sin equipos</span>
         </label>
-      </div>
-
-      <!-- Radar de Zonas: panel plegable, solo lectura, proxy_BETA -->
-      <div id="zonesPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-cyan-300">🔥 Radar de Zonas · proxy_BETA</span>
-          <button id="zonesBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <label class="block text-[9px] text-slate-500 uppercase">Radio (mi)
-            <select id="zonesRadius" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
-              <option value="1">1</option><option value="2">2</option><option value="5" selected>5</option><option value="10">10</option><option value="25">25</option>
-            </select>
-          </label>
-          <label class="block text-[9px] text-slate-500 uppercase">Celda (mi)
-            <select id="zonesCell" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
-              <option value="0.1">0.1</option><option value="0.25" selected>0.25</option><option value="0.5">0.5</option>
-            </select>
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 items-end">
-          <label class="block text-[9px] text-slate-500 uppercase">Categoría
-            <select id="zonesCategory" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">
-              <option value="">Todas</option>
-              <option value="industrial">Industrial</option>
-              <option value="retail">Retail</option>
-              <option value="office">Oficinas</option>
-              <option value="school">Colegios</option>
-              <option value="church">Iglesias</option>
-              <option value="hall">Cívicos</option>
-              <option value="medical_hospitality">Médico / Hotelero</option>
-            </select>
-          </label>
-          <label class="flex items-center gap-1.5 text-[10px] text-slate-300 pb-1">
-            <input type="checkbox" id="zonesOnlyUnconfirmed" class="accent-cyan-500">
-            Solo sin conteo
-          </label>
-        </div>
-        <div class="flex gap-1.5">
-          <button id="zonesBtnRefresh" type="button" class="flex-1 py-1.5 rounded-lg bg-cyan-700/40 hover:bg-cyan-700/60 text-cyan-200 text-[10px] font-bold border border-cyan-700/50">Buscar zonas</button>
-          <button id="zonesBtnGps" type="button" class="py-1.5 px-2 rounded-lg bg-sky-950/60 hover:bg-sky-900/60 text-sky-300 text-[10px] font-bold border border-sky-800/50">📍 Por GPS</button>
-        </div>
-        <div id="zonesMeta" class="text-[9px] text-slate-500 font-mono"></div>
-        <div id="zonesList" class="space-y-1.5 max-h-64 overflow-y-auto"></div>
-        <div class="text-[9px] text-slate-500 leading-tight">Rango por huella · Sin medir / pendiente de placa · $0 · sin PM · verificación en campo pendiente.</div>
-      </div>
-
-      <!-- Auditoría Visual: módulo aislado, métricas externas separadas del modelo interno -->
-      <div id="visualQaPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-emerald-300">🔬 Auditoría Visual · holdout externo</span>
-          <button id="visualQaBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
-        </div>
-        <label class="block text-[9px] text-slate-500 uppercase">Token admin (solo en público)
-          <input id="visualQaToken" type="password" placeholder="HVAC_ADMIN_TOKEN" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-        </label>
-        <div id="visualQaMeta" class="text-[9px] text-slate-400 leading-tight"></div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <label class="block text-[9px] text-slate-500 uppercase">Fuente tile
-            <select id="visualQaTileSource" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-              <option value="Z20 Esri">Z20 Esri</option>
-              <option value="Z21 Google">Z21 Google</option>
-              <option value="NJGIN 2020 leaf-off">NJGIN 2020 leaf-off</option>
-              <option value="Wayback multi-fecha">Wayback multi-fecha</option>
-            </select>
-          </label>
-          <label class="block text-[9px] text-slate-500 uppercase">Fecha de vista
-            <input id="visualQaCaptureDate" type="date" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <label class="block text-[9px] text-slate-500 uppercase">Estación
-            <select id="visualQaSeason" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-              <option value="leaf-off">Leaf-off</option>
-              <option value="leaf-on">Leaf-on</option>
-              <option value="invierno">Invierno</option>
-              <option value="verano">Verano</option>
-              <option value="sin-estacion">Sin estación</option>
-            </select>
-          </label>
-          <label class="block text-[9px] text-slate-500 uppercase">Negativo difícil
-            <select id="visualQaNegClass" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-              <option value="false_positive">Falso positivo</option>
-              <option value="exhaust_fan">Ventilador</option>
-              <option value="condenser">Condensador</option>
-              <option value="skylight">Tragaluz</option>
-              <option value="roof_seam">Junta / costura</option>
-              <option value="shadow">Sombra</option>
-            </select>
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <label class="block text-[9px] text-slate-500 uppercase">Revisor 1
-            <input id="visualQaReviewer1" type="text" placeholder="Nombre" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-          </label>
-          <label class="block text-[9px] text-slate-500 uppercase">Revisor 2
-            <input id="visualQaReviewer2" type="text" placeholder="Otro nombre" class="w-full mt-0.5 bg-slate-950 border border-slate-800 rounded px-1.5 py-1 text-[10px] text-slate-200 outline-none focus:border-emerald-600">
-          </label>
-        </div>
-        <label class="flex items-center gap-1.5 text-[10px] text-slate-300">
-          <input id="visualQaCanary" type="checkbox" class="accent-emerald-500"> Incluir en canario de regresión
-        </label>
-        <div class="flex gap-1.5 flex-wrap">
-          <button id="visualQaBtnSnapshot" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">📸 Instantánea</button>
-          <button id="visualQaBtnLock" type="button" title="Bloquea esta azotea como holdout limpio con doble revisión. Si la presionas por error, usa «🔓 Desbloquear» para retirar el registro." class="flex-1 py-1.5 rounded-lg bg-emerald-700/40 hover:bg-emerald-700/60 text-emerald-200 text-[10px] font-bold border border-emerald-700/50">🔒 Bloquear holdout</button>
-          <button id="visualQaBtnUnlock" type="button" title="Retira el bloqueo de holdout del edificio abierto. Úsalo si pulsaste «Bloquear holdout» por error o si el registro quedó marcado como contaminado." class="flex-1 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-[10px] font-bold border border-rose-800/50">🔓 Desbloquear</button>
-          <button id="visualQaBtnHardNeg" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-950/60 hover:bg-amber-900/60 text-amber-300 text-[10px] font-bold border border-amber-800/50">🚫 Negativos duros</button>
-        </div>
-        <div class="text-[8px] text-slate-600 leading-tight">Si pulsas «🔒 Bloquear holdout» por error, deja el mouse sobre ese botón para ver la ayuda y usa «🔓 Desbloquear» para retirarlo.</div>
-        <div class="flex gap-1.5 flex-wrap">
-          <button id="visualQaBtnBenchmark" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">📊 Medir</button>
-          <button id="visualQaBtnCanary" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">🧪 Canario</button>
-          <button id="visualQaBtnPromote" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">↗ Promover</button>
-          <button id="visualQaBtnExport" type="button" class="flex-1 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 text-slate-200 text-[10px] font-bold border border-slate-700">⬇ Exportar</button>
-        </div>
-        <div id="visualQaMetrics" class="space-y-1"></div>
-        <div id="visualQaList" class="space-y-1 max-h-40 overflow-y-auto"></div>
-        <div class="text-[8px] text-slate-600 leading-tight">Métrica externa sobre azoteas nunca entrenadas. No sustituye mlAccuracyPct/overallAccuracyPct. Sin dinero, sin PM, sin tonelaje.</div>
-      </div>
-
-      <!-- Mis estudios: organizador diario derivado de los 3 checks manuales -->
-      <div id="workPanel" class="hidden p-2.5 border-b border-slate-800 bg-slate-950/80 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-indigo-300">📁 Mis estudios · flujo de trabajo</span>
-          <button id="workPanelBtnClose" type="button" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
-        </div>
-        <div class="text-[9px] text-slate-500 leading-tight">Un edificio pasa a <strong class="text-emerald-300">Procesado</strong> solo cuando apruebas los 3 checks: conteo, contacto y dirección + 5 fotos + Street View. Nada queda bloqueado mientras tanto.</div>
-        <div id="workPanelList" class="space-y-2 max-h-72 overflow-y-auto"></div>
-        <div class="text-[8px] text-slate-600 leading-tight">⚠️ marca posibles duplicados o registros de prueba. La app no calcula precios, PM ni tonelaje desde datos proxy.</div>
       </div>
 
       <!-- Lista Scrollable de Inmuebles -->
       <div class="buildings-list" id="buildingsList">
         <!-- Renderizado dinámicamente con las fichas de los inmuebles -->
-      </div>
-
-      <!-- Salto Rápido por Coordenadas Personalizadas -->
-      <div class="p-3 bg-slate-900/90 border-t border-slate-800 text-[11px] space-y-2">
-        <span class="text-slate-400 block font-semibold">Auditar Coordenadas Personalizadas:</span>
-        <div class="flex gap-2">
-          <input type="text" id="customCoordsInput" placeholder="Ej: 40.5323, -74.5286"
-            class="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono text-[11px] outline-none focus:border-emerald-500">
-          <button onclick="HVACApp.jumpToCustomCoordinates()"
-            class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded font-bold transition">Volar</button>
-        </div>
       </div>
     </aside>
 
@@ -318,10 +165,10 @@
       <div id="mapFloatingToolbar" class="map-floating-toolbar select-none" style="align-items: center;"
         onclick="event.stopPropagation()">
         <div
-          class="flex items-center gap-1.5 text-[11px] bg-slate-900/90 px-2.5 py-1.5 rounded-lg border border-slate-700/80 max-w-[210px]"
+          class="flex items-center gap-1 text-[11px] bg-slate-900/90 px-2 py-1 rounded-lg border border-slate-700/80 max-w-[145px]"
           title="Inmueble seleccionado actualmente">
           <span class="text-emerald-400 font-bold">🏢</span>
-          <span id="workflowTargetBadge" class="text-emerald-300 font-semibold truncate">Elige o clic en techo</span>
+          <span id="workflowTargetBadge" class="text-emerald-300 font-semibold truncate">Elige techo</span>
         </div>
 
         <button id="toolBtnPinRTU"
@@ -376,15 +223,78 @@
           </button>
 
           <div id="mapToolsPopover"
-            class="hidden absolute right-0 top-full mt-2 w-72 bg-slate-950/[0.98] border border-slate-700 rounded-xl p-3 shadow-2xl z-50 space-y-2.5 text-xs">
+            class="hidden absolute right-0 top-full mt-1.5 w-72 bg-slate-950/[0.98] border border-slate-700 rounded-xl p-2.5 shadow-2xl z-50 space-y-2 text-xs no-scrollbar">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Imagen Satelital & Realce</div>
+            <div class="flex items-center gap-1.5">
             <select id="mapLayerSelect"
-              class="w-full bg-slate-900 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-700 outline-none cursor-pointer">
+              class="flex-1 min-w-0 bg-slate-900 text-slate-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-700 outline-none cursor-pointer">
               <option value="googleSatellite">🛰️ Google Satélite HD (Sub-pie)</option>
               <option value="googleHybrid">🏷️ Google Híbrido HD</option>
               <option value="esriSatellite">✨ Esri Clarity HD</option>
               <option value="osm">🗺️ OpenStreetMap Vectorial</option>
+              <optgroup label="——— NJ Gratis (Sin API Key) ———">
+                <option value="njOrtho2020">📅 NJ 2020 — 1 ft (30 cm) ★ Mejor disponible (WMTS)</option>
+                <option value="njOrtho2015">📅 NJ 2015 — 1 ft (30 cm)</option>
+                <option value="njOrtho2012">📅 NJ 2012 — 1 ft (30 cm)</option>
+              </optgroup>
             </select>
+              <button id="btnBestLayer" onclick="HVACMapManager.autoSelectBestLayer()"
+                class="shrink-0 bg-emerald-600/80 hover:bg-emerald-600 text-white text-[10px] font-bold px-2 py-1.5 rounded-lg border border-emerald-400/50 transition"
+                title="Selecciona automáticamente la mejor capa según tu ubicación y zoom">
+                🎯 Auto
+              </button>
+            </div>
+
+            <!-- Comparador Temporal / Time Slider (oculto hasta activar) -->
+            <div id="timeCompareSection" class="hidden space-y-2 border-t border-slate-800 pt-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">🕐 Comparador Temporal NJ</span>
+                <button id="btnCloseTimeCompare" onclick="HVACMapManager.closeTimeCompare()"
+                  class="text-[10px] text-cyan-300 hover:text-cyan-200 underline">✕ Cerrar</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="text-[10px] text-slate-300 block mb-0.5">Año Base (Izquierda)</label>
+                  <select id="timeBaseYear"
+                    class="w-full bg-slate-900 text-slate-200 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-700 outline-none cursor-pointer"
+                    onchange="HVACMapManager.setTimeCompareBase(this.value)">
+                    <option value="njOrtho2015" selected>2015 (1ft)</option>
+                    <option value="njOrtho2020">2020 (1ft)</option>
+                    <option value="njOrtho2012">2012 (1ft)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-300 block mb-0.5">Año Comparación (Derecha)</label>
+                  <select id="timeCompareYear"
+                    class="w-full bg-slate-900 text-slate-200 text-xs font-semibold px-2 py-1 rounded-lg border border-slate-700 outline-none cursor-pointer"
+                    onchange="HVACMapManager.setTimeCompareTarget(this.value)">
+                    <option value="njOrtho2020" selected>2020 (1ft)</option>
+                    <option value="njOrtho2015">2015 (1ft)</option>
+                    <option value="njOrtho2012">2012 (1ft)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="range" id="timeSwipeSlider" min="0" max="100" value="50"
+                  class="flex-1 h-2 bg-slate-800 rounded-lg appearance-none accent-emerald-500 cursor-pointer"
+                  oninput="HVACMapManager.updateSwipe(this.value)"
+                  title="Arrastra para comparar: izquierda = Año Base, derecha = Año Comparación">
+                <span id="swipeValue" class="text-[10px] font-mono text-cyan-300 w-12 text-right">50%</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="HVACMapManager.toggleChangeDetection()"
+                  id="btnChangeDetection"
+                  class="flex-1 bg-amber-900/50 hover:bg-amber-900 text-amber-200 text-[10px] font-bold px-2 py-1.5 rounded-lg border border-amber-500/40 transition"
+                  title="Resalta diferencias visuales entre los dos años (experimental)">
+                  🔍 Detectar Cambios
+                </button>
+                <button onclick="HVACMapManager.resetTimeCompare()"
+                  class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-semibold px-2 py-1.5 rounded-lg border border-slate-700 transition">
+                  ↩️ Reset
+                </button>
+              </div>
+            </div>
+
             <select id="mapFilterSelect"
               class="w-full bg-slate-900 text-cyan-300 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-700 outline-none cursor-pointer">
               <option value="sharp">🌟 Ultra Nitidez HD</option>
@@ -404,8 +314,12 @@
               <button id="toolBtnCaliper" class="tool-btn justify-start"><span>📏</span><span>Calibrador</span></button>
               <button onclick="HVACMapManager.openGoogle3DView()"
                 class="tool-btn text-cyan-400 justify-start"><span>🛰️</span><span>Vista 3D</span></button>
+              <button onclick="HVACMapManager.openOfflineCacheManager()"
+                class="tool-btn text-amber-400 justify-start"><span>📦</span><span>Caché Offline</span></button>
+              <button id="toolBtnTimeCompare" onclick="HVACMapManager.toggleTimeCompare()"
+                class="tool-btn text-emerald-300 justify-start col-span-2"><span>🕐</span><span>Comparador Temporal 2012–2020</span></button>
             </div>
-            <div class="text-[8px] text-slate-600 leading-tight">Radar de Zonas, Auditoría Visual y otras herramientas poco usadas están en ⚙️ Avanzado, en la barra lateral.</div>
+            <div class="text-[9px] text-slate-500 leading-tight">El comparador temporal superpone ortoimágenes NJOGIS con deslizador y detección de diferencias.</div>
           </div>
         </div>
       </div>
@@ -468,7 +382,7 @@
 
       <!-- Indicador en vivo de Zona Somerset NJ -->
       <div id="somersetZoneBadge" onclick="event.stopPropagation(); HVACMapManager.fitSomersetZone();"
-        class="flex absolute bottom-[52px] left-2 sm:bottom-11 sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/90 border border-cyan-500/45 text-[10px] font-bold text-cyan-200 shadow-lg backdrop-blur-sm transition hover:border-cyan-400"
+        class="flex absolute bottom-[68px] left-2 sm:bottom-[68px] sm:left-3 z-[450] cursor-pointer items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-slate-950/90 border border-cyan-500/45 text-[10px] font-bold text-cyan-200 shadow-lg backdrop-blur-sm transition hover:border-cyan-400"
         title="Clic para ver el perímetro completo de Somerset / Franklin Twp y Condado Somerset NJ">
         <span>🟢</span>
         <span id="somersetZoneBadgeText">Somerset (08873)</span>
@@ -507,7 +421,7 @@
           </div>
         </div>
         <button onclick="HVACApp.closeVisualGuideModal()"
-          class="text-slate-400 hover:text-white p-1 rounded-lg text-lg transition">✕</button>
+          class="text-slate-400 hover:text-white p-2 min-w-[44px] min-h-[44px] rounded-lg text-lg transition inline-flex items-center justify-center" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body" id="visualGuideModalBody">
         <!-- Renderizado dinámicamente desde RTUVisualGuide -->
@@ -529,7 +443,7 @@
           </div>
         </div>
         <button onclick="HVACApp.closeGeminiModal()"
-          class="text-slate-400 hover:text-white p-1 rounded-lg text-lg transition">✕</button>
+          class="text-slate-400 hover:text-white p-2 min-w-[44px] min-h-[44px] rounded-lg text-lg transition inline-flex items-center justify-center" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body space-y-3.5 text-xs text-slate-300">
         <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-1.5">
@@ -579,95 +493,38 @@
               <span class="text-[11px] font-bold text-emerald-300">📡 Telemetría Real en Vivo (Servidor ↔ Móvil)</span>
               <button type="button" onclick="HVACApp.verifyLiveApisNow()"
                 class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-900/70 hover:bg-emerald-800 text-emerald-200 border border-emerald-500/40 transition">🔄
-                Ver estado real</button>
+                Actualizar estado</button>
             </div>
             <div id="liveApiTelemetryGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[10px]">
               <div class="text-slate-400">Cargando estado real de APIs del servidor...</div>
             </div>
             <div class="text-[9.5px] text-slate-400 leading-snug">
-              🔒 Por seguridad las llaves secretas no se envían en claro al celular; arriba ves la máscara real en
-              bóveda (<code class="text-cyan-300">••••</code>), el modelo activo y su latencia verificada.<br>
-              «Ver estado real» solo consulta el servidor: no recalibra ni reinicia las pausas por HTTP 429/402. Para
-              recalibrar de forma explícita usa «Calibrar &amp; Optimizar APIs».
+              🔒 Las llaves están en la bóveda del servidor (mismo estado en móvil). No necesitas pegar nada para escanear.
+              <br>Códigos de estado: <code class="text-emerald-300">active</code>=OK · <code class="text-amber-300">quota_429</code>=límite temporal · <code class="text-rose-300">billing_402</code>=sin saldo/plan · <code class="text-slate-400">cooldown</code>=enfriamiento · <code class="text-slate-500">unconfigured</code>=no configurada
             </div>
           </div>
 
-          <!-- 1. Google Gemini -->
-          <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
+          <!-- Proveedores de Visión Externa (estado real desde servidor) -->
+          <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-3 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">1. Google Gemini 3.5 Flash Vision + Google Search</span>
-                <span
-                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-950/80 text-indigo-300 border border-indigo-500/40">🌓
-                  Sombras 3D + Grounding</span>
-              </div>
-              <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
-                class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
+              <span class="font-bold text-indigo-300">🚀 Motores Externos de Visión (Integrados en Servidor)</span>
+              <span id="externalEnginesSummaryBadge"
+                class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-700">0
+                activas</span>
             </div>
-            <input type="password" id="geminiApiKeyInput"
-              placeholder="Pegar Google AI Studio Key (puedes separar varias con coma , para rotar cuota)"
-              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-indigo-400">
-            <div id="status-gemini" class="text-[10px] text-slate-400"></div>
+            <p class="text-slate-300 text-[11px] leading-relaxed">
+              Cada candidato se verifica en <strong>Zoom 21 en paralelo</strong> entre todas las IAs mediante votación de jurado
+              para eliminar tragaluces, parches y falsos positivos. Las llaves ya están en la bóveda del servidor.
+            </p>
+            <div id="providerStatusGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <!-- Se llena dinámicamente desde /api/active-learn/stats -->
+            </div>
           </div>
 
-          <!-- 2. Groq Llama 4 Vision -->
-          <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">2. Groq Vision (Qwen 3.8 / Llama 4)</span>
-                <span
-                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-950/80 text-orange-300 border border-orange-500/40">⚡
-                  Similitud Local</span>
-              </div>
-              <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer"
-                class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
-            </div>
-            <input type="password" id="groqApiKeyInput"
-              placeholder="Pegar Groq API Key (gsk_... o varias separadas con coma ,)"
-              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-orange-400">
-            <div id="status-groq" class="text-[10px] text-slate-400"></div>
-          </div>
-
-          <!-- 3. OpenRouter Free Vision -->
-          <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">3. OpenRouter Vision Gratis (Gemma 4 / Nemotron VL :free)</span>
-                <span
-                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">🌐
-                  Internet + Local</span>
-              </div>
-              <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer"
-                class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
-            </div>
-            <input type="password" id="openrouterApiKeyInput"
-              placeholder="Pegar OpenRouter API Key (sk-or-v1-... o varias con coma ,)"
-              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-emerald-400">
-            <div id="status-openrouter" class="text-[10px] text-slate-400"></div>
-          </div>
-
-          <!-- 4. Mistral Pixtral Vision -->
-          <div class="bg-slate-900/75 border border-slate-800 rounded-lg p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="font-bold text-white">4. Mistral AI Vision (Pixtral Large / Medium / 12B)</span>
-                <span
-                  class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-500/40">⚖️
-                  Compilador & Validador Cruzado</span>
-              </div>
-              <a href="https://console.mistral.ai/api-keys" target="_blank" rel="noopener noreferrer"
-                class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
-            </div>
-            <input type="password" id="mistralApiKeyInput" placeholder="Pegar Mistral API Key"
-              class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-amber-400">
-            <div id="status-mistral" class="text-[10px] text-slate-400"></div>
-          </div>
-
-          <!-- 5. Motor 3D + Fotos de Calle Gratis (Sin Tarjeta) -->
+          <!-- Fuentes 3D & Calles (Gratis, Sin Tarjeta) -->
           <div class="bg-emerald-950/35 border border-emerald-700/40 rounded-lg p-2.5 space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="font-bold text-emerald-300">✅ Fuentes 3D &amp; Calles Activas Gratis ($0 / Sin
-                Tarjeta)</span>
+              <span class="font-bold text-emerald-300">✅ Fuentes 3D &amp; Calles Activas Gratis ($0 / Sin Tarjeta)</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">USGS
                 LiDAR 3D + KartaView</span>
             </div>
@@ -675,105 +532,90 @@
               La altura 3D real de cada equipo en techo (<strong>USGS 3DEP / NJ LiDAR</strong>) y las fotos de fachada
               de <strong>KartaView</strong> ya funcionan automáticamente sin crear cuentas ni ingresar tarjeta.
             </div>
-            <div class="pt-1 border-t border-slate-800/80 space-y-1">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="font-bold text-cyan-200">5. Mapillary Street View (100% Gratis, Sin Tarjeta)</span>
-                <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener noreferrer"
-                  class="text-[11px] text-cyan-400 underline">Crear App → Copiar Client Token →</a>
-              </div>
-              <div class="text-[9.5px] text-slate-400">Regístrate gratis con correo/OSM → Developers → Register
-                Application → pega el <code>MLY|...</code> aquí abajo:</div>
-              <input type="password" id="mapillaryApiKeyInput"
-                placeholder="Opcional gratis: Pegar Mapillary Client Token (MLY|...)"
-                class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
-              <div id="status-mapillary" class="text-[10px] text-slate-400"></div>
+            <div id="freeSourcesStatus" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
+              <!-- Se llena dinámicamente -->
             </div>
-            <details class="pt-1 text-[10px] text-slate-400">
-              <summary class="cursor-pointer hover:text-slate-200 font-semibold">🗺️ Google Street View / Solar
-                (Opcional — requiere facturación Google)</summary>
-              <div class="mt-1.5 space-y-1">
-                <input type="password" id="mapsApiKeyInput"
-                  placeholder="Opcional (requiere billing Google): Google Maps API Key (AIza...)"
-                  class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-cyan-400">
-              </div>
-            </details>
           </div>
 
-          <!-- SOPORTE AUTOMÁTICO ANTE DUDAS (2 APIs Gratis Especializadas en Visión) -->
-          <div class="pt-1 border-t border-slate-800 space-y-2">
+          <!-- Soporte Automático ante Dudas (2 APIs Gratis) -->
+          <div class="bg-slate-900/75 border border-emerald-900/50 rounded-lg p-2.5 space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-bold text-emerald-300 text-[11px] uppercase tracking-wide">🛡️ Soporte Automático ante
                 Dudas (2 APIs Gratis de Visión)</span>
               <span class="text-[10px] text-slate-400">Solo se activan en casos dudosos</span>
             </div>
-
-            <!-- Moondream Cloud -->
-            <div class="bg-slate-900/75 border border-emerald-900/50 rounded-lg p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <span class="font-bold text-emerald-200">6. Moondream Cloud (<code
-                      class="text-emerald-300">moondream3.1</code>)</span>
-                  <span
-                    class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 font-semibold">/detect
-                    + /query ($5/mes gratis)</span>
-                </div>
-                <a href="https://moondream.ai" target="_blank" rel="noopener noreferrer"
-                  class="text-[11px] text-cyan-400 underline">Obtener Key Gratis →</a>
-              </div>
-              <input type="password" id="moondreamApiKeyInput" placeholder="Pegar Moondream Cloud API Key"
-                class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-emerald-400">
-              <div id="status-moondream" class="text-[10px] text-slate-400"></div>
-            </div>
-
-            <!-- Roboflow Inference -->
-            <div class="bg-slate-900/75 border border-teal-900/50 rounded-lg p-2.5 space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <span class="font-bold text-teal-200">7. Roboflow Inference (Visión CV)</span>
-                  <span
-                    class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-teal-950 text-teal-300 font-semibold">Detección
-                    BBox HVAC (10 cr/mes gratis)</span>
-                </div>
-                <a href="https://universe.roboflow.com/explore/hvac" target="_blank" rel="noopener noreferrer"
-                  class="text-[11px] text-cyan-400 underline">Modelos Universe →</a>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                <input type="password" id="roboflowApiKeyInput" placeholder="Pegar Roboflow API Key"
-                  class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-teal-400">
-                <input type="text" id="roboflowModelInput" placeholder="hvac-detection/1"
-                  class="w-full bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-slate-200 font-mono text-[11px] outline-none focus:border-teal-400"
-                  title="Slug proyecto/versión en Roboflow Universe o tu workspace (ej. hvac-detection/1)">
-              </div>
-              <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
-                <div id="status-roboflow" class="text-[10px] text-slate-400"></div>
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <button type="button" onclick="HVACApp.retrainAndExportYolo()"
-                    class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-emerald-900/70 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-200 transition"
-                    title="Ejecuta reentrenamiento ONNX/RBF local con Minería de Negativos Duros + exporta Dataset YOLOv8 (.zip)">🧠
-                    Reentrenar + YOLO (.zip)</button>
-                  <button type="button" onclick="HVACApp.uploadRoboflowDataset()"
-                    class="shrink-0 text-[10px] font-bold px-2 py-1 rounded bg-teal-900/70 hover:bg-teal-800 border border-teal-500/40 text-teal-200 transition"
-                    title="Auto-crea proyecto privado si hace falta y sube recortes Z21 + negativos duros a Roboflow">🚀
-                    Roboflow Upload</button>
-                </div>
-              </div>
+            <div id="supportProvidersStatus" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
+              <!-- Se llena dinámicamente -->
             </div>
           </div>
 
+          <details class="bg-slate-950/75 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <summary class="cursor-pointer font-bold text-cyan-300 text-[11px] select-none">🔑 Opcional: rotar tus propias llaves gratuitas / exportar YOLO</summary>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Gemini Vision Key</label>
+                <input id="geminiApiKeyInput" type="password" placeholder="AIza..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-gemini" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Groq Vision Key</label>
+                <input id="groqApiKeyInput" type="password" placeholder="gsk_..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-groq" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">OpenRouter Key</label>
+                <input id="openrouterApiKeyInput" type="password" placeholder="sk-or-..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-openrouter" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Mistral Key</label>
+                <input id="mistralApiKeyInput" type="password" placeholder="Mistral key" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-mistral" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Moondream Key (Soporte)</label>
+                <input id="moondreamApiKeyInput" type="password" placeholder="eyJ..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-moondream" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Roboflow Key &amp; Model ID</label>
+                <div class="flex gap-1">
+                  <input id="roboflowApiKeyInput" type="password" placeholder="rf_..." class="w-1/2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                  <input id="roboflowModelInput" type="text" placeholder="hvac-detection/1" class="w-1/2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                </div>
+                <div id="status-roboflow" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Mapillary Key (Opcional)</label>
+                <input id="mapillaryApiKeyInput" type="password" placeholder="MLY|..." class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+                <div id="status-mapillary" class="text-[10px] text-slate-400 mt-0.5"></div>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Google Maps / Solar Key (Opcional)</label>
+                <input id="mapsApiKeyInput" type="password" placeholder="Opcional" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white">
+              </div>
+            </div>
+            <div id="datasetExportStatus" class="text-[10px] text-slate-400"></div>
+            <div class="flex items-center gap-2 flex-wrap pt-1">
+              <button type="button" onclick="HVACApp.saveAllAiKeys()"
+                class="bg-indigo-700 hover:bg-indigo-600 text-white font-bold py-1.5 px-2.5 rounded-lg text-[10px] transition">⚡ Usar servidor / Guardar llaves</button>
+              <button type="button" onclick="HVACApp.clearGeminiKey()"
+                class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-1.5 px-2.5 rounded-lg text-[10px] border border-slate-700 transition">↺ Limpiar locales</button>
+              <button type="button" onclick="HVACApp.retrainAndExportYolo()"
+                class="bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold py-1.5 px-2.5 rounded-lg text-[10px] border border-slate-700 transition">📦 Exportar YOLO ZIP</button>
+              <button type="button" onclick="HVACApp.uploadRoboflowDataset()"
+                class="bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold py-1.5 px-2.5 rounded-lg text-[10px] border border-slate-700 transition">🚀 Subir a Roboflow</button>
+            </div>
+          </details>
+
           <div class="flex items-center gap-2 pt-1 flex-wrap">
-            <button onclick="HVACApp.saveAllAiKeys()"
-              title="Con los campos vacíos usa las llaves ya activas en el servidor; con llaves nuevas las añade sin borrar las anteriores"
-              class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-lg transition">⚡ Usar
-              servidor / guardar mis llaves</button>
             <button onclick="HVACApp.optimizeAllAiApis()"
-              class="bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-lg border border-emerald-400/50 transition"
+              class="flex-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-bold py-2 px-3 rounded-lg border border-emerald-400/50 transition"
               title="Conecta directo a cada API, selecciona los mejores modelos visuales en vivo y calibra resolución HD + JSON estricto">⚡
               Calibrar & Optimizar APIs</button>
             <button onclick="HVACApp.testAllAiKeys()"
               class="bg-cyan-700/60 hover:bg-cyan-600 text-cyan-100 font-semibold py-2 px-3 rounded-lg border border-cyan-500/40 transition">Probar
               Conexión</button>
-            <button onclick="HVACApp.clearGeminiKey()"
-              class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2 px-3 rounded-lg border border-slate-700 transition">Limpiar</button>
           </div>
         </div>
       </div>
@@ -793,7 +635,7 @@
           </div>
         </div>
         <button onclick="HVACApp.closeWizardModal()"
-          class="text-slate-400 hover:text-white p-1 rounded-lg text-lg transition">✕</button>
+          class="text-slate-400 hover:text-white p-2 min-w-[44px] min-h-[44px] rounded-lg text-lg transition inline-flex items-center justify-center" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body space-y-4 text-xs text-slate-200">
         <div id="wizardStepContent"
@@ -818,6 +660,63 @@
     </div>
   </div>
 
+  <!-- MODAL TÉCNICO IA (CEREBRO ROBÓTICO): Arquitectura 4 Roles, Dudas Captcha & Hit Rate Real -->
+  <div id="aiDiagnosticModal" class="modal-overlay" onclick="if (event.target === this) HVACApp.closeAiDiagnosticModal()">
+    <div class="modal-content" style="max-width: 660px;">
+      <div class="modal-header">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-indigo-950/80 border border-cyan-500/45 text-cyan-300 inline-flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .4.07.78.2 1.13A3.5 3.5 0 0 0 4 11a3.5 3.5 0 0 0 1.4 2.8A3.5 3.5 0 0 0 8.5 19H11V3h-1.5Z"/>
+              <path d="M14.5 3A3.5 3.5 0 0 1 18 6.5c0 .4-.07.78-.2 1.13A3.5 3.5 0 0 1 20 11a3.5 3.5 0 0 1-1.4 2.8A3.5 3.5 0 0 1 15.5 19H13V3h1.5Z"/>
+              <circle cx="8.5" cy="9" r="1" fill="currentColor"/>
+              <circle cx="15.5" cy="9" r="1" fill="currentColor"/>
+              <path d="M8.5 13h2M13.5 13h2M12 19v2"/>
+            </svg>
+          </span>
+          <div>
+            <h3 class="text-base font-extrabold text-white">Panel Técnico IA — Consenso, Captcha &amp; Hit Rate</h3>
+            <p class="text-xs text-slate-400">Arquitectura 4 Roles, soporte de dudas Moondream/Roboflow y rendimiento continuo</p>
+          </div>
+        </div>
+        <button onclick="HVACApp.closeAiDiagnosticModal()"
+          class="text-slate-400 hover:text-white p-2 min-w-[40px] min-h-[40px] rounded-lg text-lg transition inline-flex items-center justify-center" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="aiDiagnosticModalBody" class="modal-body space-y-3 text-xs text-slate-200 no-scrollbar">
+        <!-- Renderizado dinámicamente -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DASHBOARD INTELIGENCIA DEL INMUEBLE (LIBRO CON CABLES): Fuentes, Contactos, Semáforos y Zonas Bloqueadas -->
+  <div id="buildingIntelModal" class="modal-overlay" onclick="if (event.target === this) HVACApp.closeBuildingIntelModal()">
+    <div class="modal-content" style="max-width: 940px;">
+      <div class="modal-header">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-cyan-950/80 border border-cyan-500/45 text-cyan-300 inline-flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 5.5A2.5 2.5 0 0 1 9.5 3H18v15H9.5A2.5 2.5 0 0 0 7 20.5V5.5Z"/>
+              <path d="M7 18V5.5"/>
+              <path d="M10.5 7.5h4.5M10.5 11h4.5M10.5 14.5h3"/>
+              <path d="M2 7h5M2 12h5M2 17h5M18 8h4M18 14h4"/>
+              <circle cx="2" cy="7" r="1" fill="currentColor"/><circle cx="2" cy="12" r="1" fill="currentColor"/><circle cx="2" cy="17" r="1" fill="currentColor"/>
+              <circle cx="22" cy="8" r="1" fill="currentColor"/><circle cx="22" cy="14" r="1" fill="currentColor"/>
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <h3 id="buildingIntelModalTitle" class="text-base font-extrabold text-white truncate">Dashboard de Inteligencia del Inmueble</h3>
+            <p class="text-xs text-slate-400">Datos extraídos de Catastro NJ, Rótulos Calle, Web, SEC y Directorios · Semáforo de cobertura y zonas bloqueadas</p>
+          </div>
+        </div>
+        <button onclick="HVACApp.closeBuildingIntelModal()"
+          class="text-slate-400 hover:text-white p-2 min-w-[40px] min-h-[40px] rounded-lg text-lg transition inline-flex items-center justify-center shrink-0" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="buildingIntelModalBody" class="modal-body space-y-3 text-xs text-slate-200 no-scrollbar">
+        <!-- Renderizado dinámicamente -->
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL ENTRENAMIENTO CAPTCHA: Entrena el ojo de TODAS las IAs conectadas -->
   <div id="captchaTrainerModal" class="modal-overlay">
     <div class="modal-content" style="max-width: 780px;">
@@ -831,7 +730,7 @@
           </div>
         </div>
         <button onclick="HVACCaptchaTrainer.closeModal()"
-          class="text-slate-400 hover:text-white p-1 rounded-lg text-lg transition">✕</button>
+          class="text-slate-400 hover:text-white p-2 min-w-[44px] min-h-[44px] rounded-lg text-lg transition inline-flex items-center justify-center" aria-label="Cerrar">✕</button>
       </div>
       <div class="modal-body space-y-3 text-xs text-slate-200">
         <!-- Barra de estado y modo de entrenamiento -->
@@ -866,8 +765,7 @@
               <span class="font-extrabold text-white text-sm">Selecciona todas las casillas con </span>
               <span class="font-extrabold text-emerald-300 text-sm">Unidades Tipo Paquete HVAC (Rooftop)</span>
             </div>
-            <span id="captchaPromptSubtext" class="block text-[11px] text-slate-300">Las demás puedes etiquetarlas
-              (Tragaluz, Sombra, Fan, Costura) para que las IAs nunca las confundan.</span>
+            <span id="captchaPromptSubtext" class="block text-[11px] text-slate-300">Marca cada ficha: RTU real o su tipo exacto (Tragaluz, Sombra, Solar, Chimenea, Fan, Costura, Ventila, Parapeto, Otro equipo o F.P.). Sin tipo no se puede entrenar.</span>
           </div>
           <div class="flex items-center gap-2">
             <button id="captchaSubmitBtn" onclick="HVACCaptchaTrainer.submitCurrentRound()"
@@ -879,6 +777,8 @@
           </div>
         </div>
 
+        <div id="captchaValidationHint"
+          class="hidden text-[11px] font-semibold text-amber-300 bg-amber-950/40 border border-amber-600/40 rounded-lg px-3 py-1.5"></div>
         <div id="captchaFeedbackBanner"
           class="hidden bg-emerald-950/40 border border-emerald-600/50 rounded-xl px-3.5 py-2"></div>
         <div id="captchaZoomPreviewBox" class="hidden bg-slate-900/95 border border-cyan-600/50 rounded-xl p-3"></div>
@@ -900,25 +800,25 @@
 
   <!-- Barra inferior rápida exclusiva para móvil -->
   <nav id="mobileQuickNav"
-    class="md:hidden fixed bottom-0 left-0 right-0 z-[1200] bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1.5 py-1.5 grid grid-cols-5 gap-1 select-none">
-    <button type="button" onclick="HVACApp.scrollToMobileSection('map')"
-      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-cyan-300">
+    class="md:hidden fixed bottom-0 left-0 right-0 z-[1200] bg-slate-950/96 backdrop-blur-md border-t border-slate-800 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] grid grid-cols-5 gap-1 select-none">
+    <button type="button" data-mobile-nav="map" onclick="HVACApp.scrollToMobileSection('map')"
+      class="mobile-nav-btn flex flex-col items-center justify-center min-h-[52px] py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-cyan-300">
       <span class="text-sm leading-none">🗺️</span><span>Mapa</span>
     </button>
-    <button type="button" onclick="HVACApp.scrollToMobileSection('drawer')"
-      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-emerald-300">
-      <span class="text-sm leading-none">📋</span><span>Equipos</span>
+    <button type="button" data-mobile-nav="drawer" onclick="HVACApp.scrollToMobileSection('drawer')"
+      class="mobile-nav-btn flex flex-col items-center justify-center min-h-[52px] py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-emerald-300">
+      <span class="text-sm leading-none">📋</span><span>Edificio</span>
     </button>
-    <button type="button" onclick="HVACApp.scrollToMobileSection('buildings')"
-      class="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-slate-200">
+    <button type="button" data-mobile-nav="buildings" onclick="HVACApp.scrollToMobileSection('buildings')"
+      class="mobile-nav-btn flex flex-col items-center justify-center min-h-[52px] py-1 rounded-lg bg-slate-900/80 active:bg-slate-800 text-[10px] font-bold text-slate-200">
       <span class="text-sm leading-none">🏢</span><span>Lista</span>
     </button>
-    <button type="button" onclick="HVACApp.locateUserOnMap()"
-      class="flex flex-col items-center justify-center py-1 rounded-lg bg-sky-950/80 active:bg-sky-900 text-[10px] font-bold text-sky-300 border border-sky-700/40">
+    <button type="button" data-mobile-nav="gps" onclick="HVACApp.locateUserOnMap()"
+      class="mobile-nav-btn flex flex-col items-center justify-center min-h-[52px] py-1 rounded-lg bg-sky-950/80 active:bg-sky-900 text-[10px] font-bold text-sky-300 border border-sky-700/40">
       <span class="text-sm leading-none">📍</span><span>Mi GPS</span>
     </button>
-    <button type="button" onclick="HVACCaptchaTrainer.openModal()"
-      class="flex flex-col items-center justify-center py-1 rounded-lg bg-amber-950/80 active:bg-amber-900 text-[10px] font-bold text-amber-300 border border-amber-700/40">
+    <button type="button" data-mobile-nav="train" onclick="HVACCaptchaTrainer.openModal()"
+      class="mobile-nav-btn flex flex-col items-center justify-center min-h-[52px] py-1 rounded-lg bg-indigo-950/80 active:bg-indigo-900 text-[10px] font-bold text-indigo-300 border border-indigo-700/40">
       <span class="text-sm leading-none">🧩</span><span>Entrenar</span>
     </button>
   </nav>
@@ -928,32 +828,10 @@
   <script src="data/rtuMasterCatalog.js"></script>
   <script src="js/tonnage_engine.js?v=3.9"></script>
   <script src="js/rtu_visual_guide.js?v=3.0"></script>
-  <script src="js/lead_exporter.js?v=3.11"></script>
-  <script src="js/map.js?v=3.14"></script>
-  <script src="js/captcha_trainer.js?v=3.1"></script>
-  <script src="js/opportunity_zones.js?v=1.1"></script>
-  <script src="js/visual_holdout.js?v=1.1"></script>
-  <script src="js/app.js?v=3.30"></script>
-
-  <!-- Funciones auxiliares globales -->
-  <script>
-    HVACApp.toggleWeatheringLayer = function () {
-      const btn = document.getElementById("toolBtnHeatmap");
-      const active = btn.classList.toggle("active");
-      HVACMapManager.toggleWeatheringHeatmap(active);
-    };
-
-    HVACApp.jumpToCustomCoordinates = function () {
-      const input = document.getElementById("customCoordsInput");
-      if (!input || !input.value.trim()) return;
-      const parts = input.value.split(",").map(p => parseFloat(p.trim()));
-      if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-        HVACApp.selectAreaOnMap(parts[0], parts[1]);
-      } else {
-        alert("Por favor ingrese coordenadas válidas con formato: Latitud, Longitud (Ej: 40.5323, -74.5286)");
-      }
-    };
-  </script>
+  <script src="js/lead_exporter.js?v=3.15"></script>
+  <script src="js/map.js?v=3.15"></script>
+  <script src="js/captcha_trainer.js?v=3.2"></script>
+  <script src="js/app.js?v=3.45"></script>
 </body>
 
 </html>

@@ -18,14 +18,39 @@ const HVACCaptchaTrainer = {
   showRadiometric: false,
   lastRoundReport: null,
   activeBuildingContext: null,
+  expandedTagIdx: new Set(),
 
   _syncSubmitButtonState() {
     const subBtn = document.getElementById("captchaSubmitBtn");
     if (!subBtn) return;
-    const locked = this.hasSubmittedCurrentRound || this.isSubmitting || this.isLoading || !this.currentItems.length;
+    const pending = this._unclassifiedIdx().length;
+    const locked = this.hasSubmittedCurrentRound || this.isSubmitting || this.isLoading || !this.currentItems.length || pending > 0;
     subBtn.disabled = locked;
     subBtn.classList.toggle("opacity-50", locked);
     subBtn.classList.toggle("cursor-not-allowed", locked);
+    this._syncValidationHint(pending);
+  },
+
+  _unclassifiedIdx() {
+    if (!Array.isArray(this.currentItems)) return [];
+    const out = [];
+    this.currentItems.forEach((_, i) => {
+      if (!this.selectedIds.has(i) && !this.negativeTags[i]) out.push(i);
+    });
+    return out;
+  },
+
+  _syncValidationHint(pending) {
+    const el = document.getElementById("captchaValidationHint");
+    if (!el) return;
+    const n = (pending === undefined) ? this._unclassifiedIdx().length : pending;
+    if (!this.currentItems.length || n <= 0) {
+      el.classList.add("hidden");
+      el.textContent = "";
+      return;
+    }
+    el.classList.remove("hidden");
+    el.textContent = `Faltan ${n} ficha(s): toca cada una para marcarla como RTU o asignarle su tipo (Tragaluz, Sombra, Solar, Chimenea, Fan, Costura, Ventila, Parapeto, Otro equipo o F.P.).`;
   },
 
   _setPromptMode(building = null, count = 0) {
@@ -35,12 +60,12 @@ const HVACCaptchaTrainer = {
     const nxtBtn = document.getElementById("captchaNextBtn");
     if (building) {
       if (head) head.innerHTML = `<span class="font-extrabold text-amber-300 text-sm">🎯 Dudas detectadas en ${building.name} (${count} zona(s)): </span><span class="font-extrabold text-white text-sm">Marca solo los equipos RTU reales</span>`;
-      if (sub) sub.textContent = "Los equipos que selecciones se añadirán inmediatamente como Confirmados ✓ al edificio; los demás reforzarán el rechazo futuro.";
+      if (sub) sub.textContent = "Los equipos que selecciones se añadirán de inmediato como Confirmados; el resto necesita su tipo exacto para reforzar el rechazo futuro.";
       if (subBtn) subBtn.textContent = "✅ Aplicar al Edificio & Entrenar";
       if (nxtBtn) nxtBtn.textContent = "🔄 Pasar a Entrenamiento General";
     } else {
       if (head) head.innerHTML = `<span class="font-extrabold text-white text-sm">Selecciona todas las casillas con </span><span class="font-extrabold text-emerald-300 text-sm">Unidades Tipo Paquete HVAC (Rooftop)</span>`;
-      if (sub) sub.textContent = "Las demás puedes etiquetarlas (Tragaluz, Sombra, Fan, Costura) para que las IAs nunca las confundan.";
+      if (sub) sub.textContent = "Marca cada ficha: RTU real o su tipo exacto (Tragaluz, Sombra, Solar, Chimenea, Fan, Costura, Ventila, Parapeto, Otro equipo o F.P.). Sin tipo no se entrena.";
       if (subBtn) subBtn.textContent = "✅ Validar & Entrenar";
       if (nxtBtn) nxtBtn.textContent = "⏭️ Siguiente";
     }
@@ -66,7 +91,8 @@ const HVACCaptchaTrainer = {
     this.isSubmitting = false;
     this.selectedIds = new Set();
     this.negativeTags = {};
-    this.currentItems = doubtfulItems.slice(0, 9);
+    this.expandedTagIdx = new Set();
+    this.currentItems = doubtfulItems.slice(0, 12);
     const fbEl = document.getElementById("captchaFeedbackBanner");
     if (fbEl) fbEl.classList.add("hidden");
     const zoomBox = document.getElementById("captchaZoomPreviewBox");
@@ -85,6 +111,7 @@ const HVACCaptchaTrainer = {
     this.activeBuildingContext = null;
     this.isOpen = true;
     modal.classList.add("open");
+    document.body.classList.add('modal-open');
     this._setPromptMode(null);
     this.refreshStats();
     this._syncSubmitButtonState();
@@ -97,6 +124,7 @@ const HVACCaptchaTrainer = {
     this._abortPendingRound();
     const modal = document.getElementById("captchaTrainerModal");
     if (modal) modal.classList.remove("open");
+    if (!document.querySelector('.modal-overlay.open')) document.body.classList.remove('modal-open');
     this.isOpen = false;
   },
 
@@ -185,6 +213,7 @@ const HVACCaptchaTrainer = {
     this.lastRoundReport = null;
     this.selectedIds = new Set();
     this.negativeTags = {};
+    this.expandedTagIdx = new Set();
     this._syncSubmitButtonState();
 
     const modeSel = document.getElementById("captchaFocusSelect");
@@ -242,13 +271,18 @@ const HVACCaptchaTrainer = {
 
   _getNegativeLabel(tag) {
     const negLabels = {
-      false_positive: "✕ Otro/F.P.",
-      skylight: "🪟 Tragaluz",
-      shadow: "🌑 Sombra",
-      exhaust_fan: "🌀 Fan",
-      roof_seam: "📐 Costura"
+      false_positive: "F.P. / Otro",
+      skylight: "Tragaluz",
+      shadow: "Sombra",
+      exhaust_fan: "Fan",
+      roof_seam: "Costura",
+      solar: "Solar",
+      chimney: "Chimenea",
+      vent: "Ventila",
+      parapet: "Parapeto",
+      equipment_other: "Otro equipo"
     };
-    return negLabels[tag] || "✕ No-RTU";
+    return tag ? (negLabels[tag] || "No-RTU") : "Elige tipo";
   },
 
   _updateTileUI(idx) {
@@ -259,7 +293,7 @@ const HVACCaptchaTrainer = {
     }
 
     const isPos = this.selectedIds.has(idx);
-    const negTag = this.negativeTags[idx] || "false_positive";
+    const negTag = this.negativeTags[idx] || null;
 
     tileEl.classList.toggle("border-emerald-400", isPos);
     tileEl.classList.toggle("ring-2", isPos);
@@ -279,16 +313,7 @@ const HVACCaptchaTrainer = {
       negLabelEl.textContent = this._getNegativeLabel(negTag);
     }
 
-    tileEl.querySelectorAll(".captcha-neg-tag-btn").forEach(btn => {
-      const btnTag = btn.getAttribute("data-tag");
-      const active = !isPos && btnTag === negTag;
-      const activeBg = btnTag === "exhaust_fan" ? "bg-amber-700" : "bg-red-700";
-      btn.classList.toggle(activeBg, active);
-      btn.classList.toggle("text-white", active);
-      btn.classList.toggle("bg-slate-800", !active);
-      btn.classList.toggle("text-slate-300", !active);
-      btn.classList.toggle("hover:bg-slate-700", !active);
-    });
+    this._syncTagButtons(tileEl, isPos, negTag);
   },
 
   toggleTile(idx) {
@@ -297,6 +322,39 @@ const HVACCaptchaTrainer = {
     } else {
       this.selectedIds.add(idx);
     }
+    this._updateTileUI(idx);
+  },
+
+  _syncTagButtons(tileEl, isPos, negTag) {
+    tileEl.querySelectorAll(".captcha-neg-tag-btn").forEach(btn => {
+      const btnTag = btn.getAttribute("data-tag");
+      const active = !isPos && btnTag === negTag;
+      const isFan = btnTag === "exhaust_fan";
+      btn.classList.toggle(isFan ? "bg-amber-700" : "bg-red-700", active);
+      btn.classList.toggle("text-white", active);
+      btn.classList.toggle("bg-slate-800", !active);
+      btn.classList.toggle("text-slate-300", !active);
+      btn.classList.toggle("hover:bg-slate-700", !active);
+    });
+    const labelEl = tileEl.querySelector(".captcha-neg-label");
+    if (labelEl) {
+      labelEl.textContent = this._getNegativeLabel(negTag);
+      labelEl.classList.toggle("text-amber-300", !isPos && !negTag);
+      labelEl.classList.toggle("text-slate-300", isPos || !!negTag);
+    }
+    const moreBtn = tileEl.querySelector(".captcha-neg-more");
+    if (moreBtn) {
+      moreBtn.textContent = this.expandedTagIdx.has(Number(moreBtn.getAttribute("data-idx"))) ? "Menos" : "M\u00e1s tipos";
+    }
+    tileEl.querySelectorAll(".captcha-neg-extra").forEach(el => {
+      el.classList.toggle("hidden", !this.expandedTagIdx.has(Number(el.getAttribute("data-idx"))));
+    });
+  },
+
+  toggleExtraTags(idx, ev) {
+    if (ev) ev.stopPropagation();
+    if (this.expandedTagIdx.has(idx)) this.expandedTagIdx.delete(idx);
+    else this.expandedTagIdx.add(idx);
     this._updateTileUI(idx);
   },
 
@@ -327,6 +385,11 @@ const HVACCaptchaTrainer = {
           <div class="text-[10px] text-amber-300 mb-1">Capa Radiométrica (${item.roofCondition || 'HD'})</div>
           <img src="data:image/jpeg;base64,${item.radiometricB64}" class="w-full rounded-lg border border-amber-600/50">
         </div>
+        ${item.contextB64 ? `
+        <div class="col-span-2">
+          <div class="text-[10px] text-cyan-300 mb-1">Contexto de azotea (~140 ft) — confirma si es unidad aislada, racimo o accesorio</div>
+          <img src="data:image/jpeg;base64,${item.contextB64}" class="w-full rounded-lg border border-cyan-600/50">
+        </div>` : ""}
       </div>
       <div class="text-[10px] text-slate-300 mt-2 font-mono">
         Coords: ${item.lat}, ${item.lon} • Huella aprox: ${item.lengthFt}' × ${item.widthFt}' • Anillos CV: ${item.z21Fans} • Sombra Solar: ${Math.round(item.sunShadowDrop || 0)}
@@ -347,7 +410,7 @@ const HVACCaptchaTrainer = {
     gridEl.innerHTML = this.currentItems.map((item, idx) => {
       const isPos = this.selectedIds.has(idx);
       const imgSrc = this.showRadiometric ? item.radiometricB64 : item.rawB64;
-      const negTag = this.negativeTags[idx] || "false_positive";
+      const negTag = this.negativeTags[idx] || null;
       const aiHint = (item.aiPreSummary || item.doubtReason)
         ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950/90 text-indigo-200 border border-indigo-600/40 font-mono truncate max-w-[110px]" title="${item.aiPreSummary || item.doubtReason}">${item.aiPreSummary || item.doubtReason}</span>`
         : `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-950/85 text-slate-300 border border-slate-700/60 font-mono truncate">CV: ${item.cvGuess ? 'RTU?' : 'No-RTU'}</span>`;
@@ -363,6 +426,9 @@ const HVACCaptchaTrainer = {
         if (!active) return "bg-slate-800 text-slate-300 hover:bg-slate-700";
         return tag === "exhaust_fan" ? "bg-amber-700 text-white" : "bg-red-700 text-white";
       };
+
+      const negBtn = (tag, txt) => `<button type="button" data-tag="${tag}" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, '${tag}', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls(tag)}">${txt}</button>`;
+      const extraOpen = this.expandedTagIdx.has(idx);
 
       return `
         <div id="captcha-tile-${idx}" onclick="HVACCaptchaTrainer.toggleTile(${idx})"
@@ -397,10 +463,20 @@ const HVACCaptchaTrainer = {
                 <span class="captcha-neg-label shrink-0 text-slate-300 font-semibold">${this._getNegativeLabel(negTag)}</span>
               </div>
               <div class="flex gap-1.5 sm:gap-1 flex-wrap" onclick="event.stopPropagation()">
-                <button type="button" data-tag="skylight" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'skylight', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('skylight')}">Tragaluz</button>
-                <button type="button" data-tag="shadow" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'shadow', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('shadow')}">Sombra</button>
-                <button type="button" data-tag="exhaust_fan" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'exhaust_fan', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('exhaust_fan')}">Fan</button>
-                <button type="button" data-tag="roof_seam" onclick="HVACCaptchaTrainer.setNegativeTag(${idx}, 'roof_seam', event)" class="captcha-neg-tag-btn min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] ${tagBtnCls('roof_seam')}">Costura</button>
+                ${negBtn('skylight', 'Tragaluz')}
+                ${negBtn('shadow', 'Sombra')}
+                ${negBtn('exhaust_fan', 'Fan')}
+                ${negBtn('roof_seam', 'Costura')}
+                <button type="button" data-idx="${idx}" onclick="HVACCaptchaTrainer.toggleExtraTags(${idx}, event)"
+                        class="captcha-neg-more min-h-[28px] sm:min-h-0 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded text-[10px] sm:text-[9px] bg-slate-900 text-cyan-300 border border-slate-700">${extraOpen ? 'Menos' : 'M&aacute;s tipos'}</button>
+              </div>
+              <div class="captcha-neg-extra ${extraOpen ? '' : 'hidden'} flex gap-1.5 sm:gap-1 flex-wrap" data-idx="${idx}" onclick="event.stopPropagation()">
+                ${negBtn('solar', 'Solar')}
+                ${negBtn('chimney', 'Chimenea')}
+                ${negBtn('vent', 'Ventila')}
+                ${negBtn('parapet', 'Parapeto')}
+                ${negBtn('equipment_other', 'Otro equipo')}
+                ${negBtn('false_positive', 'F.P.')}
               </div>
               ${reportOverlay}
             </div>
@@ -413,6 +489,11 @@ const HVACCaptchaTrainer = {
 
   async submitCurrentRound() {
     if (!this.currentItems.length || this.isLoading || this.isSubmitting || this.hasSubmittedCurrentRound) return;
+    if (this._unclassifiedIdx().length > 0) {
+      this._syncSubmitButtonState();
+      this._syncValidationHint();
+      return;
+    }
     this.isSubmitting = true;
     this._syncSubmitButtonState();
     const submittedSeq = this.roundSeq;

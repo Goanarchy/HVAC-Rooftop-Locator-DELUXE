@@ -6,19 +6,27 @@
       "catalogKey": "daikin",
       "displayName": "Daikin / McQuay",
       "finishLabel": "Off-White / Gris Muy Claro (RAL 9002)",
-      "albedoRange": [0.58, 0.84],
+      "albedoRange": [
+        0.58,
+        0.84
+      ],
       "huePreference": "neutral_bright",
       "maxSat": 0.14,
       "metallicBias": 0.10,
       "crossBreakExpect": 0.18,
-      "wideSquareSignatureSeries": ["Rebel (DPS)"],
+      "wideSquareSignatureSeries": [
+        "Rebel (DPS)"
+      ],
       "visualNotes": "Chasis muy claro de alto albedo (RAL 9002); línea Rebel DPS destaca por proporción casi cuadrada (87x85\" / 107x97\") con aros negros compuestos."
     },
     "Carrier": {
       "catalogKey": "carrier",
       "displayName": "Carrier",
       "finishLabel": "Gris Neutro Cálido / Putty (RAL 7032)",
-      "albedoRange": [0.40, 0.62],
+      "albedoRange": [
+        0.40,
+        0.62
+      ],
       "huePreference": "warm_neutral",
       "maxSat": 0.18,
       "metallicBias": 0.15,
@@ -30,7 +38,10 @@
       "catalogKey": "lennox",
       "displayName": "Lennox",
       "finishLabel": "Almond Cálido (Legado) / Gris Platino (Model L)",
-      "albedoRange": [0.46, 0.72],
+      "albedoRange": [
+        0.46,
+        0.72
+      ],
       "huePreference": "warm_almond",
       "maxSat": 0.24,
       "metallicBias": 0.12,
@@ -42,55 +53,175 @@
       "catalogKey": "aaon",
       "displayName": "AAON",
       "finishLabel": "Aluminio Estucado / Galvalume o Gris Pizarra Claro",
-      "albedoRange": [0.56, 0.90],
+      "albedoRange": [
+        0.56,
+        0.90
+      ],
       "huePreference": "metallic_specular",
       "maxSat": 0.11,
       "metallicBias": 0.85,
       "crossBreakExpect": 0.28,
-      "wideSquareSignatureSeries": ["RN Series"],
+      "wideSquareSignatureSeries": [
+        "RN Series"
+      ],
       "visualNotes": "Brillo especular metálico muy alto o gris poliuretano claro; gabinetes RN notoriamente anchos (80-100\") y altos en LiDAR con trinchera central."
     },
     "YORK": {
       "catalogKey": "york",
       "displayName": "YORK (JCI)",
       "finishLabel": "Sandstone Arena / Gris Tormenta (RAL 7035)",
-      "albedoRange": [0.44, 0.68],
+      "albedoRange": [
+        0.44,
+        0.68
+      ],
       "huePreference": "warm_sandstone",
       "maxSat": 0.22,
       "metallicBias": 0.15,
       "crossBreakExpect": 0.72,
-      "wideSquareSignatureSeries": ["Sun Choice"],
+      "wideSquareSignatureSeries": [
+        "Sun Choice"
+      ],
       "visualNotes": "Estampado diagonal en X muy pronunciado en paneles superiores y acabado arenisca cálido (Predator / Sun Choice / Premier)."
     },
     "Trane": {
       "catalogKey": "trane",
       "displayName": "Trane",
       "finishLabel": "Trane Slate Gray (RAL 7005 Gris Pizarra Frío)",
-      "albedoRange": [0.28, 0.50],
+      "albedoRange": [
+        0.28,
+        0.50
+      ],
       "huePreference": "cool_slate",
       "maxSat": 0.18,
       "metallicBias": 0.22,
       "crossBreakExpect": 0.30,
-      "wideSquareSignatureSeries": ["Voyager Commercial"],
+      "wideSquareSignatureSeries": [
+        "Voyager Commercial"
+      ],
       "visualNotes": "Acabado gris pizarra frío más oscuro, rejillas concéntricas circulares tipo diana y esquinas verticales redondeadas en Precedent."
     }
   },
   "tonnageCostTableUsd": {
-    "3":  {"turnkeyAvg": 10000, "range": [8500, 12000],  "pmAnnual": 350},
-    "4":  {"turnkeyAvg": 11500, "range": [9800, 13800],  "pmAnnual": 400},
-    "5":  {"turnkeyAvg": 13200, "range": [11200, 15800], "pmAnnual": 480},
-    "6":  {"turnkeyAvg": 15800, "range": [13500, 18500], "pmAnnual": 580},
-    "7.5": {"turnkeyAvg": 18200, "range": [15500, 21500], "pmAnnual": 680},
-    "10": {"turnkeyAvg": 23500, "range": [20000, 27500], "pmAnnual": 880},
-    "12.5": {"turnkeyAvg": 28500, "range": [24500, 33500], "pmAnnual": 1100},
-    "15": {"turnkeyAvg": 34500, "range": [29500, 40500], "pmAnnual": 1350},
-    "17.5": {"turnkeyAvg": 39500, "range": [34000, 46000], "pmAnnual": 1500},
-    "20": {"turnkeyAvg": 43500, "range": [38000, 51000], "pmAnnual": 1680},
-    "25": {"turnkeyAvg": 52000, "range": [45500, 61000], "pmAnnual": 1950},
-    "30": {"turnkeyAvg": 65000, "range": [57000, 76000], "pmAnnual": 2400},
-    "35": {"turnkeyAvg": 76000, "range": [66000, 88000], "pmAnnual": 2800},
-    "40": {"turnkeyAvg": 86000, "range": [75000, 99000], "pmAnnual": 3200},
-    "50": {"turnkeyAvg": 108000, "range": [94000, 128000], "pmAnnual": 4200}
+    "3": {
+      "turnkeyAvg": 10000,
+      "range": [
+        8500,
+        12000
+      ],
+      "pmAnnual": 350
+    },
+    "4": {
+      "turnkeyAvg": 11500,
+      "range": [
+        9800,
+        13800
+      ],
+      "pmAnnual": 400
+    },
+    "5": {
+      "turnkeyAvg": 13200,
+      "range": [
+        11200,
+        15800
+      ],
+      "pmAnnual": 480
+    },
+    "6": {
+      "turnkeyAvg": 15800,
+      "range": [
+        13500,
+        18500
+      ],
+      "pmAnnual": 580
+    },
+    "7.5": {
+      "turnkeyAvg": 18200,
+      "range": [
+        15500,
+        21500
+      ],
+      "pmAnnual": 680
+    },
+    "10": {
+      "turnkeyAvg": 23500,
+      "range": [
+        20000,
+        27500
+      ],
+      "pmAnnual": 880
+    },
+    "12.5": {
+      "turnkeyAvg": 28500,
+      "range": [
+        24500,
+        33500
+      ],
+      "pmAnnual": 1100
+    },
+    "15": {
+      "turnkeyAvg": 34500,
+      "range": [
+        29500,
+        40500
+      ],
+      "pmAnnual": 1350
+    },
+    "17.5": {
+      "turnkeyAvg": 39500,
+      "range": [
+        34000,
+        46000
+      ],
+      "pmAnnual": 1500
+    },
+    "20": {
+      "turnkeyAvg": 43500,
+      "range": [
+        38000,
+        51000
+      ],
+      "pmAnnual": 1680
+    },
+    "25": {
+      "turnkeyAvg": 52000,
+      "range": [
+        45500,
+        61000
+      ],
+      "pmAnnual": 1950
+    },
+    "30": {
+      "turnkeyAvg": 65000,
+      "range": [
+        57000,
+        76000
+      ],
+      "pmAnnual": 2400
+    },
+    "35": {
+      "turnkeyAvg": 76000,
+      "range": [
+        66000,
+        88000
+      ],
+      "pmAnnual": 2800
+    },
+    "40": {
+      "turnkeyAvg": 86000,
+      "range": [
+        75000,
+        99000
+      ],
+      "pmAnnual": 3200
+    },
+    "50": {
+      "turnkeyAvg": 108000,
+      "range": [
+        94000,
+        128000
+      ],
+      "pmAnnual": 4200
+    }
   },
   "manufacturerProfiles": [
     {

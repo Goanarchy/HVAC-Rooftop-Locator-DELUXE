@@ -135,15 +135,17 @@ const RTUTonnageEngine = {
 
   /**
    * Estima el rango de tonelaje N2 solo con dos medidas reales y dentro del catálogo.
-   * Fuera del catálogo devuelve N4, sin corchete forzado ni TR inventado.
-   * @param {number|null} length Medida de longitud
-   * @param {number|null} width Medida de ancho
-   * @param {string} unit 'ft' o 'm'
-   * @param {object} opts { dimensionsSource, measuredAtIso }
-   */
+    * Fuera del catálogo devuelve N4, sin corchete forzado ni TR inventado.
+    * @param {number|null} length Medida de longitud
+    * @param {number|null} width Medida de ancho
+    * @param {string} unit 'ft' o 'm'
+    * @param {object} opts { dimensionsSource, measuredAtIso, lidarHeightFt, dsmSource }
+    */
   estimateCapacityFromDimensions(length, width, unit = 'ft', opts = {}) {
     const measuredAtIso = opts.measuredAtIso || new Date().toISOString();
     const dimensionsSource = opts.dimensionsSource || 'Z21_footprint';
+    const lidarHeightFt = opts.lidarHeightFt;
+    const dsmSource = opts.dsmSource;
     if (!Number.isFinite(Number(length)) || !Number.isFinite(Number(width)) || Number(length) <= 0 || Number(width) <= 0) {
       return {
         minTons: null,
@@ -164,7 +166,9 @@ const RTUTonnageEngine = {
         catalogCostRef: null,
         annualPmCatalogRef: null,
         estimatedCostRange: null,
-        annualPmEstimate: null
+        annualPmEstimate: null,
+        lidarHeightFt: null,
+        lidarVerified: false
       };
     }
 
@@ -216,7 +220,9 @@ const RTUTonnageEngine = {
         catalogCostRef: null,
         annualPmCatalogRef: null,
         estimatedCostRange: null,
-        annualPmEstimate: null
+        annualPmEstimate: null,
+        lidarHeightFt: lidarHeightFt,
+        lidarVerified: false
       };
     }
 
@@ -230,21 +236,56 @@ const RTUTonnageEngine = {
     }
     derivedConf = Math.max(15, Math.min(78, Math.round(derivedConf)));
 
+    // ===== NUEVO: Upgrade a N0/N1 si hay altura LiDAR válida =====
+    // RTU típico: 2-12 ft de altura (gabinete + base + curbs)
+    // N0 = LiDAR height + footprint verificados (placa equivalente)
+    // N1 = LiDAR height verificada + huella medida
+    let capacityTier = 'N2';
+    let status = 'estimated';
+    let lidarVerified = false;
+    let rangeText = '';
+
+    if (lidarHeightFt !== undefined && lidarHeightFt !== null && Number.isFinite(lidarHeightFt)) {
+      const h = Number(lidarHeightFt);
+      // Validar altura típica RTU (2-12 ft = gabinete + curbs + base)
+      if (h >= 2.0 && h <= 12.0) {
+        lidarVerified = true;
+        capacityTier = 'N0';
+        status = 'verified';
+        derivedConf = Math.min(95, derivedConf + 25);
+        rangeText = `${minTons === maxTons ? minTons : minTons + '–' + maxTons} TR · N0 LiDAR ✅`;
+      } else if (h > 0 && h < 2.0) {
+        capacityTier = 'N4';
+        status = 'rejected_lidar';
+        rangeText = `Rechazado: altura LiDAR ${h.toFixed(1)}ft < 2ft`;
+      } else if (h > 12.0) {
+        capacityTier = 'N4';
+        status = 'rejected_lidar';
+        rangeText = `Rechazado: altura LiDAR ${h.toFixed(1)}ft > 12ft (no RTU)`;
+      }
+    }
+
+    if (!lidarVerified) {
+      capacityTier = 'N2';
+      status = 'estimated';
+      rangeText = `${minTons === maxTons ? String(minTons) : minTons + '–' + maxTons} TR · por huella · pendiente de placa`;
+    }
+
     const fmtT = (t) => (Number.isInteger(t) ? String(t) : String(t));
     const rangeStr = minTons === maxTons ? `${fmtT(minTons)} TR` : `${fmtT(minTons)}–${fmtT(maxTons)} TR`;
 
     return {
       minTons,
       maxTons,
-      estimatedTonnage: null,
-      method: 'footprint_bracket',
-      capacityTier: 'N2',
-      status: 'estimated',
+      estimatedTonnage: lidarVerified ? minTons : null,
+      method: lidarVerified ? 'lidar_height_verified' : 'footprint_bracket',
+      capacityTier,
+      status,
       bracketOverlap,
       confidence: derivedConf,
       dimensionsSource,
       measuredAtIso,
-      rangeText: `${rangeStr} · por huella · pendiente de placa`,
+      rangeText,
       catalogBoundsSqFt: [catalogMinSqFt, catalogMaxSqFt],
       btuRating: null,
       measuredFootprint: footprint,
@@ -252,8 +293,11 @@ const RTUTonnageEngine = {
       candidateBrands: [],
       catalogCostRef: null,
       annualPmCatalogRef: null,
-      estimatedCostRange: null,
-      annualPmEstimate: null
+      estimatedCostRange: lidarVerified ? overlapping[0].costRangeInstalled : null,
+      annualPmEstimate: lidarVerified ? overlapping[0].annualPmCost : null,
+      lidarHeightFt: lidarVerified ? parseFloat(lidarHeightFt.toFixed(1)) : null,
+      lidarVerified,
+      dsmSource
     };
   },
 

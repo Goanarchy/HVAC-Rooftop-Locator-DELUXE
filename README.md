@@ -1,6 +1,6 @@
-# HVAC Rooftop Locator DELUXE v1.5.10-unprocessed-stage
+# HVAC Rooftop Locator DELUXE v1.5.14-repair
 
-[![Version](https://img.shields.io/badge/Version-1.3.1--visual--audit%20DELUXE-10B981?style=for-the-badge)](./VERSION)
+[![Version](https://img.shields.io/badge/Version-1.5.14--repair%20DELUXE-10B981?style=for-the-badge)](./VERSION)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Backend-Python%203.12%2B%20%2B%20OpenCV-3776AB?style=for-the-badge)](./server.py)
 [![ONNX Embedded](https://img.shields.io/badge/Deep%20Learning-MobileNetV2%20ONNX%20%2B%20RBF-7C3AED?style=for-the-badge)](./data/models/mobilenetv2-7.onnx)
@@ -10,7 +10,11 @@
 
 ---
 
-## Arquitectura SOTA v1.5.10-unprocessed-stage DELUXE
+## Arquitectura SOTA v1.5.14-repair DELUXE
+
+### Estabilización y reparación integral (`v1.5.14-repair`)
+- **Backend (`server.py`)**: bloqueo seguro `_MEMORY_LOCK` sin mantener el lock durante inferencia ONNX en `active_learning_score()`, protección de cooldowns/caches multi-hilo (`_PROVIDER_COOLDOWN_LOCK`), fusión real ponderada en `_run_consensus_batch()` Multi-API, cálculo de `solar_dsm` + candidatos `DSM_grid` antes del WBF, endurecimiento `tpo_bypass_ml` contra techos planos sin relieve, exclusión estricta de `holdout` al entrenar YOLO/Roboflow, límites en `Content-Length` (`16 MB`) y preservación de `workflowChecks`/`photoEvidence`/`noEquipment` en `/api/save-building-audit` y `/api/building-workflow`.
+- **Frontend (`index.html`, `js/map.js`, `js/app.js`, `js/lead_exporter.js`)**: eliminación de scripts `<script>` ES-module rotos (`SyntaxError`), ocultación por defecto del Comparador Temporal NJ y `maxZoom: 22` en capas `njOrtho*` para evitar lienzo gris a Z20+, corrección de capa inexistente `njOrtho2025` en caché offline + liberación de `Blob URL`, escape XSS en drawer/tooltips/exportador HTML, capacidad `N2` honesta sin mostrar `0 TR confirmadas` falsos, y sincronización en vivo de badges Multi-IA.
 
 ### Flujo comercial y categoría «sin equipos»
 - **🚫 Sin equipos (v1.5.7)**: desde la ficha del inmueble puedes marcar los edificios donde no hay RTUs. Pasan a su propia categoría en el filtro izquierdo y en «📁 Mis estudios», y dejan de ocupar la cola, las etapas y las estadísticas. Si hay círculos verdes en la azotea, la app pide borrarlos antes de marcar. El interruptor **Ver sin equipos** los devuelve temporalmente a la vista y el botón **↩️ Quitar marca** los reintegra de forma permanente. `POST /api/set-no-equipment` persiste solo esa marca; no entrena IA, no toca holdout ni calcula dinero.

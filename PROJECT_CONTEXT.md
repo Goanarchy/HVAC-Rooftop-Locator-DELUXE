@@ -5,6 +5,99 @@
 
 ---
 
+## 1. Estado Actual de la Aplicación (Snapshot v1.5.14-repair + SOTA CaptchaDB Precision — 2026-12-03)
+- **Nueva versión**: `HVAC Rooftop Locator DELUXE v1.5.14-repair` — reparación completa + mejora SOTA de precisión/CaptchaDB/Multi-Fecha/Roboflow y eliminación de Captcha obligatorio post-escaneo.
+- **Backend (`server.py`)**:
+  - **Escaneo satelital Z20/Z21, Banco Captcha Contrastivo & Consenso SOTA**:
+    - Corregido `fetch_roof_mosaic()`, `fetch_z21_crop()` y `fallback_cv_roof_polygon()` de `"esri"` (que solo tiene tiles nativos hasta Z19 y devolvía un placeholder HTTP 200 gris de `2,521` bytes en Z20/Z21) a `"google"` nativo en Z20/Z21 con guarda `_is_placeholder_tile()` en `_fetch_tile_bgr()` (eliminados `4,130` tiles corruptos `esri_20_*`/`esri_21_*`). Esri Z19 intacto en `check_esri_external_persistence`.
+    - `active_learning_score(..., out_meta=None)` expone `pos_sim`, `neg_sim`, `best_neg_class`, `margin`, `proto_pos` y `proto_neg`; `_format_cand_telemetry_extras()` inyecta `CaptchaDB(pos=..., trap=..., m=...)` a los VLMs y etiqueta `LiDAR3D=Low1mGrid(...)` cuando `dz < 1.0 ft` para evitar falsos rechazos por suavizado 1m.
+    - `verify_candidate_z21()` incorpora compuertas **[SOTA-1]** (rechazo contrastivo `captcha_trap_*` frente a trampas Captcha sin relieve 3D real ni `>=4` fans) y **[SOTA-2]** (rechazo de parches planos `unraised_flat_feature` sin asimetría solar ni relieve LiDAR). **[SOTA-3]** ejecuta persistencia multi-fecha Esri Z19 + NJGIN 2020 + Wayback antes del consenso.
+    - `_select_diverse_golden_items(..., query_vecs=None)` y `build_golden_fewshot_strip(..., query_cands=None)` seleccionan dinámicamente los 4 RTUs positivos y 4 trampas Captcha negativas más cercanas a la azotea actual; **Rol A (`include_golden_header=True`)** recibe ahora la referencia Captcha sin duplicarla en Roles B/C (`cand_sheet_plain`).
+    - `_query_roboflow_support()` y `_roboflow_full_roof_proposals()` cachean slugs `404` (`_ROBOFLOW_DEAD_SLUGS`, ej. `rooftop-hvac-mvp/1`) y saltan directo a `hvac-detection/1`, con barrido por cuadrantes en azoteas `>900 px`.
+    - Consenso endurecido (`single_unopposed_yes`, `single_no_overruled_by_strong_local`, rescate de dudas y cierre de fuga `z21_survivors > 40` salvo fallback cuando `super_decisions` viene vacío por cooldown); `doubtful_pool` acotado a `<= 4` dudas y Captcha post-escaneo convertido en botón opcional en `js/app.js?v=3.33` (sin popup automático).
+  - **Concurrencia y bloqueo ONNX**: `active_learning_score()` delega a `_active_learning_score_unlocked()` con snapshot inmutable de `_AL_CACHE` bajo `_MEMORY_LOCK` y ejecuta inferencia MobileNetV2 ONNX + scoring RBF fuera del lock; `save_visual_holdout()` mueve `VISUAL_HOLDOUT["updatedAt"]` dentro de `_MEMORY_LOCK`; `_PROVIDER_COOLDOWN_LOCK` protege `_GEM_MODEL_COOLDOWN`, `_MODEL_COOLDOWN` y `_MODEL_SCHEMA_CAP_CACHE`.
+  - **Visión CV, Fusión Multi-IA & Precisión/Recall (`v1.5.14-repair`)**:
+    - `verify_candidate_z21()`: `HoughCircles` endurecido (`min_r>=4`, `param2=16/18`, `min_rim_delta=17.5` TPO) y `blob_fans` deduplicado contra Hough, con contraste local anillo/centro, circularidad `>=0.52`, supresión de patrones granulares (`>9` motas sin Hough) y tope `<=8` fans (evita que manchas/juntas simulen `16–31` fans y anulen filtros físicos/LiDAR/skylight).
+    - `run_rooftop_cv_detection()`: erosión de cubierta `1.6 ft`, separación estructural de contornos fusionados (`>320 sq ft`) mediante núcleo de contraste + `distanceTransform` (`SPLIT`), `_roboflow_full_roof_proposals()` activo en techos `>=1,400 sq ft` sin bloqueo `<2`, `top_pass1` ampliado de `40` a **`110`** con ranking multi-señal en `_rotated_wbf_merge()` + deduplicación de centros cercanos, compuerta adaptativa ML ONNX/RBF (`47%` oscuros / `55%` claros, rechazo duro `<38%` + `AL<0`), y confianza calibrada (`55..96%`).
+    - `active_learning_score()`: eliminado bypass coseno cuando `ml_prob < 0.47` (`delta <= 6.0`), evitando puntuaciones artificiales `+14..+46` sobre falsos positivos con baja probabilidad RBF.
+    - `_build_dual_layer_sheet()` + `_normalize_vote_map()` + `_run_consensus_batch()` + `run_doubt_support_arbitration()`: numeración por lote `#1..#N` coherente entre imágenes y prompts en lotes `2–4` (`singleShot` y Multi-API), protección contra veto solitario `1-IA` frente a respaldo fuerte ONNX+AL (`>=22` o `ML>=62%+fans`), `single_unopposed_yes` validado por ML/AL, `max_eval=16` en arbitraje Moondream+Roboflow, prompt de Moondream anclado a categorías y confianza acotada (`<=64%`) sin detección `/detect`, y rescate conjunto Moondream+Roboflow frente a un único voto negativo ligero.
+    - `run_rooftop_cv_detection()` calcula `solar_dsm` y genera `DSM_grid` antes de `_rotated_wbf_merge()`; `verify_candidate_z21()` bloquea `tpo_bypass_ml` ante `flat_zero_relief` / `raw_ml_est < 0.28`; `_dispatch_ai_providers_concurrent()` envía `provider_tag` explícito y `_assign_4_role_plan()` asigna roles distintos.
+  - **Aislamiento de Holdout & Integridad HTTP**: `upload_and_train_roboflow_dataset()` y `build_local_yolo_dataset_and_retrain()` excluyen edificios holdout; `do_POST` valida `Content-Length` en `[0, 16 MB]`; `/api/building-workflow` valida `photoEvidence` efectivo (body o registro guardado) y conserva `decisionMakers`; `/api/save-building-audit` preserva `workflowChecks`, `workflowStatus`, `photoEvidence`, `commercialDossier` y `noEquipment`; `/api/buildings` parsea `min_area` de forma segura.
+- **Frontend (`index.html`, `js/map.js`, `js/app.js`, `js/lead_exporter.js`)**:
+  - Eliminada carga clásica de `js/drawer/*.js` con `import`/`export` ES modules que disparaba `SyntaxError` en consola.
+  - Sincronizados `<title>`, badge superior (`v1.5.14`), versión de caché de scripts (`styles.css?v=1.8`, `app.js?v=3.40`, `map.js?v=3.15`, `lead_exporter.js?v=3.12`), botón de cerebro robótico `#btnAiBrainHub` junto al título (`#aiDiagnosticModal`), botón libro-con-cables `#btnBuildingIntelHub` junto al nombre del edificio (bloqueado gris hasta escanear/enriquecer) que abre `#buildingIntelModal` (**Dashboard de Inteligencia del Inmueble** con filtro dinámico de 7 pilares, semáforos `🟢/🟡/🔴`, zonas bloqueadas `🔒`, edición de fuentes propias `2 · Contactos` y `3 · Dirección/Fotos/Street View` trasladadas allí), panel derecho limpio (Flujo 3 checks sin `Expediente comercial trazable` ni formularios extensos + Equipos en renglones + Exportación), y layout responsive sin barras deslizadoras visibles.
+  - `mapLayerSelect` con `min-w-0` dentro de `#mapToolsPopover`; `#timeCompareSection` oculto por defecto con botón dedicado `#toolBtnTimeCompare` y `closeTimeCompare()`; capas `njOrtho2020`, `njOrtho2015`, `njOrtho2012` e instancias swipe configuradas con `maxZoom: 22` (`maxNativeZoom: 18`) + `_createSwipeContainer()` con attach diferido para evitar mapa gris al comparar/cerrar en Z20+.
+  - Caché Offline corregido: capa por defecto `njOrtho2020` (sin referencia rota a `njOrtho2025`), guards DOM si se cierra el modal durante descarga, y `URL.revokeObjectURL()` en `onload`/`onerror`.
+  - Seguridad XSS & Consistencia UI: escape HTML en tooltips, drawer de edificio/contactos y `exportPrintableLeadSheet`; desduplicado `#multiAiSummaryBadge` -> `#externalEnginesSummaryBadge` + actualización en vivo en `renderLiveApiTelemetry()`; `zoomNextPendingUnit()` pasa `HVACMapManager.unitLocator(pending)` para IDs duplicados; cabecera de equipos confirmados muestra rango `N2 est.` honesta en lugar de sumar `0 TR confirmadas` falsas.
+- **Invariantes intactos**: umbrales `Z20 -> Z21`, USGS LiDAR, `N0–N4`, bloqueo de dinero para `N2/N3/N4`, radios `0/25/100/250 m`, stack `$0`, archivos protegidos de `data/`.
+
+---
+
+## 1. Estado Actual de la Aplicación (Snapshot v1.5.13 — Offline Cache S3/IndexedDB — 2026-12-02)
+- **Nueva versión**: `HVAC Rooftop Locator DELUXE v1.5.13-offline-cache` — añade caché offline completo vía IndexedDB para trabajo en campo sin conexión, descargando tiles NJOGIS (S3 público `s3://njogis-imagery/`) por bounding box y rango de zoom.
+- **UI en `index.html` (popover 🛠️ Herramientas ▾ → botón "📦 Caché Offline")**:
+  - Selector de capa (2025/2020/2015/2012), rango zoom (10-21), BBox (vista actual / todo Somerset)
+  - Estimación en tiempo real: tiles totales, tamaño en MB
+  - Barra de progreso con descarga por lotes concurrentes (8 tiles a la vez)
+  - Botón **"⬇️ Descargar Caché"** — guarda tiles como blobs en IndexedDB (`HVAC_OfflineCache` DB)
+  - Botón **"📴 Modo Offline: ON/OFF"** — capa Leaflet personalizada que sirve tiles desde IndexedDB (`createTile` async + `URL.createObjectURL(blob)`)
+  - Botón **"🗑️ Limpiar"** — vacía DB completa
+  - Botón **"📋 Manifest"** — exporta JSON con metadatos de todos tiles cacheados
+- **Lógica en `js/map.js`**:
+  - `_initOfflineCacheDB()` — IndexedDB v1 con objectStores `tiles` (key: `layer/z/x/y`, data: blob) + `metadata`
+  - `_estimateTileCount(bbox, minZ, maxZ)` — cálculo matemático tiles por zoom
+  - `_latLonToTile()` / `_tileToLatLon()` — conversión mercator
+  - `startOfflineCacheDownload()` — cola + procesamiento por batches con `fetch` CORS
+  - `_saveTileToCache()` / `_getTileFromCache()` — CRUD IndexedDB
+  - `_enableOfflineTileLayer()` — `L.tileLayer` con `createTile` custom que resuelve blob desde DB
+  - `toggleOfflineMode()` — swap capa base ↔ capa offline
+- **Mejora usuario**: trabajo en campo 100% offline (azoteas, inspecciones, auditorías) sin depender de cobertura móvil; pre-carga en oficina/wifi, uso en sitio sin red; cero coste (S3 público NJOGIS).
+- **Cero coste, cero API Keys** — tiles servidos desde S3 público NJOGIS / ArcGIS REST cacheado.
+
+---
+
+## 1. Estado Actual de la Aplicación (Snapshot v1.5.12 — Time Slider & Change Detection — 2026-12-02)
+- **Nueva versión**: `HVAC Rooftop Locator DELUXE v1.5.12-time-slider` — añade comparador temporal multi-año (2025/2020/2015/2012) con swipe interactivo y detección de cambios visual experimental.
+- **Capas NJOGIS añadidas en `js/map.js`**:
+  - `njOrtho2015` — `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2015_NJ_WM/MapServer/tile/{z}/{y}/{x}` (1ft/30 cm, maxZoom 20)
+  - `njOrtho2012` — `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2012_NJ_WM/MapServer/tile/{z}/{y}/{x}` (1ft/30 cm, maxZoom 19)
+- **UI en `index.html` (popover 🛠️ Herramientas ▾ → sección "🕐 Comparador Temporal NJ")**:
+  - Dos `<select>`: Año Base (izquierda) + Año Comparación (derecha) — 4 años NJ disponibles
+  - Slider `input[type="range"]` 0-100% — efecto **swipe vertical** (clip-path) en tiempo real
+  - Botón **"🔍 Detectar Cambios"** — modo `mix-blend-mode: difference` + contraste 200% para resaltar diferencias píxel a píxel
+  - Botón **"↩️ Reset"** — restaura selects, slider 50%, desactiva change detection
+  - Botón **"✕ Cerrar"** — sale del modo comparación y restaura capa base anterior
+- **Lógica en `js/map.js`**:
+  - `toggleTimeCompare()` — activa/desactiva modo, clona capas para swipe simultáneo
+  - `updateSwipe(percent)` — clip-path dinámico en contenedor target layer
+  - `toggleChangeDetection()` — CSS `mix-blend-mode: difference` + filtros para diff visual
+  - `resetTimeCompare()` — restaura estado inicial
+  - Guarda/restaura capa base previa (`_lastBaseLayer`)
+- **Mejora usuario**: detectar instalaciones nuevas de RTU comparando 2025 vs 2020/2015/2012; ver demoliciones, ampliaciones de techo, cambios de equipamiento; slider táctil fluido en móvil/desktop.
+- **Cero coste, cero API Keys** — todo ArcGIS REST cacheado público.
+
+---
+
+## 1. Estado Actual de la Aplicación (Snapshot v1.5.11 — NJOGIS Orthoimagery — 2026-12-02)
+- **Nueva versión**: `HVAC Rooftop Locator DELUXE v1.5.11-nj-orthoimagery` — integra ortoimagen NJOGIS gratuita (6" 2025, 1ft 2020), NYC Open Data (3-6") y USGS NAIP (60 cm) como capas base nativas en Leaflet.
+- **Capas añadidas en `js/map.js`**:
+  - `njOrtho2025` — `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2025_NJ_WM/MapServer/tile/{z}/{y}/{x}` (6"/15 cm, maxZoom 21, bounds NJ)
+  - `njOrtho2020` — `https://maps.nj.gov/arcgis/rest/services/Basemap/Orthos_Natural_2020_NJ_WM/MapServer/tile/{z}/{y}/{x}` (1ft/30 cm, maxZoom 20, bounds NJ)
+  - `nycOrtho` — `https://maps.nyc.gov/arcgis/rest/services/Basemap/NYC_Orthoimagery/MapServer/tile/{z}/{y}/{x}` (3-6", maxZoom 20, bounds NYC)
+  - `usgsNaip` — `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}` (60 cm, maxZoom 19, bounds Continental US)
+- **UI en `index.html` (popover Herramientas ▾ → `mapLayerSelect` + botón 🎯 Auto)**:
+  - Selector agrupado: existentes (Google, Esri, OSM) + optgroup "NJ Gratis" + optgroup "Tri-State / Nacional"
+  - Botón **"🎯 Auto"** (`autoSelectBestLayer()`) elige la mejor capa según lat/lon + zoom actual:
+    - En NJ + zoom ≥ 18 → NJ 2025 (6")
+    - En NJ + zoom < 18 → NJ 2020 (1ft)
+    - En NYC → NYC Ortho (3-6")
+    - Fuera → USGS NAIP (60 cm) / Esri fallback
+  - Actualiza el `<select>` visualmente tras el cambio automático
+- **Cero coste, cero API Keys** — todas las fuentes son públicas (ArcGIS REST cacheado / WMTS). Completa el stack NJ gratis: MOD-IV (parcelas) + USGS 3DEP LiDAR (elevación) + NJOGIS Ortho (imagen).
+- **Mejora usuario**: 6" (15 cm) vs ~50 cm Google → ve RTU individuales, ductos, claraboyas; histórico multi-año (2025/2020/2015/2012) para detectar instalaciones nuevas.
+
+---
+
 ## 1. Estado Actual de la Aplicación (Snapshot v1.5.10 — etapas excluyentes — 2026-11-28)
 - **Nombre y versión**: `HVAC Rooftop Locator DELUXE v1.5.10-unprocessed-stage` (etiquetada explícitamente como **BETA orientativa** · 100% trazable, 0 invenciones). `APP_VERSION` en [`server.py`](./server.py), cabecera de [`index.html`](./index.html), README y guía rápida permanecen sincronizados; `/api/health` debe devolver `"version": "1.5.10-unprocessed-stage"`.
 - **Base anterior**: commits `7010ec9` (Etapa 1), `f17e79e` (Etapa 2) y `e43014c` (Etapa 3), cerrados con tag `v1.1.0-base`. La Etapa 4 (website y `decisionMakers` con evidencia explícita) sigue pendiente; las mejoras de campo `v1.2.x` y la auditoría visual `v1.3.x` se añadieron como módulos aislados sin tocar esa base. Los tags `v1.2.0-field-readiness`, `v1.2.1-field-readiness`, `v1.3.0-visual-audit` y `v1.3.1-visual-audit` quedan intactos; `v1.4.0-workflow` añade el flujo comercial sin tocar esa base; `v1.4.1-workflow-fix` corrige el repintado tras aprobar checks; `v1.5.0-instrument-panel` reordena la interfaz y optimiza el filtrado sin tocar esa base; `v1.5.1-api-status` corrige el wizard para que no pida llaves ya configuradas y muestra su estado real; `v1.5.2-internal-tuning` añade cachés de orquestación, hace visible la autocalibración interna y separa «ver estado» de «calibrar»; `v1.5.3-api-resilience` conecta y calibra en vivo las 7 APIs desde la bóveda del servidor y respeta `Retry-After` en 429; `v1.5.4-circle-delete` corrige el borrado de círculos con IDs repetidos y evita repintados completos innecesarios; `v1.5.5-compact-panels` compacta las métricas, agiliza el panel derecho y reordena los filtros por etapa del edificio; `v1.5.6-demo-leads` deja procesables los 8 registros históricos `demo:true` como leads reales; `v1.5.7-no-equipment` añade la categoría «sin equipos» para apartar del trabajo los inmuebles sin RTUs; `v1.5.8-advanced-menu` reúne las herramientas poco usadas en un submenú lateral plegado y las retira del menú flotante del mapa; `v1.5.9-contact-profile` unifica contactos y fotos en un mismo perfil del inmueble con alta manual persistida y exportación; `v1.5.10-unprocessed-stage` renombra «Sin Revisar» a «Sin Procesar» y hace que las etapas del edificio sean excluyentes según los checks aprobados.

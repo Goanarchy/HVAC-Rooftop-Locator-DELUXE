@@ -22,6 +22,7 @@ const HVACApp = {
     console.log("Iniciando HVAC Locator Tool con Capa Arquitectónica + Visión CV...");
 
     HVACMapManager.initMap("map");
+    this._initMobileView();
     this.allBuildings = [...SOMERSET_BUILDINGS_DATABASE];
     this.filteredBuildings = [...this.allBuildings];
 
@@ -70,11 +71,18 @@ const HVACApp = {
     this.applyFilters();
     this.renderGlobalStats();
     this.updateGeminiButtonLabel();
+    this._refreshPreidentBadge();
+    this._schedulePreidentBackgroundRefresh();
 
     // Seleccionar primer inmueble destacado por defecto (sin animación de brinco inicial)
     if (this.filteredBuildings.length > 0) {
       const target = this.filteredBuildings.find(b => b.id === 'somerset-pierce-270') || this.filteredBuildings[0];
       this.selectBuilding(target.id, false, { immediate: true });
+    }
+
+    // Inicializar DrawerManager modular
+    if (window.DrawerManager) {
+      this.drawerManager = new window.DrawerManager(this);
     }
 
     // Abrir Wizard de inicio la primera vez que el usuario abre la herramienta
@@ -131,6 +139,12 @@ const HVACApp = {
         };
         this.allBuildings.unshift(b);
       } else {
+        if (au.name && !/#\d{4,}/.test(String(au.name)) && (!b.name || b.name.startsWith('Edificio') || b.name.startsWith('Inmueble') || /#\d{4,}/.test(String(b.name)))) {
+          b.name = au.name;
+        }
+        if (au.address && (!b.address || b.address.startsWith('Somerset Corridor'))) {
+          b.address = au.address;
+        }
         if (mergedUnits.length > 0 || (au.confirmedUnits && au.confirmedUnits.length === 0 && au.auditStatus === 'saved')) {
           b.preAuditRTUs = mergedUnits;
         }
@@ -220,6 +234,13 @@ const HVACApp = {
     return 'unprocessed';
   },
 
+  _isLegacyStreetViewUrl(url) {
+    const s = String(url || '').trim().toLowerCase();
+    if (!s || !/^https?:\/\//i.test(s)) return true;
+    return (s.includes('layer=c') && s.includes('cbll=')) ||
+      (!s.includes('map_action=pano') && !s.includes('/@?') && !s.includes('/@') && !s.includes('maps.app.goo.gl') && !s.includes('pano='));
+  },
+
   _normalizePhotoEvidence(raw) {
     const src = (raw && typeof raw === 'object') ? raw : {};
     const seen = new Set();
@@ -231,8 +252,16 @@ const HVACApp = {
       seen.add(url);
       photos.push(url);
     });
-    const street = String(src.streetViewUrl || '').trim();
-    return { photos: photos.slice(0, 24), streetViewUrl: /^https?:\/\//i.test(street) ? street : '' };
+    const rawStreet = String(src.streetViewUrl || '').trim();
+    const street = (/^https?:\/\//i.test(rawStreet) && !this._isLegacyStreetViewUrl(rawStreet)) ? rawStreet : '';
+    const svRev = !!src.streetViewReviewed;
+    const svRevAt = Number.isFinite(Number(src.streetViewReviewedAt)) && src.streetViewReviewedAt ? Number(src.streetViewReviewedAt) : null;
+    return {
+      photos: photos.slice(0, 24),
+      streetViewUrl: street,
+      streetViewReviewed: svRev,
+      streetViewReviewedAt: svRev ? svRevAt : null
+    };
   },
 
   _normalizeOutreachContacts(raw) {
@@ -358,6 +387,34 @@ const HVACApp = {
   },
 
   /** Potencial rápido: conteo real si hay círculos; si no, rango por huella (mismo criterio proxy del Radar). */
+  _isMobileViewport() {
+    return window.matchMedia("(max-width: 767px)").matches;
+  },
+
+  _initMobileView() {
+    if (!this._mobileView) this._mobileView = "map";
+    this._syncMobileView();
+  },
+
+  _syncMobileView() {
+    const body = document.body;
+    body.classList.remove("mobile-view-map", "mobile-view-drawer", "mobile-view-buildings");
+    if (this._isMobileViewport()) {
+      const view = this._mobileView || "map";
+      body.classList.add(`mobile-view-${view}`);
+      this._setActiveMobileNav(view === "buildings" ? "buildings" : view);
+    } else {
+      this._setActiveMobileNav(null);
+    }
+  },
+
+  _setActiveMobileNav(view) {
+    document.querySelectorAll('[data-mobile-nav]').forEach(btn => {
+      const on = view && btn.getAttribute('data-mobile-nav') === view;
+      btn.classList.toggle('active', !!on);
+    });
+  },
+
   _potentialUnits(b) {
     const circles = (b && b.preAuditRTUs || []).filter(u => u && u.coordinates
       && Number.isFinite(Number(u.coordinates.lat)) && Number.isFinite(Number(u.coordinates.lon))).length;
@@ -370,11 +427,13 @@ const HVACApp = {
   },
 
   _defaultStreetViewUrl(b) {
+    if (b && b.streetViewUrl && !this._isLegacyStreetViewUrl(b.streetViewUrl)) return b.streetViewUrl;
+    if (b && b.contact && b.contact.streetViewUrl && !this._isLegacyStreetViewUrl(b.contact.streetViewUrl)) return b.contact.streetViewUrl;
     const c = (b && b.coordinates) || {};
     const lat = Number(c.lat);
     const lon = Number(c.lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return '';
-    return `https://www.google.com/maps?q=${lat},${lon}&layer=c&cbll=${lat},${lon}`;
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}&pitch=4&fov=85`;
   },
 
   _wfEsc(v) {
@@ -455,8 +514,7 @@ const HVACApp = {
         }
 
         this.renderLiveApiTelemetry();
-        const barWrap = document.getElementById('continuousHitRateMount');
-        if (barWrap) barWrap.innerHTML = this._renderContinuousHitRateHTML();
+        this._refreshAiDiagnosticHub();
         this.updateGeminiButtonLabel();
       }
     } catch (e) {}
@@ -504,7 +562,8 @@ const HVACApp = {
     `;
   },
 
-  _renderHitRateDetailHTML() {
+  _renderHitRateDetailHTML(opts = {}) {
+    const embedded = !!(opts && opts.embedded);
     const f = this._hitRateFigures();
     const rm = f.rm;
     const ho = rm.holdout || {};
@@ -518,10 +577,10 @@ const HVACApp = {
     const chReady = chCnt >= 10;
     const chRangeTxt = (chReady && chBm && chBm.precisionRangeText) ? chBm.precisionRangeText : `${chCnt}/10 marcados · medición pendiente`;
     return `
-      <div class="p-3 space-y-2">
+      <div class="${embedded ? 'space-y-2' : 'p-3 space-y-2'}">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">📈 Mejora Continua &amp; Hit Rate Real</span>
-          <button type="button" onclick="HVACApp.closeHitRateCard()" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>
+          ${embedded ? '' : '<button type="button" onclick="HVACApp.closeHitRateCard()" class="text-slate-500 hover:text-slate-200 text-xs px-1.5" aria-label="Cerrar">✕</button>'}
         </div>
         <div class="text-xs font-extrabold font-mono text-white tabular-nums">${f.overall.toFixed(1)}% <span class="text-[10px] text-emerald-400">(+${f.delta}% vs v1)</span></div>
         <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700/70">
@@ -564,8 +623,8 @@ const HVACApp = {
     const root = document.createElement("div");
     root.id = "hitRatePopoverRoot";
     root.innerHTML = `
-      <div class="fixed inset-0 z-[1190]" onclick="HVACApp.closeHitRateCard()"></div>
-      <div id="hitRateCard" class="fixed z-[1200] w-[min(360px,calc(100vw-24px))] max-h-[min(70vh,460px)] overflow-y-auto bg-slate-950/[0.98] border border-emerald-500/45 rounded-xl shadow-2xl"
+      <div class="fixed inset-0 z-[1290]" onclick="HVACApp.closeHitRateCard()"></div>
+      <div id="hitRateCard" class="fixed z-[1300] w-[min(360px,calc(100vw-24px))] max-h-[min(70vh,460px)] overflow-y-auto bg-slate-950/[0.98] border border-emerald-500/45 rounded-xl shadow-2xl"
         onclick="event.stopPropagation()">${this._renderHitRateDetailHTML()}</div>
     `;
     document.body.appendChild(root);
@@ -590,10 +649,128 @@ const HVACApp = {
     }
   },
 
+  _refreshAiDiagnosticHub() {
+    const b = this.currentBuilding;
+    const doubts = (b && Array.isArray(b.doubtfulUnits)) ? b.doubtfulUnits.length : 0;
+    const badge = document.getElementById("aiBrainBadgeCount");
+    if (badge) {
+      if (doubts > 0) {
+        badge.textContent = String(doubts);
+        badge.classList.remove("hidden");
+      } else {
+        badge.textContent = "";
+        badge.classList.add("hidden");
+      }
+    }
+    const modal = document.getElementById("aiDiagnosticModal");
+    if (modal && modal.classList.contains("open")) {
+      this.renderAiDiagnosticModalBody();
+    }
+  },
+
+  openAiDiagnosticModal() {
+    const modal = document.getElementById("aiDiagnosticModal");
+    if (!modal) return;
+    this.renderAiDiagnosticModalBody();
+    modal.classList.add("open");
+    if (!this._aiDiagEscHandler) {
+      this._aiDiagEscHandler = (e) => {
+        if (e.key === "Escape") this.closeAiDiagnosticModal();
+      };
+      document.addEventListener("keydown", this._aiDiagEscHandler);
+    }
+  },
+
+  closeAiDiagnosticModal() {
+    const modal = document.getElementById("aiDiagnosticModal");
+    if (modal) modal.classList.remove("open");
+    if (this._aiDiagEscHandler) {
+      document.removeEventListener("keydown", this._aiDiagEscHandler);
+      this._aiDiagEscHandler = null;
+    }
+  },
+
+  renderAiDiagnosticModalBody() {
+    const body = document.getElementById("aiDiagnosticModalBody");
+    if (!body) return;
+    const b = this.currentBuilding;
+    const cp = b && b.consensusPhases;
+    const ds = cp && cp.doubtSupport;
+    const doubts = (b && Array.isArray(b.doubtfulUnits)) ? b.doubtfulUnits : [];
+
+    const hasConsensus = Boolean(cp && cp.enabled && cp.providers && cp.providers.length > 0);
+    const hasSupport = Boolean(ds && ds.enabled);
+    const rolesHtml = (cp && cp.rolesUsed && Object.keys(cp.rolesUsed).length > 0)
+      ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
+          ${Object.entries(cp.rolesUsed).map(([rk, rv]) => `
+            <div class="px-2 py-1 rounded-lg bg-slate-950/90 border border-slate-800 text-[10px] font-mono text-slate-300">
+              <span class="text-cyan-300 font-bold">${this._htmlEsc(rk)}:</span> ${this._htmlEsc(rv)}
+            </div>`).join('')}
+        </div>`
+      : '';
+
+    const supportHtml = hasSupport
+      ? `<div class="rounded-lg bg-emerald-950/25 border border-emerald-700/40 px-2.5 py-2 text-[10.5px] font-mono text-emerald-300 flex items-center justify-between gap-2 flex-wrap">
+          <span>🛡️ Soporte Dudas (${this._htmlEsc((ds.providers || []).join('+') || 'Visión')})</span>
+          <span>revisadas=${ds.reviewed || 0} • aprobadas=${ds.approved || 0} • descartadas=${ds.rejected || 0} • Captcha=${ds.escalatedToCaptcha || 0}</span>
+        </div>`
+      : '';
+
+    const doubtsHtml = b
+      ? (doubts.length > 0 && window.HVACCaptchaTrainer
+          ? `<div class="rounded-xl bg-amber-950/30 border border-amber-700/45 p-3 flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <div class="font-bold text-amber-200 text-xs">🎯 ${doubts.length} duda(s) limítrofe(s) opcional(es)</div>
+                <div class="text-[10.5px] text-slate-400">Candidatos descartados en zona límite de ${this._htmlEsc(b.name || 'este edificio')} listos para revisión visual.</div>
+              </div>
+              <button type="button" onclick="HVACApp.closeAiDiagnosticModal(); window.HVACCaptchaTrainer.openBuildingDoubtModal(HVACApp.currentBuilding, HVACApp.currentBuilding.doubtfulUnits);"
+                class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] transition">
+                🎯 Revisar Captcha
+              </button>
+            </div>`
+          : `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-2.5 text-[11px] text-slate-400 flex items-center justify-between gap-2">
+              <span>🎯 Dudas limítrofes Captcha (${this._htmlEsc(b.name || 'edificio actual')})</span>
+              <span class="text-emerald-300 font-semibold font-mono">0 pendientes</span>
+            </div>`)
+      : `<div class="rounded-xl bg-slate-900/70 border border-slate-800 p-2.5 text-[11px] text-slate-400">Selecciona o escanea un edificio para ver sus dudas Captcha limítrofes.</div>`;
+
+    body.innerHTML = `
+      <div class="rounded-xl bg-slate-900/90 border border-indigo-700/40 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="font-bold text-indigo-200 text-xs">🧠 Arquitectura 4 Roles IA${b ? ` · ${this._htmlEsc(b.name || '')}` : ''}</span>
+          ${hasConsensus
+            ? `<span class="text-[10.5px] font-mono px-2 py-0.5 rounded bg-indigo-950/70 text-cyan-300 border border-indigo-700/40">${this._htmlEsc(cp.providers.join(' + '))}${cp.batchesEvaluated > 1 ? ` · ${cp.batchesEvaluated} lotes` : ''}</span>`
+            : `<span class="text-[10px] font-mono text-slate-400">Sin barrido IA activo en esta vista</span>`}
+        </div>
+        ${hasConsensus
+          ? `<div class="grid grid-cols-4 gap-1.5 text-center font-mono text-[10.5px]">
+              <div class="p-1.5 rounded-lg bg-slate-950/90 border border-slate-800"><div class="text-slate-400 text-[9px]">FASE 1 (UNÁN.)</div><div class="text-emerald-300 font-bold">F1:${cp.phase1Unanimous}</div></div>
+              <div class="p-1.5 rounded-lg bg-slate-950/90 border border-slate-800"><div class="text-slate-400 text-[9px]">FASE 2 (DEBATE)</div><div class="text-amber-300 font-bold">F2:${cp.phase2Debated}→${cp.phase2ResolvedYes}</div></div>
+              <div class="p-1.5 rounded-lg bg-slate-950/90 border border-slate-800"><div class="text-slate-400 text-[9px]">CONFIRMADAS</div><div class="text-cyan-300 font-bold">Conf:${cp.phase3Confirmed}</div></div>
+              <div class="p-1.5 rounded-lg bg-slate-950/90 border border-slate-800"><div class="text-slate-400 text-[9px]">LOTES</div><div class="text-slate-200 font-bold">${cp.batchesEvaluated || 1}</div></div>
+            </div>`
+          : ''}
+        ${rolesHtml}
+        ${supportHtml}
+      </div>
+
+      ${doubtsHtml}
+
+      <div class="rounded-xl bg-slate-900/90 border border-emerald-700/40 p-3">
+        ${this._renderHitRateDetailHTML({ embedded: true })}
+      </div>
+    `;
+  },
+
   scrollDrawerSection(sectionId) {
     const host = document.getElementById("prospectDrawerContent") || document.querySelector(".drawer-prospect");
     const section = document.getElementById(sectionId);
     if (!host || !section) return;
+    if (this._isMobileViewport()) {
+      const top = section.getBoundingClientRect().top + window.scrollY - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      return;
+    }
     if (host.scrollHeight <= host.clientHeight + 2) {
       section.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
@@ -601,6 +778,12 @@ const HVACApp = {
     const hostTop = host.getBoundingClientRect().top;
     const targetTop = section.getBoundingClientRect().top;
     host.scrollTo({ top: host.scrollTop + (targetTop - hostTop) - 12, behavior: "smooth" });
+  },
+
+  setDrawerPanel(panelKey) {
+    if (this.drawerManager && this.drawerManager.setActivePanel(panelKey)) {
+      this.renderProspectDrawer(this.currentBuilding);
+    }
   },
 
   async toggleCurrentBuildingHoldout() {
@@ -647,8 +830,7 @@ const HVACApp = {
   async runHoldoutBenchmarkNow() {
     if (this._isRunningHoldout) return;
     this._isRunningHoldout = true;
-    const mount = document.getElementById('continuousHitRateMount');
-    if (mount) mount.innerHTML = this._renderContinuousHitRateHTML();
+    this._refreshAiDiagnosticHub();
     try {
       HVACMapManager._showToast('🧪 Ejecutando evaluación real de Recall / Precision sobre Censo Holdout...');
       const resp = await fetch('/api/holdout/benchmark', {
@@ -667,16 +849,14 @@ const HVACApp = {
       HVACMapManager._showToast('⚠️ Error evaluando Censo Holdout.');
     } finally {
       this._isRunningHoldout = false;
-      const m2 = document.getElementById('continuousHitRateMount');
-      if (m2) m2.innerHTML = this._renderContinuousHitRateHTML();
+      this._refreshAiDiagnosticHub();
     }
   },
 
   async runContactHoldoutBenchmarkNow() {
     if (this._isRunningContactHoldout) return;
     this._isRunningContactHoldout = true;
-    const mount = document.getElementById('continuousHitRateMount');
-    if (mount) mount.innerHTML = this._renderContinuousHitRateHTML();
+    this._refreshAiDiagnosticHub();
     try {
       HVACMapManager._showToast('🧪 Evaluando Contacto Holdout (10 edificios, IC 95%)...');
       const resp = await fetch('/api/holdout/contact-benchmark');
@@ -696,8 +876,7 @@ const HVACApp = {
       HVACMapManager._showToast('⚠️ Error evaluando Contacto Holdout.');
     } finally {
       this._isRunningContactHoldout = false;
-      const m2 = document.getElementById('continuousHitRateMount');
-      if (m2) m2.innerHTML = this._renderContinuousHitRateHTML();
+      this._refreshAiDiagnosticHub();
     }
   },
 
@@ -747,6 +926,139 @@ const HVACApp = {
           <div class="text-[9px] opacity-90 truncate">${t.statusText || ''}</div>
           ${modTxt}
           ${actionLink}
+        </div>
+      `;
+    }).join('');
+
+    // Populate new dynamic sections + actualizar badges resumen
+    this.renderProviderStatusGrid(tel);
+    this.renderFreeSourcesStatus(tel);
+    this.renderSupportProvidersStatus(tel);
+    const activeExt = ['gemini', 'groq', 'openrouter', 'mistral', 'moondream', 'roboflow', 'mapillary']
+      .filter(k => tel[k] && (tel[k].status === 'active' || tel[k].configured)).length;
+    const extBadge = document.getElementById('externalEnginesSummaryBadge');
+    if (extBadge) extBadge.textContent = `${activeExt} activas`;
+    const primarySrv = ['gemini', 'groq', 'openrouter', 'mistral'].filter(k => tel[k] && tel[k].configured).length;
+    const supSrv = ['moondream', 'roboflow'].filter(k => tel[k] && tel[k].configured).length;
+    const multiBadge = document.getElementById('multiAiSummaryBadge');
+    if (multiBadge && (primarySrv > 0 || supSrv > 0)) {
+      multiBadge.textContent = `${primarySrv} Roles IA${supSrv > 0 ? ` + ${supSrv} Soporte` : ''} • Servidor`;
+    }
+  },
+
+  renderProviderStatusGrid(tel) {
+    const grid = document.getElementById('providerStatusGrid');
+    if (!grid) return;
+    const providers = [
+      { key: 'gemini', name: 'Google Gemini 3.5 Flash Vision', role: 'Sombras 3D + Grounding', badgeClass: 'bg-indigo-950/80 text-indigo-300 border-indigo-500/40' },
+      { key: 'groq', name: 'Groq Vision (Qwen 3.8 / Llama 4)', role: 'Similitud Local', badgeClass: 'bg-orange-950/80 text-orange-300 border-orange-500/40' },
+      { key: 'openrouter', name: 'OpenRouter Vision (Gemma 4 / Nemotron VL :free)', role: 'Internet + Local', badgeClass: 'bg-emerald-950/80 text-emerald-300 border-emerald-500/40' },
+      { key: 'mistral', name: 'Mistral AI Vision (Pixtral Large / Medium / 12B)', role: 'Compilador & Validador Cruzado', badgeClass: 'bg-amber-950/80 text-amber-300 border-amber-500/40' }
+    ];
+    grid.innerHTML = providers.map(p => {
+      const t = tel[p.key] || { configured: false, status: 'unconfigured', statusText: 'No configurada' };
+      const st = t.status;
+      const badgeCls = st === 'active'
+        ? 'border-emerald-700/50 bg-emerald-950/35 text-emerald-300'
+        : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown')
+          ? 'border-amber-700/50 bg-amber-950/35 text-amber-300'
+          : 'border-slate-800 bg-slate-900/70 text-slate-400');
+      const icon = st === 'active' ? '✅' : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown') ? '⚠️' : '⚪');
+      const codeMap = { active: 'active', quota_429: 'quota_429', billing_402: 'billing_402', cooldown: 'cooldown', unconfigured: 'unconfigured', degraded: 'degraded' };
+      const code = codeMap[st] || st;
+      const latTxt = t.latencyMs ? ` · ${t.latencyMs}ms` : '';
+      const voteTxt = (t.rightVotes || t.wrongVotes) ? ` · ${t.rightVotes}✓/${t.wrongVotes}✕` : '';
+      const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt}${voteTxt}</div>` : '';
+      const keyMask = t.keyMask ? `<span class="font-mono text-[9px] px-1 rounded bg-slate-950/80 text-slate-300">${t.keyMask}</span>` : '';
+      return `
+        <div class="rounded-lg border ${badgeCls} p-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-white">${p.name}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded ${p.badgeClass}">${p.role}</span>
+            </div>
+            ${keyMask ? keyMask : ''}
+          </div>
+          <div class="text-[9px] opacity-90 truncate">${icon} ${t.statusText || ''}</div>
+          ${modTxt}
+          <div class="text-[9px] text-slate-400 font-mono">Código: <strong class="text-${code === 'active' ? 'emerald' : code === 'unconfigured' ? 'slate' : code === 'quota_429' || code === 'billing_402' ? 'rose' : 'amber'}-300">${code}</strong></div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  renderFreeSourcesStatus(tel) {
+    const grid = document.getElementById('freeSourcesStatus');
+    if (!grid) return;
+    const sources = [
+      { key: 'usgs_lidar', name: 'USGS 3DEP LiDAR 3D', role: 'Elevación 3D Techos', model: 'USGS 3DEP EPT 0.4m' },
+      { key: 'njogis_mod4', name: 'NJ Catastro MOD-IV (ArcGIS)', role: 'Límites Prediales & Dueños', model: 'ArcGIS REST Official' },
+      { key: 'mapillary', name: 'Mapillary Street View HD', role: 'Fotos Fachada Calle', model: 'KartaView / Mapillary' }
+    ];
+    grid.innerHTML = sources.map(s => {
+      const t = tel[s.key] || { configured: false, status: 'unconfigured', statusText: 'No configurada' };
+      const st = t.status;
+      const badgeCls = st === 'active'
+        ? 'border-emerald-700/50 bg-emerald-950/35 text-emerald-300'
+        : ((st === 'degraded')
+          ? 'border-amber-700/50 bg-amber-950/35 text-amber-300'
+          : 'border-slate-800 bg-slate-900/70 text-slate-400');
+      const icon = st === 'active' ? '✅' : (st === 'degraded' ? '⚠️' : '⚪');
+      const codeMap = { active: 'active', degraded: 'degraded', unconfigured: 'unconfigured' };
+      const code = codeMap[st] || st;
+      const latTxt = t.latencyMs ? ` · ${t.latencyMs}ms` : '';
+      const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt}</div>` : '';
+      const schemaTxt = t.schemaValid !== undefined ? `<div class="text-[9px] text-${t.schemaValid ? 'emerald' : 'rose'}-300">Esquema: ${t.schemaValid ? 'válido' : 'inválido'}</div>` : '';
+      const missingTxt = t.missingFields && t.missingFields.length ? `<div class="text-[9px] text-amber-300">Campos faltantes: ${t.missingFields.slice(0,3).join(', ')}${t.missingFields.length > 3 ? '...' : ''}</div>` : '';
+      return `
+        <div class="rounded-lg border ${badgeCls} p-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <span class="font-bold text-emerald-300">${s.name}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">$0 Gratis</span>
+          </div>
+          <div class="text-[9px] opacity-90">${icon} ${t.statusText || ''}</div>
+          ${modTxt}
+          ${schemaTxt}
+          ${missingTxt}
+          <div class="text-[9px] text-slate-400 font-mono">Código: <strong class="text-${code === 'active' ? 'emerald' : code === 'degraded' ? 'amber' : 'slate'}-300">${code}</strong></div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  renderSupportProvidersStatus(tel) {
+    const grid = document.getElementById('supportProvidersStatus');
+    if (!grid) return;
+    const providers = [
+      { key: 'moondream', name: 'Moondream Cloud (moondream3.1)', role: '/detect + /query ($5/mes gratis)', badgeClass: 'bg-emerald-950 text-emerald-300 border-emerald-900/50' },
+      { key: 'roboflow', name: 'Roboflow Inference (Visión CV)', role: 'Detección BBox HVAC (10 cr/mes gratis)', badgeClass: 'bg-teal-950 text-teal-300 border-teal-900/50' }
+    ];
+    grid.innerHTML = providers.map(p => {
+      const t = tel[p.key] || { configured: false, status: 'unconfigured', statusText: 'No configurada' };
+      const st = t.status;
+      const badgeCls = st === 'active'
+        ? 'border-emerald-700/50 bg-emerald-950/35 text-emerald-300'
+        : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown')
+          ? 'border-amber-700/50 bg-amber-950/35 text-amber-300'
+          : 'border-slate-800 bg-slate-900/70 text-slate-400');
+      const icon = st === 'active' ? '✅' : ((st === 'quota_429' || st === 'billing_402' || st === 'cooldown') ? '⚠️' : '⚪');
+      const codeMap = { active: 'active', quota_429: 'quota_429', billing_402: 'billing_402', cooldown: 'cooldown', unconfigured: 'unconfigured' };
+      const code = codeMap[st] || st;
+      const latTxt = t.latencyMs ? ` · ${t.latencyMs}ms` : '';
+      const modTxt = t.preferredModel ? `<div class="text-[9px] text-cyan-300/90 font-mono truncate">${t.preferredModel}${latTxt}</div>` : '';
+      const keyMask = t.keyMask ? `<span class="font-mono text-[9px] px-1 rounded bg-slate-950/80 text-slate-300">${t.keyMask}</span>` : '';
+      return `
+        <div class="rounded-lg border ${badgeCls} p-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-1.5 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-${p.key === 'moondream' ? 'emerald' : 'teal'}-200">${p.name}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded ${p.badgeClass}">${p.role}</span>
+            </div>
+            ${keyMask ? keyMask : ''}
+          </div>
+          <div class="text-[9px] opacity-90">${icon} ${t.statusText || ''}</div>
+          ${modTxt}
+          <div class="text-[9px] text-slate-400 font-mono">Código: <strong class="text-${code === 'active' ? 'emerald' : code === 'unconfigured' ? 'slate' : 'rose'}-300">${code}</strong></div>
         </div>
       `;
     }).join('');
@@ -824,6 +1136,8 @@ const HVACApp = {
         cur.coordinates = { lat: best.center[0], lon: best.center[1] };
         cur.buildingMetrics = cur.buildingMetrics || {};
         cur.buildingMetrics.roofSqFt = best.area_sqft;
+        if (best.streetViewUrl) cur.streetViewUrl = best.streetViewUrl;
+        if (best.streetViewRoad) cur.streetViewRoad = best.streetViewRoad;
         usedOsmIds.add(String(best.osm_id));
       }
     });
@@ -839,18 +1153,58 @@ const HVACApp = {
       commercial: "Inmueble Comercial"
     };
 
-    const existingIds = new Set(this.allBuildings.map(b => b.id));
+    const byId = new Map();
+    const byOsm = new Map();
+    this.allBuildings.forEach(b => {
+      if (b.id) byId.set(b.id, b);
+      if (b.osm_id != null) byOsm.set(String(b.osm_id), b);
+    });
+    const isGenericPreident = (nm, addr) => {
+      const s = String(nm || '').trim();
+      if (!s || s.startsWith('Edificio') || s.startsWith('Inmueble') || s.startsWith('Área') || /#\d{4,}/.test(s)) return true;
+      const aNorm = String(addr || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const nNorm = s.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return Boolean(aNorm && nNorm === aNorm);
+    };
 
-    // Incorporar TODOS los edificios reales de Somerset para hacerlos revisables (N3 proxy sin inventar TR ni dinero)
+    // Incorporar TODOS los edificios reales de Somerset y actualizar nombres/direcciones pre-identificados en existentes
     osmList.forEach(ob => {
       const osmIdStr = String(ob.osm_id);
       const targetId = `osm-${ob.osm_id}`;
-      if (usedOsmIds.has(osmIdStr) || existingIds.has(targetId)) return;
-      existingIds.add(targetId);
-      this.allBuildings.push({
+      const existing = byOsm.get(osmIdStr) || byId.get(targetId);
+      if (existing) {
+        if (ob.address && (!existing.address || existing.address.startsWith('Somerset Corridor') || existing.address.startsWith('Coordenadas'))) {
+          existing.address = ob.address;
+        }
+        if (ob.name && (isGenericPreident(existing.name, existing.address) && !isGenericPreident(ob.name, '') || (existing.name && existing.name.startsWith('Edificio') && !ob.name.startsWith('Edificio')))) {
+          existing.name = ob.name;
+          existing.preIdentified = !!ob.preIdentified;
+          existing.preIdentSource = ob.preIdentSource || '';
+        }
+        if (ob.resolvedBusinessName) existing.resolvedBusinessName = ob.resolvedBusinessName;
+        if (ob.pamsPin) existing.parcelInfo = { ...(existing.parcelInfo || {}), pamsPin: ob.pamsPin };
+        if (ob.ownerName && existing.contact && (!existing.contact.propertyManager || existing.contact.propertyManager.includes('Administrador de Planta'))) {
+          existing.contact.ownerName = ob.ownerName;
+          existing.contact.propertyManager = ob.ownerName;
+        }
+        if (ob.operator && existing.contact && (!existing.contact.leasingCompany || existing.contact.leasingCompany.includes('Propietario Comercial'))) {
+          existing.contact.operator = ob.operator;
+          existing.contact.leasingCompany = ob.operator;
+        }
+        if (ob.streetViewUrl) existing.streetViewUrl = ob.streetViewUrl;
+        if (ob.streetViewRoad) existing.streetViewRoad = ob.streetViewRoad;
+        return;
+      }
+      if (usedOsmIds.has(osmIdStr)) return;
+      const newB = {
         id: targetId,
         osm_id: ob.osm_id,
         name: ob.name,
+        resolvedBusinessName: ob.resolvedBusinessName || '',
+        streetViewUrl: ob.streetViewUrl || '',
+        streetViewRoad: ob.streetViewRoad || '',
+        preIdentified: !!ob.preIdentified,
+        preIdentSource: ob.preIdentSource || '',
         industry: badgeMap[ob.category] || "Comercial",
         category: ob.category,
         badge: badgeMap[ob.category] || "Comercial",
@@ -863,6 +1217,7 @@ const HVACApp = {
         zoom: 20,
         roofPolygon: ob.polygon,
         innerPolygons: ob.inner_polygons || [],
+        parcelInfo: ob.pamsPin ? { pamsPin: ob.pamsPin } : null,
         auditStatus: 'unreviewed',
         rejectedSpots: [],
         contact: {
@@ -870,10 +1225,12 @@ const HVACApp = {
           altPhone: "N/D",
           email: ob.email || "Pendiente de escaneo completo",
           website: ob.website || "",
-          propertyManager: "Administrador de Planta / Facilities",
+          ownerName: ob.ownerName || "",
+          propertyManager: ob.ownerName || "Administrador de Planta / Facilities",
           decisionMakerTitle: "Director de Operaciones & Mantenimiento",
-          leasingCompany: badgeMap[ob.category] || "Propietario Comercial",
-          sources: ob.phone || ob.website || ob.email ? ["OSM"] : []
+          operator: ob.operator || "",
+          leasingCompany: ob.operator || (badgeMap[ob.category] || "Propietario Comercial"),
+          sources: ob.phone || ob.website || ob.email ? ["OSM"] : (ob.preIdentSource ? [ob.preIdentSource] : [])
         },
         buildingMetrics: {
           yearBuilt: 2002,
@@ -894,7 +1251,10 @@ const HVACApp = {
           capacityStatus: "suggested"
         },
         preAuditRTUs: []
-      });
+      };
+      this.allBuildings.push(newB);
+      byId.set(targetId, newB);
+      byOsm.set(osmIdStr, newB);
     });
     console.log(`Capa arquitectónica cargada: ${this.allBuildings.length} edificios revisables en Somerset, NJ.`);
   },
@@ -905,6 +1265,78 @@ const HVACApp = {
     this._mergeArchitecturalBuildings(osmList);
     this.applyFilters();
     this.renderGlobalStats();
+    if (this.currentBuilding) {
+      this.renderProspectDrawer(this.currentBuilding);
+    }
+  },
+
+  async _refreshPreidentBadge() {
+    const btn = document.getElementById('btnPreidentifyCatalog');
+    if (!btn) return;
+    try {
+      const r = await fetch('/api/preidentify-status');
+      if (!r.ok) return;
+      const st = await r.json();
+      if (st.running) {
+        btn.textContent = '⏳ Identificando...';
+        btn.title = 'Identificando edificios genéricos # en segundo plano antes de trabajarlos';
+      } else if ((st.remainingGenericCount || 0) > 0) {
+        btn.textContent = `🏷️ Identificar (${st.remainingGenericCount} #)`;
+        btn.title = `${st.identifiedCount || 0} identificados (${st.businessNamedCount || 0} empresas, ${st.addressNamedCount || 0} direcciones) · Clic para actualizar`;
+      } else {
+        btn.textContent = `🏷️ ${st.identifiedCount || this.allBuildings.length} listos`;
+        btn.title = `${st.businessNamedCount || 0} empresas + ${st.addressNamedCount || 0} direcciones identificadas antes de trabajar`;
+      }
+    } catch (_) {}
+  },
+
+  _schedulePreidentBackgroundRefresh() {
+    let tries = 0;
+    const poll = async () => {
+      tries++;
+      try {
+        const r = await fetch('/api/preidentify-status');
+        if (!r.ok) return;
+        const st = await r.json();
+        await this._refreshPreidentBadge();
+        if (st.running && tries < 10) {
+          setTimeout(poll, 3500);
+        } else if (!st.running && tries > 1 && (st.identifiedCount || 0) > 0) {
+          await this.loadArchitecturalLayer();
+        }
+      } catch (_) {}
+    };
+    setTimeout(poll, 2800);
+  },
+
+  async preidentifyCatalogBuildings() {
+    const btn = document.getElementById('btnPreidentifyCatalog');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ Identificando...';
+    }
+    HVACMapManager._showToast('🏷️ Identificando edificios con # en lote (Catastro MOD-IV + NPPES + cachés)...');
+    try {
+      const resp = await fetch('/api/preidentify-buildings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: false })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.status === 'error') {
+        throw new Error(data.message || `HTTP ${resp.status}`);
+      }
+      await this.loadArchitecturalLayer();
+      await this._refreshPreidentBadge();
+      HVACMapManager._showToast(
+        `✅ Catálogo actualizado antes de trabajar: ${data.identifiedCount || 0} identificados (${data.businessNamedCount || 0} empresas, ${data.addressNamedCount || 0} direcciones)`
+      );
+    } catch (e) {
+      HVACMapManager._showToast(`⚠️ Error identificando catálogo: ${e.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+      this._refreshPreidentBadge();
+    }
   },
 
   /**
@@ -1078,42 +1510,42 @@ const HVACApp = {
     const noEqCount = (this.allBuildings || []).filter(b => b.noEquipment).length;
 
     const capHdr = moneyUnits > 0
-      ? `${Math.round(verifiedTonsMin)}–${Math.round(verifiedTonsMax)} TR (N0/N1)`
-      : (footprintMax > 0 ? `≥${Math.round(footprintMin)}–${Math.round(footprintMax)} TR (pend. placa)` : 'Pendiente de placa');
-    const pipeHdr = moneyUnits > 0 ? `$${(totalPipeline / 1000).toFixed(0)}k` : 'Pend. placa';
+      ? `${Math.round(verifiedTonsMin)}–${Math.round(verifiedTonsMax)} TR`
+      : (footprintMax > 0 ? `≥${Math.round(footprintMin)}–${Math.round(footprintMax)} TR` : 'Pend.');
+    const pipeHdr = moneyUnits > 0 ? `$${(totalPipeline / 1000).toFixed(0)}k` : 'Pend.';
 
     statsContainer.innerHTML = `
-      <div class="flex items-center gap-4 text-xs whitespace-nowrap">
-        <div class="flex items-center gap-1.5">
-          <span class="text-slate-400">Edificios:</span>
-          <span class="font-bold text-white font-mono bg-slate-800 px-2 py-0.5 rounded border border-slate-700">${list.length}</span>
+      <div class="flex items-center gap-2 text-[11px] whitespace-nowrap">
+        <div class="flex items-center gap-1">
+          <span class="text-slate-400">Edif:</span>
+          <span class="font-bold text-white font-mono bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700">${list.length}</span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1">
           <span class="text-slate-400">RTUs:</span>
-          <span class="font-bold text-emerald-400 font-mono bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/40">${totalRTUs}</span>
+          <span class="font-bold text-emerald-400 font-mono bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40">${totalRTUs}</span>
         </div>
-        <div class="flex items-center gap-1.5 hidden lg:flex">
-          <span class="text-slate-400">Conteos listos:</span>
-          <span class="font-bold text-cyan-300 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${countedBuildings}</span>
+        <div class="flex items-center gap-1 hidden lg:flex">
+          <span class="text-slate-400">Conteos:</span>
+          <span class="font-bold text-cyan-300 font-mono bg-cyan-950/40 px-1.5 py-0.5 rounded border border-cyan-800/40">${countedBuildings}</span>
         </div>
-        <div class="flex items-center gap-1.5 hidden xl:flex">
-          <span class="text-slate-400">En trabajo:</span>
-          <span class="font-bold text-amber-300 font-mono bg-amber-950/40 px-2 py-0.5 rounded border border-amber-800/40">${inProgressBuildings}</span>
+        <div class="flex items-center gap-1 hidden xl:flex">
+          <span class="text-slate-400">Trab:</span>
+          <span class="font-bold text-amber-300 font-mono bg-amber-950/40 px-1.5 py-0.5 rounded border border-amber-800/40">${inProgressBuildings}</span>
         </div>
-        <div class="flex items-center gap-1.5 hidden xl:flex">
-          <span class="text-slate-400">3/3 listos:</span>
-          <span class="font-bold text-emerald-300 font-mono bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-700/40">${processedBuildings}</span>
+        <div class="flex items-center gap-1 hidden xl:flex">
+          <span class="text-slate-400">3/3:</span>
+          <span class="font-bold text-emerald-300 font-mono bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-700/40">${processedBuildings}</span>
         </div>
-        <div class="flex items-center gap-1.5 hidden lg:flex">
-          <span class="text-slate-400">Sin equipos:</span>
-          <span class="font-bold text-slate-400 font-mono bg-slate-800/70 px-2 py-0.5 rounded border border-slate-700">${noEqCount}</span>
+        <div class="flex items-center gap-1 hidden xl:flex">
+          <span class="text-slate-400">Sin eq:</span>
+          <span class="font-bold text-slate-400 font-mono bg-slate-800/70 px-1.5 py-0.5 rounded border border-slate-700">${noEqCount}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="text-slate-400">Capacidad:</span>
-          <span class="font-bold text-cyan-400 font-mono bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/40">${capHdr}</span>
+        <div class="flex items-center gap-1 hidden xl:flex">
+          <span class="text-slate-400">Cap:</span>
+          <span class="font-bold text-cyan-400 font-mono bg-cyan-950/40 px-1.5 py-0.5 rounded border border-cyan-800/40">${capHdr}</span>
         </div>
-        <div class="flex items-center gap-1.5 hidden xl:flex">
-          <span class="text-slate-400">Pipeline (N0/N1):</span>
+        <div class="flex items-center gap-1 hidden 2xl:flex">
+          <span class="text-slate-400">Pipe N0/N1:</span>
           <span class="font-bold text-emerald-400 font-mono">${pipeHdr}</span>
         </div>
       </div>
@@ -1173,10 +1605,10 @@ const HVACApp = {
       return `
         <div class="building-card ${activeId === b.id ? 'active' : ''}" id="card-${b.id}" data-idx="${idx}">
           <div class="flex items-start justify-between gap-2">
-            <h4 class="font-bold text-sm text-white leading-tight">${b.name || 'Inmueble'}</h4>
-            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">${b.badge || 'Comercial'}</span>
+            <h4 class="font-bold text-sm text-white leading-tight">${this._htmlEsc(b.name || 'Inmueble')}</h4>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">${this._htmlEsc(b.badge || 'Comercial')}</span>
           </div>
-          <p class="text-xs text-slate-400 mt-1">${b.address || 'Somerset Corridor'}, Somerset NJ</p>
+          <p class="text-xs text-slate-400 mt-1">${this._htmlEsc(b.address || 'Somerset Corridor')}, Somerset NJ${b.preIdentified && b.preIdentSource ? ` · <span class="text-emerald-400/90 font-semibold">${this._htmlEsc(b.preIdentSource)}</span>` : ''}</p>
           <div class="text-[10px] text-cyan-300/90 mt-0.5 font-mono">⚡ ${potential.min}–${potential.max} RTUs · ${potential.basis}${potential.basis === 'proxy N3' ? ' (no medido)' : ''}</div>
           
           <div class="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-800/80 text-[11px]">
@@ -1227,10 +1659,6 @@ const HVACApp = {
       this.currentBuilding._isLookingUpContact = false;
     }
     this.isFullScanning = false;
-    const isoBtn = document.getElementById("btnIsolatedScan");
-    const isoLbl = document.getElementById("btnIsolatedScanLabel");
-    if (isoBtn) isoBtn.classList.remove("scanning");
-    if (isoLbl) isoLbl.textContent = "ESCANEAR EDIFICIO";
   },
 
   /**
@@ -1379,6 +1807,7 @@ const HVACApp = {
     if (!b) return;
     b._isLookingUpContact = false;
     if (bizRes && bizRes.status === 'success' && bizRes.info) {
+      b._intelDashboardReady = true;
       const info = bizRes.info;
       const fp = info.fieldProvenance || {};
       const notFoundTxt = (fk) => {
@@ -1389,8 +1818,29 @@ const HVACApp = {
         }
         return "No listado públicamente";
       };
-      const isGenericName = !b.name || b.name.startsWith("Edificio") || b.name.startsWith("Área Seleccionada") || b.name.startsWith("Inmueble");
-      if (info.name && isGenericName && !info.multiTenantNeedsReview) b.name = info.name;
+      const curNameStr = String(b.name || '').trim();
+      const addrNormCmp = String(b.address || info.address || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const nameNormCmp = curNameStr.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const isGenericName = !curNameStr
+        || curNameStr.startsWith("Edificio")
+        || curNameStr.startsWith("Área Seleccionada")
+        || curNameStr.startsWith("Inmueble")
+        || /#\d{4,}/.test(curNameStr)
+        || (addrNormCmp && nameNormCmp === addrNormCmp);
+      const badPromoRx = /^(available|for\s+lease|for\s+sale|for\s+rent|now\s+leasing|space\s+available|leasing|lease|rent|parking|exit|entrance|reserved|private\s+property)$/i;
+      const cleanPromo = (v) => {
+        const s = String(v || '').trim();
+        return (s && !/#\d{4,}/.test(s) && !badPromoRx.test(s)) ? s : '';
+      };
+      const promotedName = cleanPromo(info.resolvedBusinessName)
+        || cleanPromo(!info.multiTenantNeedsReview ? info.name : '')
+        || cleanPromo(info.primaryTenant)
+        || (Array.isArray(info.tenants) && info.tenants.length >= 2 ? cleanPromo(`${info.tenants[0]} (+${info.tenants.length - 1} emp.)`) : cleanPromo(Array.isArray(info.tenants) && info.tenants[0]))
+        || cleanPromo(info.operator)
+        || cleanPromo(info.name);
+      if (isGenericName && promotedName) {
+        b.name = promotedName;
+      }
       if (info.address && (!b.address || b.address.startsWith("Somerset Corridor") || b.address.startsWith("Coordenadas"))) {
         b.address = info.address;
       }
@@ -1421,6 +1871,11 @@ const HVACApp = {
       if (info.streetPreviewUrls && info.streetPreviewUrls.length > 0) b.contact.streetPreviewUrls = info.streetPreviewUrls;
       if (info.openingHours) b.contact.openingHours = info.openingHours;
       if (info.googleMapsUrl) b.contact.googleMapsUrl = info.googleMapsUrl;
+      if (info.streetViewUrl && !this._isLegacyStreetViewUrl(info.streetViewUrl)) {
+        b.streetViewUrl = info.streetViewUrl;
+        b.contact.streetViewUrl = info.streetViewUrl;
+        if (info.streetViewRoad) b.streetViewRoad = info.streetViewRoad;
+      }
       if (info.linkedinSearchUrl) b.contact.linkedinSearchUrl = info.linkedinSearchUrl;
       if (info.linkedinCompanyUrl) b.contact.linkedinCompanyUrl = info.linkedinCompanyUrl;
       if (info.parcel) b.contact.parcel = info.parcel;
@@ -1436,161 +1891,159 @@ const HVACApp = {
     }
     if (this.currentBuilding === b) {
       this.renderProspectDrawer(b);
+      this._refreshBuildingIntelModalIfOpen();
     }
     this.renderBuildingsList();
   },
 
-  /**
-   * Botón único de Escaneo Completo: escanea azotea en Z21 inmediatamente y enriquece contacto en paralelo sin bloquear el mapa
-   */
-  async runFullBuildingScan(targetBuilding = null, checkPan = false) {
-    if (!targetBuilding && checkPan && HVACMapManager.map) {
-      const center = HVACMapManager.map.getCenter();
-      const cur = this.currentBuilding;
-      if (!cur || !cur.coordinates) {
-        await this.selectAreaOnMap(center.lat, center.lng);
-      } else {
-        const dLat = (center.lat - cur.coordinates.lat) * 111132.0;
-        const dLon = (center.lng - cur.coordinates.lon) * 84600.0;
-        if (Math.hypot(dLat, dLon) > 55.0) {
-          await this.selectAreaOnMap(center.lat, center.lng);
+    /**
+     * Botón único de Escaneo Completo: escanea azotea en Z21 inmediatamente y enriquece contacto en paralelo sin bloquear el mapa
+     */
+    async runFullBuildingScan(targetBuilding = null, checkPan = false) {
+        if (!targetBuilding && checkPan && HVACMapManager.map) {
+            const center = HVACMapManager.map.getCenter();
+            const cur = this.currentBuilding;
+            if (!cur || !cur.coordinates) {
+                await this.selectAreaOnMap(center.lat, center.lng);
+            } else {
+                const dLat = (center.lat - cur.coordinates.lat) * 111132.0;
+                const dLon = (center.lng - cur.coordinates.lon) * 84600.0;
+                if (Math.hypot(dLat, dLon) > 55.0) {
+                    await this.selectAreaOnMap(center.lat, center.lng);
+                }
+            }
         }
-      }
-    }
 
-    this._abortActiveScan();
-    const scanSeq = ++this._scanSeq;
-    const controller = new AbortController();
-    this._fullScanAbortController = controller;
+        this._abortActiveScan();
+        const scanSeq = ++this._scanSeq;
+        const controller = new AbortController();
+        this._fullScanAbortController = controller;
 
-    let b = targetBuilding || this.currentBuilding;
-    const mapCenter = HVACMapManager.map ? HVACMapManager.map.getCenter() : { lat: 40.532334, lng: -74.528674 };
-    const scanLat = (b && b.coordinates) ? b.coordinates.lat : mapCenter.lat;
-    const scanLon = (b && b.coordinates) ? b.coordinates.lon : mapCenter.lng;
+        let b = targetBuilding || this.currentBuilding;
+        const mapCenter = HVACMapManager.map ? HVACMapManager.map.getCenter() : { lat: 40.532334, lng: -74.528674 };
+        const scanLat = (b && b.coordinates) ? b.coordinates.lat : mapCenter.lat;
+        const scanLon = (b && b.coordinates) ? b.coordinates.lon : mapCenter.lng;
 
-    this.isFullScanning = true;
-    if (b) b._isLookingUpContact = true;
-    const isoBtn = document.getElementById("btnIsolatedScan");
-    const isoLbl = document.getElementById("btnIsolatedScanLabel");
-    if (isoBtn) isoBtn.classList.add("scanning");
-    if (isoLbl) isoLbl.textContent = "ESCANEANDO...";
-    if (b) this.renderProspectDrawer(b);
+        this.isFullScanning = true;
+        if (b) b._isLookingUpContact = true;
+        const isoBtn = document.getElementById("btnIsolatedScan");
+        const isoLbl = document.getElementById("btnIsolatedScanLabel");
+        if (isoBtn) { isoBtn.classList.add("scanning"); isoBtn.disabled = true; isoBtn.setAttribute('aria-busy', 'true'); }
+        if (isoLbl) isoLbl.textContent = "ESCANEANDO...";
+        if (b) this.renderProspectDrawer(b);
 
-    let pendingBizRes = null;
-    let lookupFinished = false;
+        let pendingBizRes = null;
+        let lookupFinished = false;
 
-    try {
-      const keys = this.getStoredAiKeys();
-      const mapsKey = this.getStoredMapsKey();
-      const mapillaryKey = this.getStoredMapillaryKey();
-      const activeAiCnt = Object.values(keys).filter(Boolean).length;
-      HVACMapManager._showToast(
-        activeAiCnt >= 2
-          ? `🔍 Escaneo Rápido + Consenso (${activeAiCnt} IAs) + Rótulos Calle + Dueño...`
-          : "🔍 Escaneo Completo: leyendo fachada callejera, propietario y azotea aislada Z21..."
-      );
+        try {
+            const keys = this.getStoredAiKeys();
+            const mapsKey = this.getStoredMapsKey();
+            const mapillaryKey = this.getStoredMapillaryKey();
+            const activeAiCnt = Object.values(keys).filter(Boolean).length;
+            HVACMapManager._showToast(
+                activeAiCnt >= 2
+                    ? `🔍 Escaneo Rápido + Consenso (${activeAiCnt} IAs) + Rótulos Calle + Dueño...`
+                    : "🔍 Escaneo Completo: leyendo fachada callejera, propietario y azotea aislada Z21..."
+            );
 
-      const lookupHeaders = {};
-      if (keys.gemini) lookupHeaders['X-Gemini-Key'] = keys.gemini;
-      if (keys.groq) lookupHeaders['X-Groq-Key'] = keys.groq;
-      if (keys.openrouter) lookupHeaders['X-OpenRouter-Key'] = keys.openrouter;
-      if (keys.mistral) lookupHeaders['X-Mistral-Key'] = keys.mistral;
-      if (mapillaryKey) lookupHeaders['X-Mapillary-Key'] = mapillaryKey;
-      if (mapsKey) lookupHeaders['X-Maps-Key'] = mapsKey;
+            const lookupHeaders = {};
+            if (keys.gemini) lookupHeaders['X-Gemini-Key'] = keys.gemini;
+            if (keys.groq) lookupHeaders['X-Groq-Key'] = keys.groq;
+            if (keys.openrouter) lookupHeaders['X-OpenRouter-Key'] = keys.openrouter;
+            if (keys.mistral) lookupHeaders['X-Mistral-Key'] = keys.mistral;
+            if (mapillaryKey) lookupHeaders['X-Mapillary-Key'] = mapillaryKey;
+            if (mapsKey) lookupHeaders['X-Maps-Key'] = mapsKey;
 
-      const osmParam = (b && b.osm_id) ? `&osm_id=${encodeURIComponent(b.osm_id)}` : '';
-      const nameParam = (b && b.name) ? `&name=${encodeURIComponent(b.name)}` : '';
+            const osmParam = (b && b.osm_id) ? `&osm_id=${encodeURIComponent(b.osm_id)}` : '';
+            const nameParam = (b && b.name) ? `&name=${encodeURIComponent(b.name)}` : '';
 
-      // Búsqueda de contacto no bloqueante: actualiza el drawer apenas resuelva y permite esperar al guardar/PDF
-      const lookupPromise = fetch(`/api/lookup-business?lat=${scanLat}&lon=${scanLon}${osmParam}${nameParam}`, {
-        headers: lookupHeaders,
-        signal: controller.signal
-      })
-        .then(r => (r.ok ? r.json() : null))
-        .catch(() => null)
-        .then(bizRes => {
-          lookupFinished = true;
-          if (scanSeq !== this._scanSeq || controller.signal.aborted) return null;
-          if (!b) {
-            pendingBizRes = bizRes;
-            return bizRes;
-          }
-          this._applyLookupInfoToBuilding(b, bizRes);
-          return bizRes;
-        });
-      if (b) b._lookupPromise = lookupPromise;
-      this._lastLookupPromise = lookupPromise;
-      void lookupPromise;
+            // Búsqueda de contacto no bloqueante: actualiza el drawer apenas resuelva y permite esperar al guardar/PDF
+            const lookupPromise = fetch(`/api/lookup-business?lat=${scanLat}&lon=${scanLon}${osmParam}${nameParam}`, {
+                headers: lookupHeaders,
+                signal: controller.signal
+            })
+                .then(r => (r.ok ? r.json() : null))
+                .catch(() => null)
+                .then(bizRes => {
+                    lookupFinished = true;
+                    if (scanSeq !== this._scanSeq || controller.signal.aborted) return null;
+                    if (!b) {
+                        pendingBizRes = bizRes;
+                        return bizRes;
+                    }
+                    this._applyLookupInfoToBuilding(b, bizRes);
+                    return bizRes;
+                });
+            if (b) b._lookupPromise = lookupPromise;
+            this._lastLookupPromise = lookupPromise;
+            void lookupPromise;
 
-      // Escaneo visual de azotea: renderiza círculos RTU inmediatamente sin esperar al lookup
-      const scanRes = await HVACMapManager.runDetectionScan(b, {
-        signal: controller.signal,
-        skipInternalLookup: true
-      });
+            // Escaneo visual de azotea: renderiza círculos RTU inmediatamente sin esperar al lookup
+            const scanRes = await HVACMapManager.runDetectionScan(b, {
+                signal: controller.signal,
+                skipInternalLookup: true
+            });
 
-      if (scanSeq !== this._scanSeq || controller.signal.aborted) return;
+            if (scanSeq !== this._scanSeq || controller.signal.aborted) return;
 
-      if (!b) {
-        b = HVACMapManager.activeBuilding || this.currentBuilding;
-        if (b) {
-          b = this.syncDynamicBuilding(b);
-          if (lookupFinished) {
-            this._applyLookupInfoToBuilding(b, pendingBizRes);
-            pendingBizRes = null;
-          } else {
-            b._isLookingUpContact = true;
-          }
+            if (!b) {
+                b = HVACMapManager.activeBuilding || this.currentBuilding;
+                if (b) {
+                    b = this.syncDynamicBuilding(b);
+                    if (lookupFinished) {
+                        this._applyLookupInfoToBuilding(b, pendingBizRes);
+                        pendingBizRes = null;
+                    } else {
+                        b._isLookingUpContact = true;
+                    }
+                }
+            }
+
+            if (b && scanRes) {
+                b._intelDashboardReady = true;
+                if (scanRes.buildingInfo && !b.osm_id && scanRes.buildingInfo.osm_id) {
+                    b.osm_id = scanRes.buildingInfo.osm_id;
+                }
+                if (Array.isArray(scanRes.roofPartsPolygons)) {
+                    b.roofPartsPolygons = scanRes.roofPartsPolygons;
+                }
+                if (Array.isArray(scanRes.parcelPolygon) && scanRes.parcelPolygon.length >= 3) {
+                    b.parcelPolygon = scanRes.parcelPolygon;
+                }
+                if (scanRes.parcelInfo) {
+                    b.parcelInfo = scanRes.parcelInfo;
+                    b.contact = b.contact || {};
+                    if (!b.contact.parcel) b.contact.parcel = scanRes.parcelInfo;
+                }
+                if (scanRes.trainingSessionsCount !== undefined) {
+                    this.refreshActiveLearningStats();
+                }
+                b.doubtfulUnits = Array.isArray(scanRes.doubtfulUnits) ? scanRes.doubtfulUnits : [];
+            }
+
+            if (b && this.currentBuilding === b) {
+                this.renderProspectDrawer(b);
+            }
+            this.renderBuildingsList();
+
+            // Sin Captcha obligatorio tras el escaneo: las dudas quedan accesibles desde el botón de cerebro robótico arriba
+            if (b && b.doubtfulUnits && b.doubtfulUnits.length > 0 && scanSeq === this._scanSeq && window.HVACMapManager) {
+                HVACMapManager._showToast(`ℹ️ ${b.doubtfulUnits.length} duda(s) opcional(es) disponible(s) en el ícono 🧠 arriba.`);
+            }
+        } finally {
+            if (scanSeq === this._scanSeq) {
+                this.isFullScanning = false;
+                if (this._fullScanAbortController === controller) {
+                    this._fullScanAbortController = null;
+                }
+                if (isoBtn) { isoBtn.classList.remove("scanning"); isoBtn.disabled = false; isoBtn.removeAttribute('aria-busy'); }
+                if (isoLbl) isoLbl.textContent = "ESCANEAR EDIFICIO";
+                if (b && this.currentBuilding === b) {
+                    this.renderProspectDrawer(b);
+                }
+            }
         }
-      }
-
-      if (b && scanRes) {
-        if (scanRes.buildingInfo && !b.osm_id && scanRes.buildingInfo.osm_id) {
-          b.osm_id = scanRes.buildingInfo.osm_id;
-        }
-        if (Array.isArray(scanRes.roofPartsPolygons)) {
-          b.roofPartsPolygons = scanRes.roofPartsPolygons;
-        }
-        if (Array.isArray(scanRes.parcelPolygon) && scanRes.parcelPolygon.length >= 3) {
-          b.parcelPolygon = scanRes.parcelPolygon;
-        }
-        if (scanRes.parcelInfo) {
-          b.parcelInfo = scanRes.parcelInfo;
-          b.contact = b.contact || {};
-          if (!b.contact.parcel) b.contact.parcel = scanRes.parcelInfo;
-        }
-        if (scanRes.trainingSessionsCount !== undefined) {
-          this.refreshActiveLearningStats();
-        }
-      }
-
-      this.isFullScanning = false;
-      if (isoBtn) isoBtn.classList.remove("scanning");
-      if (isoLbl) isoLbl.textContent = "ESCANEAR EDIFICIO";
-
-      if (b && this.currentBuilding === b) {
-        this.renderProspectDrawer(b);
-      }
-      this.renderBuildingsList();
-
-      // Ante dudas en la azotea de ESTE edificio, abrir Captcha específico del edificio para perfeccionar la detección
-      if (b && scanRes && Array.isArray(scanRes.doubtfulUnits) && scanRes.doubtfulUnits.length > 0 && window.HVACCaptchaTrainer) {
-        setTimeout(() => {
-          if (scanSeq === this._scanSeq && this.currentBuilding === b) {
-            window.HVACCaptchaTrainer.openBuildingDoubtModal(b, scanRes.doubtfulUnits);
-          }
-        }, 350);
-      }
-    } finally {
-      if (scanSeq === this._scanSeq) {
-        this.isFullScanning = false;
-        if (this._fullScanAbortController === controller) {
-          this._fullScanAbortController = null;
-        }
-        if (isoBtn) isoBtn.classList.remove("scanning");
-        if (isoLbl) isoLbl.textContent = "ESCANEAR EDIFICIO";
-      }
-    }
-  },
+    },
 
   applyCaptchaDoubtResolutionToBuilding(building, approvedItems, rejectedItems) {
     if (!building) return;
@@ -1869,6 +2322,8 @@ const HVACApp = {
       b.countConfirmedAt = data.countConfirmedAt || null;
       b.countEvidence = b.countConfirmed ? (data.countEvidence || countEvidence) : null;
       b.countNote = String(note || '');
+      b.countReady = !!b.countConfirmed;
+      b.countReadyCount = b.countConfirmed && Number.isInteger(data.confirmedCount) ? data.confirmedCount : null;
       if (b.countConfirmed && (!b.auditStatus || b.auditStatus === 'unreviewed')) b.auditStatus = 'count_confirmed';
       if (!b.countConfirmed && b.auditStatus === 'count_confirmed') b.auditStatus = 'unreviewed';
 
@@ -1947,22 +2402,24 @@ const HVACApp = {
       </div>
       <div class="text-[9px] text-slate-400 leading-snug">Agrupados por tipo y fuente. Son contactos posibles para acercamiento, no clientes confirmados; ninguno habilita dinero ni reemplaza los 3 checks.</div>
       ${cards || '<div class="text-[10px] text-amber-300">Sin contactos detectados todavía. Pulsa «Actualizar contacto» o añade uno a mano.</div>'}
-      <div class="pt-1.5 border-t border-indigo-900/60 space-y-1.5">
-        <div class="text-[10px] font-bold text-emerald-300">➕ Añadir contacto a mano</div>
-        <input id="outreachName" type="text" placeholder="Nombre o empresa" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-        <div class="grid grid-cols-2 gap-1.5">
-          <select id="outreachCategory" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">${catOpts.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
-          <input id="outreachRole" type="text" placeholder="Rol / cargo" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+      <details id="outreachAddDetails" class="pt-1.5 border-t border-indigo-900/60">
+        <summary class="text-[10.5px] font-bold text-emerald-300 cursor-pointer select-none hover:text-emerald-200">➕ Añadir contacto a mano</summary>
+        <div class="space-y-1.5 pt-2">
+          <input id="outreachName" type="text" placeholder="Nombre o empresa" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          <div class="grid grid-cols-2 gap-1.5">
+            <select id="outreachCategory" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">${catOpts.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select>
+            <input id="outreachRole" type="text" placeholder="Rol / cargo" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <input id="outreachEmail" type="email" placeholder="correo@empresa.com" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+            <input id="outreachPhone" type="tel" placeholder="Teléfono" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          </div>
+          <input id="outreachWebsite" type="url" placeholder="https://..." class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          <input id="outreachNote" type="text" placeholder="Nota / fuente (ej. placa en sitio)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
+          <input id="outreachEditIndex" type="hidden" value="-1">
+          <button type="button" onclick="HVACApp.saveManualOutreachContact()" class="w-full px-2 py-1.5 rounded-md bg-emerald-700/70 hover:bg-emerald-600 text-[10px] font-bold text-white">💾 Guardar contacto</button>
         </div>
-        <div class="grid grid-cols-2 gap-1.5">
-          <input id="outreachEmail" type="email" placeholder="correo@empresa.com" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-          <input id="outreachPhone" type="tel" placeholder="Teléfono" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-        </div>
-        <input id="outreachWebsite" type="url" placeholder="https://..." class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-        <input id="outreachNote" type="text" placeholder="Nota / fuente (ej. placa en sitio)" class="w-full bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[10px] text-slate-200">
-        <input id="outreachEditIndex" type="hidden" value="-1">
-        <button type="button" onclick="HVACApp.saveManualOutreachContact()" class="w-full px-2 py-1.5 rounded-md bg-emerald-700/70 hover:bg-emerald-600 text-[10px] font-bold text-white">💾 Guardar contacto</button>
-      </div>
+      </details>
     </div>`;
   },
 
@@ -2017,6 +2474,7 @@ const HVACApp = {
     const ok = await this._persistOutreachContacts(b);
     HVACMapManager._showToast(ok ? `✅ Contacto guardado (${b.contact.outreachContacts.length}).` : '⚠️ Guardado en pantalla; el servidor no respondió.');
     this.renderProspectDrawer(b);
+    this._refreshBuildingIntelModalIfOpen();
   },
 
   editManualOutreachContact(index) {
@@ -2029,6 +2487,8 @@ const HVACApp = {
     set('outreachEmail', m.email); set('outreachPhone', m.phone); set('outreachWebsite', m.website);
     set('outreachNote', m.note); set('outreachEditIndex', String(index));
     const first = document.getElementById('outreachName');
+    const det = first && first.closest('details');
+    if (det) det.open = true;
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   },
 
@@ -2043,6 +2503,7 @@ const HVACApp = {
     const ok = await this._persistOutreachContacts(b);
     HVACMapManager._showToast(ok ? '🗑️ Contacto retirado.' : '⚠️ Retirado en pantalla; el servidor no respondió.');
     this.renderProspectDrawer(b);
+    this._refreshBuildingIntelModalIfOpen();
   },
 
   async _persistOutreachContacts(b) {
@@ -2062,6 +2523,553 @@ const HVACApp = {
     }
   },
 
+  _isIntelDashboardUnlocked(b) {
+    if (!b) return false;
+    if (b._intelDashboardReady) return true;
+    if (b.auditStatus === 'saved') return true;
+    if (b.hvacSummary && b.hvacSummary.pendingCVScan === false) return true;
+    return false;
+  },
+
+  _formatDecisionMakersInput(raw) {
+    if (!raw) return '';
+    if (Array.isArray(raw)) {
+      return raw.map(d => {
+        if (!d) return '';
+        if (typeof d === 'string') return d.trim();
+        const nm = String(d.name || '').trim();
+        const tt = String(d.title || '').trim();
+        return nm ? (tt ? `${nm} (${tt})` : nm) : tt;
+      }).filter(Boolean).join('; ');
+    }
+    const s = String(raw).trim();
+    return s === '[object Object]' ? '' : s;
+  },
+
+  _refreshBuildingIntelModalIfOpen() {
+    const modal = document.getElementById("buildingIntelModal");
+    if (modal && modal.classList.contains("open")) {
+      this.renderBuildingIntelModalBody();
+    }
+  },
+
+  openBuildingIntelModal() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    if (!this._isIntelDashboardUnlocked(b)) {
+      HVACMapManager._showToast("🔒 Escanea primero el edificio para extraer los datos y desbloquear este Dashboard.");
+      return;
+    }
+    const modal = document.getElementById("buildingIntelModal");
+    if (!modal) return;
+    this._intelActiveTab = 'all';
+    this.renderBuildingIntelModalBody();
+    modal.classList.add("open");
+    if (!this._intelModalEscHandler) {
+      this._intelModalEscHandler = (e) => {
+        if (e.key === "Escape") this.closeBuildingIntelModal();
+      };
+      document.addEventListener("keydown", this._intelModalEscHandler);
+    }
+  },
+
+  closeBuildingIntelModal() {
+    const modal = document.getElementById("buildingIntelModal");
+    if (modal) modal.classList.remove("open");
+    if (this._intelModalEscHandler) {
+      document.removeEventListener("keydown", this._intelModalEscHandler);
+      this._intelModalEscHandler = null;
+    }
+  },
+
+  renderBuildingIntelModalBody() {
+    const body = document.getElementById("buildingIntelModalBody");
+    const titleEl = document.getElementById("buildingIntelModalTitle");
+    const b = this.currentBuilding;
+    if (!body || !b) return;
+    if (titleEl) titleEl.textContent = `Dashboard de Inteligencia — ${b.name || 'Inmueble'}`;
+
+    const esc = s => this._htmlEsc(s);
+    const c = b.contact || {};
+    const p = c.parcel || b.parcelInfo || null;
+    const cvf = c.contactVerification || null;
+    const fp = c.fieldProvenance || {};
+    const evSnap = b.evidenceSnapshot || null;
+    const isRealVal = (v, badTokens = []) => {
+      if (v === null || v === undefined) return false;
+      const s = String(v).trim();
+      if (!s || s === 'N/D') return false;
+      return !badTokens.some(tok => s.includes(tok));
+    };
+
+    const hasRealPhone = isRealVal(c.phone, ['No listado', 'No encontrado', 'Pendiente', 'Buscando', 'Consultar', 'Directorio']);
+    const hasAltPhone = isRealVal(c.altPhone, ['N/D', 'No listado', 'Pendiente']);
+    const hasRealEmail = isRealVal(c.email, ['No listado', 'No encontrado', 'Pendiente', 'Buscando']) && String(c.email || '').includes('@') && !String(c.email || '').includes('audit-prospect');
+    const hasRealWeb = Boolean(c.website && /^https?:\/\//i.test(String(c.website)) && !String(c.website).includes('franklintwpnj.org'));
+    const hasRealOwner = isRealVal(c.propertyManager, ['Administrador de Planta', 'Pendiente', 'No listado']);
+    const hasRealCompany = isRealVal(c.leasingCompany, ['Propietario Comercial', 'Pendiente']);
+    const dmList = Array.isArray(c.decisionMakers) ? c.decisionMakers.filter(d => d && (d.name || d.title)) : [];
+    const tenants = Array.isArray(c.tenants) ? c.tenants.filter(Boolean) : [];
+    const signage = Array.isArray(c.streetSignage) ? c.streetSignage.filter(Boolean) : [];
+    const conflicts = Array.isArray(c.conflictSources) ? c.conflictSources : [];
+    const sources = Array.isArray(c.sources) ? c.sources : [];
+    const secCorp = c.secCorporate && c.secCorporate.corporateLegalName ? c.secCorporate : null;
+    const gleifEnt = c.gleifEntity && c.gleifEntity.legalName ? c.gleifEntity : null;
+    const nonprofitRec = c.nonprofitRecord && c.nonprofitRecord.legalName ? c.nonprofitRecord : null;
+    const nppesRecs = Array.isArray(c.nppesRecords) ? c.nppesRecords.filter(x => x && x.organizationName) : [];
+    const curated = c.curatedDossier && c.curatedDossier.curatedAtIso ? c.curatedDossier : null;
+    const curStages = Array.isArray(b._lastCurationStages) ? b._lastCurationStages : [];
+
+    const autoPhotos = (Array.isArray(c.buildingPhotos) ? c.buildingPhotos : [])
+      .filter(ph => ph && /^https?:\/\//i.test(String(ph.url || '')))
+      .map(ph => ({ url: ph.url, source: ph.source || ph.title || 'Web' }));
+    const manualPhotos = this._normalizePhotoEvidence(b.photoEvidence).photos.map(url => ({ url, source: 'Evidencia de campo' }));
+    const photos = [...autoPhotos, ...manualPhotos].slice(0, 24);
+    const streetUrl = this._normalizePhotoEvidence(b.photoEvidence).streetViewUrl || this._defaultStreetViewUrl(b);
+
+    const lightPill = (state, label) => {
+      const cfg = state === 'green'
+        ? { dot: 'bg-emerald-400', cls: 'bg-emerald-950/60 text-emerald-300 border-emerald-600/50', icon: '🟢' }
+        : state === 'amber'
+          ? { dot: 'bg-amber-400', cls: 'bg-amber-950/55 text-amber-200 border-amber-600/50', icon: '🟡' }
+          : { dot: 'bg-red-400', cls: 'bg-red-950/45 text-red-300 border-red-700/50', icon: '🔴' };
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold ${cfg.cls}"><span>${cfg.icon}</span><span>${esc(label)}</span></span>`;
+    };
+    const lockedZone = (title, hint) => `
+      <div class="rounded-lg border border-dashed border-slate-700/90 bg-slate-950/65 px-2.5 py-2 flex items-center gap-2 text-[10.5px]">
+        <span class="text-slate-500 shrink-0">🔒</span>
+        <div class="min-w-0">
+          <div class="font-semibold text-slate-400">${esc(title)}</div>
+          <div class="text-[9.5px] text-slate-500 leading-tight">${esc(hint)}</div>
+        </div>
+      </div>`;
+
+    const stCatastro = (p && (p.pamsPin || p.netValue || p.block)) ? 'green' : (p ? 'amber' : 'red');
+    const stOwner = (hasRealOwner || hasRealCompany || dmList.length > 0)
+      ? ((hasRealOwner && hasRealCompany) || dmList.length > 0 ? 'green' : 'amber')
+      : 'red';
+    const chanCnt = [hasRealPhone, hasRealEmail, hasRealWeb].filter(Boolean).length;
+    const stChannels = chanCnt >= 2 ? 'green' : (chanCnt === 1 ? 'amber' : 'red');
+    const stTenants = (c.primaryTenant || signage.length > 0)
+      ? (c.multiTenantNeedsReview ? 'amber' : 'green')
+      : (tenants.length > 0 ? 'amber' : 'red');
+    const stPhotos = photos.length >= 2 ? 'green' : ((photos.length === 1 || streetUrl) ? 'amber' : 'red');
+    const stCorp = (secCorp || (cvf && cvf.emailDomainMatch && cvf.mxVerified))
+      ? 'green'
+      : ((c.emailProvider || (cvf && (cvf.emailDomainMatch || cvf.mxVerified))) ? 'amber' : 'red');
+
+    const masterScore = cvf && cvf.scorePct != null ? `${cvf.scorePct}/100` : null;
+    const masterState = (cvf && cvf.tier === 'verified')
+      ? 'green'
+      : ((chanCnt >= 1 || stCatastro === 'green' || stOwner !== 'red') ? 'amber' : 'red');
+    const cleanBadgeTxt = (cvf && cvf.badgeLabel) ? String(cvf.badgeLabel).replace(/^[🟢🟡🔴⚪]\s*/, '').trim() : '';
+    const masterLabel = cleanBadgeTxt || (masterState === 'amber' ? 'Cobertura Parcial' : 'Sin Cobertura Pública');
+
+    const provTag = (fk) => (fp[fk] && fp[fk].source) ? `<span class="text-[9px] text-slate-500 font-normal">(${esc(fp[fk].source)})</span>` : '';
+    const activeTab = this._intelActiveTab || 'all';
+    const isTab = (t) => activeTab === 'all' || activeTab === t;
+    const pillarBtn = (tabKey, title, st) => {
+      const active = activeTab === tabKey;
+      const dot = st === 'green' ? '🟢' : st === 'amber' ? '🟡' : '🔴';
+      return `<button type="button" onclick="HVACApp.setIntelTab('${tabKey}')" class="px-2 py-1.5 rounded-lg border flex items-center justify-between gap-1 text-[10px] font-semibold transition ${active ? 'bg-cyan-950/80 border-cyan-400/70 text-white shadow-sm' : 'bg-slate-950/90 border-slate-800 text-slate-300 hover:border-slate-700'}"><span class="truncate">${title}</span><span>${dot}</span></button>`;
+    };
+    const pe = this._normalizePhotoEvidence(b.photoEvidence);
+    const photoCheckOk = !!(pe.streetViewReviewed && streetUrl);
+    const wfInput = (id, label, value, placeholder = '') => `<label class="block text-[10px] text-slate-400 font-semibold">${label}<input id="${id}" type="text" value="${esc(value)}" placeholder="${esc(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600"></label>`;
+    const wfArea = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[10px] text-slate-400 font-semibold">${label}<textarea id="${id}" rows="${rows}" placeholder="${esc(placeholder)}" class="w-full mt-0.5 bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-cyan-600">${esc(value)}</textarea></label>`;
+
+    const intelHtml = (isTab('all') || isTab('outreach')) ? `
+      <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800 flex-wrap">
+          <span class="font-bold text-white text-xs">✏️ Edición con Fuentes Propias · Checks 2 y 3</span>
+          <button type="button" onclick="HVACApp.saveWorkflowState()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10.5px] transition">💾 Guardar fuentes propias</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5 space-y-1.5">
+            <div class="text-[10.5px] font-bold text-cyan-300">2 · Contactos posibles para acercamiento (editable)</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              ${wfInput('wfPhone', 'Teléfono', c.phone || '', 'Teléfono o «no listado»')}
+              ${wfInput('wfEmail', 'Email', c.email || '', 'name@company.com')}
+              ${wfInput('wfWebsite', 'Sitio web', c.website || '', 'https://...')}
+              ${wfInput('wfOwner', 'Propietario', c.ownerName || '', 'Owner / dueño')}
+              ${wfInput('wfOperator', 'Operador', c.operator || '', 'Operador')}
+              ${wfInput('wfDecision', 'Personas / cargos', this._formatDecisionMakersInput(c.decisionMakers), 'Facilities / manager')}
+            </div>
+            ${wfArea('wfContactNotes', 'Fuente / nota de contacto', c.notes || '', 2, 'Ej.: teléfono de API; owner confirmado')}
+          </div>
+          <div class="rounded-lg bg-slate-950/75 border border-slate-800 p-2.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10.5px] font-bold text-cyan-300">3 · Dirección, Street View y Fotos</span>
+              <span class="text-[10px] font-mono ${photoCheckOk ? 'text-emerald-300' : 'text-amber-300'}">${pe.streetViewReviewed ? '👁️ Street View revisado ✓' : '⏳ Requisito Check 3: revisar SV'}</span>
+            </div>
+            ${wfInput('wfAddress', 'Dirección', b.address || '', 'Dirección completa')}
+            <div class="flex items-end gap-1.5">
+              <div class="flex-1 min-w-0">
+                ${wfInput('wfStreet', `Enlace Google Street View${b.streetViewRoad ? ` (${esc(b.streetViewRoad)})` : ''}`, streetUrl || '', 'https://www.google.com/maps/@?api=1&map_action=pano&...')}
+              </div>
+              <button type="button" onclick="HVACApp.openGoogleStreetView(event)" class="shrink-0 px-2.5 py-1.5 rounded bg-cyan-600/30 hover:bg-cyan-600/50 text-cyan-200 border border-cyan-500/50 text-[10.5px] font-bold transition">${pe.streetViewReviewed ? '🌐 Reabrir SV' : '🌐 Revisar SV'}</button>
+            </div>
+            ${wfArea('wfPhotos', 'Fotos adicionales (opcional · 1 URL http(s) por línea)', pe.photos.join('\n'), 3, 'https://.../foto1.jpg')}
+          </div>
+        </div>
+      </div>` : '';
+
+    const cleanBusy = !!this._intelCurating;
+    const chCheckOk = this._normalizeWorkflowChecks(b.workflowChecks).contact.approved;
+    const curCats = (curated && curated.categoryLights) || {};
+    const catPill = (lbl, val, st) => {
+      const icon = st === 'green' ? '🟢' : st === 'amber' ? '🟡' : '🔴';
+      return `<div class="rounded-lg bg-slate-950/85 border border-slate-800 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+        <div class="min-w-0">
+          <div class="text-slate-400 font-semibold truncate">${esc(lbl)}</div>
+          <div class="text-white font-bold truncate">${esc(val)}</div>
+        </div>
+        <span class="shrink-0">${icon}</span>
+      </div>`;
+    };
+    const curationBannerHtml = (cleanBusy || curated || curStages.length > 0) ? `
+      <div id="intelCuratedSummary" class="rounded-xl bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/35 border ${curated ? 'border-emerald-500/45' : 'border-cyan-500/45'} p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold text-white">${cleanBusy ? '⚙️ Ejecutando Pipeline de Curación (6 etapas)...' : (chCheckOk ? '✅ Datos Depurados y Catalogados · Check 2 Activado' : '📦 Catálogo Preparado')}</span>
+            ${curated ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/70 text-emerald-300 border border-emerald-600/45">${curated.totalCatalogedItems || 0} ítems · ${curated.readinessPct || 0}% listo · ${curated.noiseRemoved || 0} ruido filtrado</span>` : ''}
+          </div>
+          ${curated && !cleanBusy ? `<button type="button" onclick="HVACLeadExporter.exportFullPdfReport(HVACApp.currentBuilding)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-bold transition">📑 Descargar PDF Ordenado</button>` : ''}
+        </div>
+        ${curStages.length > 0 ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            ${curStages.map(st => `
+              <div class="rounded-lg bg-slate-950/85 border ${st.status === 'done' ? 'border-emerald-700/45' : st.status === 'running' ? 'border-cyan-500/60' : 'border-slate-800'} px-2.5 py-1.5 text-[10px]">
+                <div class="flex items-center justify-between gap-1 font-bold ${st.status === 'done' ? 'text-emerald-300' : st.status === 'running' ? 'text-cyan-300 animate-pulse' : 'text-slate-400'}">
+                  <span class="truncate">${esc(st.label)}</span>
+                  <span>${st.status === 'done' ? '✓' : st.status === 'running' ? '⏳' : '•'}</span>
+                </div>
+                <div class="text-[9.5px] text-slate-400 truncate mt-0.5">${esc(st.detail || '')}</div>
+              </div>
+            `).join('')}
+          </div>` : ''}
+        ${curated && !cleanBusy ? `
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            ${catPill('I. Catastro / Reg.', `${(curated.cadastralCorp && curated.cadastralCorp.pamsPin) ? 'PIN OK' : 'Sin PIN'} · ${((curated.cadastralCorp && curated.cadastralCorp.corporateRegistries) || []).length} reg.`, curCats.cadastralCorp || 'amber')}
+            ${catPill('II. Propietario/Dir.', `${(curated.peopleCatalog || []).length} perfil(es)`, curCats.peopleDirectory || 'amber')}
+            ${catPill('III. Canales MX', `${[curated.channels && curated.channels.phone, curated.channels && curated.channels.email, curated.channels && curated.channels.website].filter(Boolean).length}/3 activos`, curCats.channels || 'amber')}
+            ${catPill('IV. Ocupación', `${((curated.occupancyMedia && curated.occupancyMedia.tenants) || []).length} emp. · ${((curated.occupancyMedia && curated.occupancyMedia.streetSignage) || []).length} rót.`, curCats.occupancy || 'amber')}
+            ${catPill('V. Evidencia Visual', `${(curated.occupancyMedia && curated.occupancyMedia.photosCount) || 0} foto(s)`, curCats.visual || 'amber')}
+          </div>` : ''}
+      </div>` : '';
+
+    body.innerHTML = `
+      <!-- Barra Maestra + Filtro Dinámico de Pilares / Fuentes -->
+      <div class="rounded-xl bg-slate-900/95 border border-slate-700/80 p-3 space-y-2.5">
+        <div class="flex items-start justify-between gap-3 flex-wrap">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              ${lightPill(masterState, masterScore ? `${masterLabel} · ${masterScore}` : masterLabel)}
+              ${b._isLookingUpContact ? '<span class="text-[10px] text-cyan-300 font-semibold animate-pulse">⏳ Consultando fuentes públicas...</span>' : ''}
+              ${(sources.length > 0) ? `<span class="text-[10px] text-slate-400 font-mono">${sources.length} fuente(s) activas</span>` : ''}
+            </div>
+            <div class="text-[11px] text-slate-300 mt-1">${esc(c.canonicalAddress || b.address || 'Somerset Corridor')}, ${esc(b.city || 'Somerset')}, ${esc(b.state || 'NJ')} ${esc(b.zip || '08873')}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+            <button id="btnCleanOrganizeIntel" type="button" onclick="HVACApp.runCleanAndOrganizeIntel()" ${cleanBusy ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white border border-emerald-400/50 text-[11px] font-bold shadow-sm transition ${cleanBusy ? 'opacity-70 cursor-wait' : ''}">${cleanBusy ? '⏳ Catalogando...' : (curated && chCheckOk ? '✨ Re-catalogar Dossier (Check 2 ✓)' : '✨ Limpiar y Catalogar (Check 2)')}</button>
+            <button type="button" onclick="HVACApp.refreshContactInfo()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/45 text-[11px] font-bold transition">🔄 Re-extraer</button>
+            ${(c.googleMapsUrl || b.coordinates) ? `<a href="${esc(c.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${b.coordinates.lat},${b.coordinates.lon}`)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-semibold">📍 Maps</a>` : ''}
+            ${streetUrl ? `<a href="${esc(streetUrl)}" onclick="return HVACApp.openGoogleStreetView(event)" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg ${pe.streetViewReviewed ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700'} border text-[11px] font-semibold">🌐 Street View${pe.streetViewReviewed ? ' ✓' : ''}</a>` : ''}
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+          ${pillarBtn('all', '📋 Todo', masterState)}
+          ${pillarBtn('catastro', '🏛️ Catastro', stCatastro)}
+          ${pillarBtn('owner', '👔 Dueños/RE', stOwner)}
+          ${pillarBtn('channels', '📞 Canales', stChannels)}
+          ${pillarBtn('tenants', '🏬 Rótulos', stTenants)}
+          ${pillarBtn('photos', '📸 Fotos', stPhotos)}
+          ${pillarBtn('outreach', '✏️ Contactos', stChannels)}
+        </div>
+      </div>
+
+      ${curationBannerHtml}
+
+      ${(isTab('all') || isTab('owner') || isTab('channels') || isTab('tenants') || isTab('catastro')) ? `
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        ${(isTab('all') || isTab('owner')) ? `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <span class="font-bold text-white text-xs">👔 Propietario, Real Estate &amp; Encargados</span>
+            ${lightPill(stOwner, stOwner === 'green' ? 'Identificado' : stOwner === 'amber' ? 'Parcial' : 'Bloqueado')}
+          </div>
+          <div class="space-y-1.5 text-[11px]">
+            ${(hasRealOwner || hasRealCompany) ? `
+              <div class="rounded-lg bg-slate-950/80 border border-slate-800/90 px-2.5 py-2 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Responsable / Dueño:</span>
+                  <strong class="${hasRealOwner ? 'text-white' : 'text-slate-500 italic'}">${hasRealOwner ? esc(c.propertyManager) : 'No identificado'} ${provTag('ownerName')}</strong>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Cargo / Rol:</span>
+                  <span class="text-emerald-300">${esc(c.decisionMakerTitle || 'Operaciones & Mantenimiento')}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Empresa / Real Estate:</span>
+                  <strong class="${hasRealCompany ? 'text-cyan-300' : 'text-slate-500 italic'}">${hasRealCompany ? esc(c.leasingCompany) : 'No listada'} ${provTag('operator')}</strong>
+                </div>
+              </div>` : lockedZone('Sin propietario ni empresa operadora', 'Catastro MOD-IV / OSM / Web sin titular concreto.')}
+            ${secCorp
+              ? `<div class="rounded-lg bg-cyan-950/25 border border-cyan-700/40 px-2.5 py-1.5 text-[10.5px] text-cyan-200">🏢 <strong>SEC EDGAR:</strong> ${esc(secCorp.corporateLegalName)}${secCorp.cik ? ` · CIK ${esc(secCorp.cik)}` : ''}</div>`
+              : lockedZone('Registro SEC EDGAR bloqueado', 'Sin coincidencia corporativa pública en SEC EDGAR.')}
+            ${gleifEnt
+              ? `<div class="rounded-lg bg-emerald-950/25 border border-emerald-700/40 px-2.5 py-1.5 text-[10.5px] text-emerald-200">🌐 <strong>GLEIF LEI:</strong> ${esc(gleifEnt.legalName)}${gleifEnt.lei ? ` · ${esc(gleifEnt.lei)}` : ''}</div>`
+              : ''}
+            ${nonprofitRec
+              ? `<div class="rounded-lg bg-indigo-950/25 border border-indigo-700/40 px-2.5 py-1.5 text-[10.5px] text-indigo-200">🏛️ <strong>IRS 990 (ProPublica):</strong> ${esc(nonprofitRec.legalName)}${nonprofitRec.ein ? ` · EIN ${esc(nonprofitRec.ein)}` : ''}${nonprofitRec.careOfName ? ` · C/O ${esc(nonprofitRec.careOfName)}` : ''}</div>`
+              : ''}
+            ${nppesRecs.length > 0
+              ? `<div class="rounded-lg bg-sky-950/25 border border-sky-700/40 px-2.5 py-1.5 text-[10.5px] text-sky-200">🏥 <strong>CMS NPPES (US Gov):</strong> ${nppesRecs.slice(0, 2).map(np => esc(`${np.organizationName} (NPI ${np.npi})`)).join(' • ')}</div>`
+              : ''}
+            ${dmList.length > 0
+              ? `<div class="space-y-1 pt-0.5">
+                  <div class="text-[10px] font-bold text-indigo-300">Tomadores de decisión (${dmList.length})</div>
+                  ${dmList.slice(0, 5).map(dm => `<div class="px-2 py-1 rounded bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2 text-[10px]">
+                    <span class="text-white font-semibold truncate">${esc(dm.name || dm.role || 'Contacto')}</span>
+                    <span class="text-slate-400 truncate">${esc(dm.title || dm.source || '')}</span>
+                  </div>`).join('')}
+                </div>`
+              : lockedZone('Sin encargados / facilities nominados', 'Sin nombres de managers en JSON-LD/Web pública.')}
+          </div>
+          <div class="pt-1 flex items-center gap-2 flex-wrap text-[10px]">
+            ${c.linkedinCompanyUrl ? `<a href="${esc(c.linkedinCompanyUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">💼 LinkedIn Empresa</a>` : ''}
+            ${c.linkedinSearchUrl ? `<a href="${esc(c.linkedinSearchUrl)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700">👔 Buscar Dueño / Facilities</a>` : ''}
+          </div>
+        </div>` : ''}
+
+        ${(isTab('all') || isTab('channels')) ? `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <span class="font-bold text-white text-xs">📞 Canales Directos &amp; Validación MX</span>
+            ${lightPill(stChannels, `${chanCnt}/3 canales`)}
+          </div>
+          <div class="space-y-1.5 text-[11px]">
+            ${hasRealPhone
+              ? `<div class="px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Teléfono Directo ${provTag('phone')}:</span>
+                  <a href="tel:${esc(String(c.phone).replace(/[^0-9+]/g, ''))}" class="text-cyan-300 font-mono font-bold hover:underline">${esc(c.phone)}</a>
+                </div>`
+              : lockedZone('Teléfono directo no disponible', String(c.phone || 'Ninguna fuente pública expuso teléfono.'))}
+            ${hasAltPhone
+              ? `<div class="px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Línea Alterna:</span>
+                  <span class="text-slate-200 font-mono">${esc(c.altPhone)}</span>
+                </div>` : ''}
+            ${hasRealEmail
+              ? `<div class="px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+                  <span class="text-slate-400">Correo Electrónico ${provTag('email')}:</span>
+                  <a href="mailto:${esc(c.email)}" class="text-emerald-300 font-mono hover:underline truncate">${esc(c.email)}</a>
+                </div>`
+              : lockedZone('Correo electrónico bloqueado', String(c.email || 'Sin correo público listado en fuentes.'))}
+            ${hasRealWeb
+              ? (() => {
+                  const wp = fp.website;
+                  const suspW = Boolean(c.multiTenantNeedsReview || (cvf && cvf.websiteSuspiciousDomain) || (wp && wp.status === 'needs_review'));
+                  const brandW = Boolean(!suspW && (c.websiteScope === 'brand' || (cvf && cvf.websiteScope === 'brand') || (wp && wp.websiteScope === 'brand')));
+                  return `<div class="px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+                    <span class="text-slate-400">Sitio Web ${provTag('website')}:</span>
+                    <span class="flex items-center gap-1 min-w-0">
+                      <a href="${esc(c.website)}" target="_blank" rel="noopener noreferrer" class="${(suspW || brandW) ? 'text-amber-300' : 'text-blue-400'} hover:underline truncate max-w-[200px]">${esc(String(c.website).replace(/^https?:\/\//, ''))}</a>
+                      ${suspW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 shrink-0">Revisar</span>' : (brandW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 shrink-0">Marca</span>' : '')}
+                    </span>
+                  </div>`;
+                })()
+              : lockedZone('Sitio web no listado', String((fp.website && fp.website.lastReason) || 'Sin dominio corporativo asociado.'))}
+          </div>
+          ${(c.emailProvider || (cvf && (cvf.emailDomainMatch || cvf.mxVerified || (cvf.warnings && cvf.warnings.length))))
+            ? `<div class="pt-1.5 border-t border-slate-800/80 text-[10px] space-y-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${c.emailProvider ? `<span class="px-1.5 py-0.5 rounded bg-slate-950 text-emerald-300 border border-slate-700">📧 MX: ${esc(c.emailProvider)}</span>` : ''}
+                  ${(cvf && cvf.emailDomainMatch) ? '<span class="px-1.5 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/40">✓ Dominio Web = Email</span>' : ''}
+                  ${(cvf && cvf.independentSourcesCount) ? `<span class="text-slate-400 font-mono">${cvf.independentSourcesCount} fuente(s) indep.</span>` : ''}
+                </div>
+                ${(cvf && cvf.warnings && cvf.warnings.length) ? cvf.warnings.map(w => `<div class="text-amber-300">⚠️ ${esc(w)}</div>`).join('') : ''}
+              </div>` : ''}
+        </div>` : ''}
+
+        ${(isTab('all') || isTab('tenants')) ? `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <span class="font-bold text-white text-xs">🏬 Empresa en Sitio, Inquilinos &amp; Rótulos Calle</span>
+            ${lightPill(stTenants, c.multiTenantNeedsReview ? 'Multi-inquilino' : stTenants === 'green' ? 'Identificado' : stTenants === 'amber' ? 'Revisar / Parcial' : 'Bloqueado')}
+          </div>
+          <div class="space-y-1.5 text-[11px]">
+            ${tenants.length > 0
+              ? `<div class="rounded-lg bg-slate-950/80 border border-slate-800 px-2.5 py-2 space-y-1">
+                  ${(c.multiTenantNeedsReview || (tenants.length >= 2 && !c.primaryTenant))
+                    ? `<div class="text-amber-300 text-[10.5px] font-semibold">🟡 Múltiples empresas/inquilinos detectados (revisar):</div>`
+                    : `<div class="text-emerald-300 text-[10.5px] font-semibold">🟢 Empresa principal: <span class="text-white">${esc(c.primaryTenant || tenants[0])}</span></div>`}
+                  <div class="flex flex-wrap gap-1 pt-0.5">${tenants.map(t => `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-200 text-[10px]">${esc(t)}</span>`).join('')}</div>
+                </div>`
+              : lockedZone('Sin inquilino o POI comercial', 'OSM / Directorios sin comercios registrados en la huella.')}
+            ${signage.length > 0
+              ? `<div class="rounded-lg bg-cyan-950/25 border border-cyan-700/40 px-2.5 py-2 text-[10.5px] text-cyan-200">
+                  <div class="font-bold text-emerald-300 mb-0.5">🪧 Rótulos leídos en calle (${c.streetPhotosCount || 0} vistas):</div>
+                  <div>${esc(signage.join(' • '))}</div>
+                </div>`
+              : (Number(c.streetPhotosCount || 0) > 0
+                  ? `<div class="rounded-lg bg-slate-950/75 border border-slate-800 px-2.5 py-1.5 text-[10px] text-slate-400">📷 ${c.streetPhotosCount} vista(s) analizadas sin letrero legible.</div>`
+                  : lockedZone('Sin rótulos en calle', 'Street Vision no detectó letreros frontales legibles.'))}
+            ${c.openingHours ? `<div class="text-[10px] text-slate-400">🕒 Horario: <span class="text-slate-200">${esc(c.openingHours)}</span></div>` : ''}
+          </div>
+        </div>` : ''}
+
+        ${(isTab('all') || isTab('catastro')) ? `
+        <div class="rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <span class="font-bold text-white text-xs">🏛️ Catastro NJ (MOD-IV) &amp; Fuentes</span>
+            ${lightPill(stCatastro, stCatastro === 'green' ? 'Registro oficial' : stCatastro === 'amber' ? 'Parcial' : 'Bloqueado')}
+          </div>
+          ${p ? `
+            <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
+              <div class="px-2 py-1.5 rounded bg-slate-950/80 border border-slate-800"><span class="text-slate-500 block text-[9px]">PIN / Bloque-Lote</span><span class="font-mono text-slate-200">${esc(p.pamsPin || 'N/D')}${(p.block || p.lot) ? ` · B${p.block || '?'}/L${p.lot || '?'}` : ''}</span></div>
+              <div class="px-2 py-1.5 rounded bg-slate-950/80 border border-slate-800"><span class="text-slate-500 block text-[9px]">Clase / Zona / Acres</span><span class="text-amber-200">${esc(p.propClassLabel || p.propClass || 'Comercial')}${p.zoning ? ` · Z.${esc(p.zoning)}` : ''}${p.calcAcre ? ` · ${Number(p.calcAcre).toFixed(2)}ac` : ''}</span></div>
+              <div class="px-2 py-1.5 rounded bg-slate-950/80 border border-slate-800"><span class="text-slate-500 block text-[9px]">Avalúo &amp; Mejoras</span><span class="font-mono text-emerald-300">${p.netValue ? `$${Math.round(Number(p.netValue) / 1000).toLocaleString()}k` : 'N/D'}${p.impValue ? ` (Mej. $${Math.round(Number(p.impValue) / 1000).toLocaleString()}k)` : ''}</span></div>
+              <div class="px-2 py-1.5 rounded bg-slate-950/80 border border-slate-800"><span class="text-slate-500 block text-[9px]">Impuesto / Últ. Venta</span><span class="font-mono text-cyan-300">${(p.annualTax || p.lastYrTax) ? `$${Math.round(Number(p.annualTax || p.lastYrTax)).toLocaleString()}/año` : 'N/D'}${p.lastSale ? ` · ${esc(p.lastSale)}` : ''}</span></div>
+            </div>
+            ${p.mailAddress ? `<div class="text-[10px] text-slate-300 bg-slate-950/75 border border-slate-800 rounded px-2.5 py-1.5"><span class="text-slate-500">Dirección Fiscal Titular:</span> ${esc(p.mailAddress)}</div>` : ''}
+            ${(p.deedRef || p.utilityProvider) ? `<div class="text-[10px] text-cyan-200/90">${p.deedRef ? `📜 ${esc(p.deedRef)}` : ''}${p.utilityProvider ? ` · ⚡ ${esc(p.utilityProvider)}` : ''}</div>` : ''}
+          ` : lockedZone('Sin registro catastral NJ MOD-IV', 'Esta huella no devolvió PIN catastral del condado Somerset.')}
+          ${conflicts.length > 0
+            ? `<div class="rounded-lg border border-amber-700/50 bg-amber-950/30 px-2.5 py-1.5 text-[10px] text-amber-200 space-y-0.5">
+                <div class="font-bold">🟡 Discrepancias entre fuentes (${conflicts.length}):</div>
+                ${conflicts.slice(0, 3).map(cf => `<div>• <strong>${esc(cf.field)}:</strong> <span class="text-emerald-300">${esc(cf.winner.value)}</span> (${esc(cf.winner.source)}) vs <span class="text-slate-400">${esc(cf.alternative.value)}</span> (${esc(cf.alternative.source)})</div>`).join('')}
+              </div>` : ''}
+          ${sources.length > 0
+            ? `<div class="text-[9.5px] text-slate-400 leading-snug pt-0.5">Fuentes: ${esc(sources.join(' • '))}${((c.licenseMatrix || (evSnap && evSnap.licenseMatrix) || []).length) ? ` • ⚖️ ${esc((c.licenseMatrix || evSnap.licenseMatrix).filter(l => l.requiresAttribution).map(l => l.attribution).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3).join(', ') || 'Public Domain / ODbL')}` : ''}</div>` : ''}
+        </div>` : ''}
+      </div>` : ''}
+
+      ${(isTab('all') || isTab('photos') || isTab('outreach')) ? `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        ${(isTab('all') || isTab('photos')) ? `
+        <div class="${isTab('photos') ? 'lg:col-span-12' : 'lg:col-span-5'} rounded-xl bg-slate-900/90 border border-slate-800 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
+            <span class="font-bold text-white text-xs">📸 Fotos del Lugar (${photos.length})</span>
+            ${lightPill(stPhotos, photos.length > 0 ? `${photos.length} imagen(es)` : streetUrl ? 'Solo Street View' : 'Bloqueado')}
+          </div>
+          ${photos.length > 0
+            ? `<div class="grid grid-cols-3 gap-1.5">
+                ${photos.slice(0, 9).map(ph => `
+                  <a href="${esc(ph.url)}" target="_blank" rel="noopener noreferrer" class="block rounded-lg overflow-hidden border border-slate-700 bg-slate-950 hover:border-cyan-400 transition" title="${esc(ph.source)}">
+                    <img src="${esc(ph.url)}" class="w-full h-16 object-cover" loading="lazy" alt="${esc(ph.source)}">
+                    <div class="text-[8.5px] text-slate-400 px-1 py-0.5 truncate">${esc(ph.source)}</div>
+                  </a>
+                `).join('')}
+              </div>`
+            : lockedZone('Sin fotografías encontradas del edificio', 'Verifica la fachada en Street View o pega URLs abajo.')}
+        </div>` : ''}
+        ${(isTab('all') || isTab('outreach')) ? `
+        <div class="${isTab('outreach') ? 'lg:col-span-12' : 'lg:col-span-7'}">
+          ${this.renderOutreachProfileHTML(b)}
+        </div>` : ''}
+      </div>` : ''}
+
+      ${intelHtml}
+    `;
+  },
+
+  setIntelTab(tab) {
+    this._intelActiveTab = tab || 'all';
+    this.renderBuildingIntelModalBody();
+  },
+
+  async runCleanAndOrganizeIntel() {
+    const b = this.currentBuilding;
+    if (!b) return;
+    if (!this._isIntelDashboardUnlocked(b)) {
+      HVACMapManager._showToast("🔒 Escanea primero el edificio para catalogar sus datos y activar el Check 2.");
+      return;
+    }
+    if (this._intelCurating) return;
+
+    const draft = this._collectWorkflowPayload({}) || {};
+    const stepLabels = [
+      ['sanitize', '1. Depuración y normalización', 'Eliminando placeholders y normalizando E.164/URLs...'],
+      ['cadastral_corp', '2. Catastro & Registros Corp.', 'Consolidando MOD-IV, SEC, GLEIF, NPPES e IRS 990...'],
+      ['ownership_people', '3. Directivos y Propietarios', 'Deduplicando titulares, managers y contactos propios...'],
+      ['channels', '4. Canales Directos y MX', 'Clasificando teléfono, email MX, web oficial y RDAP...'],
+      ['occupancy_media', '5. Ocupación, Rótulos y Fotos', 'Indexando inquilinos, rótulos calle y fotos...'],
+      ['check2_ready', '6. Catalogado para Informe + Check 2', 'Preparando estructura para PDF y activando Check 2...']
+    ];
+    this._intelCurating = true;
+    b._lastCurationStages = stepLabels.map(([id, label, detail], idx) => ({
+      id, label, detail, status: idx === 0 ? 'running' : 'pending'
+    }));
+    this._refreshBuildingIntelModalIfOpen();
+
+    let animIdx = 0;
+    const animTimer = setInterval(() => {
+      if (!this._intelCurating || !b._lastCurationStages) return;
+      if (animIdx < b._lastCurationStages.length - 1) {
+        b._lastCurationStages[animIdx].status = 'done';
+        animIdx++;
+        b._lastCurationStages[animIdx].status = 'running';
+        this._refreshBuildingIntelModalIfOpen();
+      }
+    }, 140);
+
+    try {
+      const mergedContact = { ...(b.contact || {}), ...(draft.contact || {}) };
+      const reqPayload = {
+        buildingId: b.id,
+        osm_id: b.osm_id || null,
+        name: b.name || '',
+        address: draft.address || b.address || '',
+        city: b.city || 'Somerset',
+        state: b.state || 'NJ',
+        zip: b.zip || '08873',
+        industry: b.industry || '',
+        coordinates: b.coordinates || {},
+        buildingMetrics: b.buildingMetrics || {},
+        contact: mergedContact,
+        photoEvidence: draft.photoEvidence || b.photoEvidence || {},
+        workflowChecks: b.workflowChecks || {},
+        units: b.preAuditRTUs || []
+      };
+      const resp = await fetch('/api/clean-organize-intel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqPayload)
+      });
+      const data = await resp.json().catch(() => ({}));
+      clearInterval(animTimer);
+      if (!resp.ok || data.status !== 'success') {
+        throw new Error(data.message || `HTTP ${resp.status}`);
+      }
+      b.contact = data.cleanedContact || b.contact;
+      if (data.resolvedName) b.name = data.resolvedName;
+      if (data.normalizedAddress) b.address = data.normalizedAddress;
+      if (data.normalizedPhotoEvidence) b.photoEvidence = data.normalizedPhotoEvidence;
+      if (data.checks) b.workflowChecks = data.checks;
+      if (data.workflowStatus) {
+        b.workflowStatus = data.workflowStatus;
+        b.processed = data.workflowStatus === 'processed';
+      }
+      b.updatedAt = Math.floor(Date.now() / 1000);
+      b._lastCurationStages = data.stages || [];
+      this._intelCurating = false;
+
+      this.renderProspectDrawer(b);
+      this._refreshBuildingIntelModalIfOpen();
+      this.applyFilters();
+      this.renderGlobalStats();
+      HVACMapManager._showToast(`✨ Datos depurados y catalogados (${data.catalogedCount || 0} ítems) · Check 2 activado (${data.approvedChecks || 0}/3)`);
+    } catch (e) {
+      clearInterval(animTimer);
+      this._intelCurating = false;
+      b._lastCurationStages = [];
+      this._refreshBuildingIntelModalIfOpen();
+      HVACMapManager._showToast(`⚠️ Error al limpiar/catalogar datos: ${e.message}`);
+    }
+  },
+
   /**
    * Pueblan todos los datos comerciales y de ingeniería del inmueble en el drawer derecho
    */
@@ -2074,43 +3082,18 @@ const HVACApp = {
 
     const isSameBuilding = this._lastDrawerBuildingId === b.id;
     const prevScrollTop = isSameBuilding ? drawerEl.scrollTop : 0;
+    // Preserva campos editables si el drawer se repinta por escaneo/acciones de unidades.
+    let preservedDraft = null;
+    if (isSameBuilding) {
+      const hasDraft = document.getElementById('wfOwnResearch') || document.getElementById('wfManualContactName');
+      if (hasDraft) {
+        try { preservedDraft = this._collectWorkflowPayload({}); } catch (_) { preservedDraft = null; }
+      }
+    }
     this._lastDrawerBuildingId = b.id;
 
     const units = Array.isArray(b.preAuditRTUs) ? b.preAuditRTUs : [];
-    const capSummary = this.summarizeBuildingCapacity(b);
-    let criticalCount = 0;
-    let r22Count = 0;
-    let r410aCount = 0;
-
-    units.forEach(u => {
-      const tierStr = u.conditionTier || '';
-      const refStr = u.refrigerant || '';
-      if (tierStr.includes("Tier 4") || u.replacementUrgency === "Inmediata") criticalCount++;
-      if (refStr.includes("R-22")) r22Count++;
-      if (refStr.includes("R-410A")) r410aCount++;
-    });
-
-    const totalSqFt = (b.buildingMetrics && b.buildingMetrics.totalSqFt) || 0;
-    const coolingDensity = (capSummary.allN0N1 && capSummary.tonnageRange && capSummary.tonnageRange.min > 0 && totalSqFt > 0)
-      ? Math.round(totalSqFt / capSummary.tonnageRange.min)
-      : null;
     const tel = b.imageTelemetry;
-    const cp = b.consensusPhases;
-    const ds = cp && cp.doubtSupport;
-    const dsBadge = (ds && ds.enabled)
-      ? `<div class="text-[9px] text-emerald-300 font-mono leading-tight">🛡️ Soporte Dudas (${(ds.providers || []).join('+') || 'Visión'}): revisadas=${ds.reviewed} • aprobadas=${ds.approved} • descartadas=${ds.rejected} • Captcha=${ds.escalatedToCaptcha}</div>`
-      : '';
-    const superConsBanner = ((cp && cp.enabled && cp.providers && cp.providers.length > 0) || (ds && ds.enabled && ds.reviewed > 0))
-      ? `<div class="mt-2 bg-indigo-950/40 border border-indigo-700/40 rounded-lg px-2.5 py-1.5 text-[10px] text-indigo-200 space-y-1">
-           ${(cp && cp.enabled && cp.providers && cp.providers.length > 0) ? `
-           <div class="flex items-center justify-between gap-2 flex-wrap">
-             <span class="font-bold">🧠 Arquitectura 4 Roles IA (${cp.providers.join(' + ')})${cp.batchesEvaluated > 1 ? ` · ${cp.batchesEvaluated} lotes` : ''}</span>
-             <span class="font-mono text-cyan-300">F1:${cp.phase1Unanimous} • F2:${cp.phase2Debated}→${cp.phase2ResolvedYes} • Conf:${cp.phase3Confirmed}</span>
-           </div>
-           ${cp.rolesUsed ? `<div class="text-[9px] text-slate-300 font-mono leading-tight">${Object.entries(cp.rolesUsed).map(([rk, rv]) => `${rk}: ${rv}`).join(' | ')}</div>` : ''}` : ''}
-           ${dsBadge}
-         </div>`
-      : '';
     const imgBadge = tel
       ? `<span class="text-[10px] px-2 py-0.5 rounded border font-semibold ${tel.correctionApplied ? 'bg-amber-950/50 text-amber-300 border-amber-600/40' : 'bg-emerald-950/40 text-emerald-300 border-emerald-700/40'}" title="Sobreexposición: ${tel.overexpPct || 0}% | Nitidez Laplacian: ${tel.blurScore || 0}">📷 ${tel.condition}</span>`
       : '';
@@ -2146,36 +3129,32 @@ const HVACApp = {
       ? 'bg-indigo-600/35 text-indigo-200 border-indigo-400/60'
       : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border-slate-700';
 
-    const cvf = b.contact && b.contact.contactVerification;
-    const hasLocalRealContact = Boolean(
-      b.contact && (
-        (b.contact.phone && !String(b.contact.phone).includes('No listado') && !String(b.contact.phone).includes('Pendiente') && !String(b.contact.phone).includes('Consultar'))
-        || (b.contact.email && String(b.contact.email).includes('@') && !String(b.contact.email).includes('audit-prospect'))
-        || (b.contact.propertyManager && !String(b.contact.propertyManager).includes('Administrador de Planta'))
-      )
-    );
-    const effectiveBadge = (cvf && !(cvf.tier === 'unverified' && hasLocalRealContact))
-      ? cvf.badgeLabel
-      : (hasLocalRealContact
-          ? ((b.contact && b.contact.parcel && b.contact.parcel.pamsPin) ? '🟡 Catastro NJ + Base Local' : '🟡 Base Local (Verificar)')
-          : '⚪ Sin datos de contacto');
-    const verifBadge = (cvf || hasLocalRealContact)
-      ? `<span class="text-[9.5px] px-1.5 py-0.5 rounded border font-semibold ${
-          (cvf && cvf.tier === 'verified')
-            ? 'bg-emerald-950/50 text-emerald-300 border-emerald-600/40'
-            : ((cvf && cvf.needsHumanReview) ? 'bg-amber-950/55 text-amber-200 border-amber-500/40' : 'bg-sky-950/45 text-sky-300 border-sky-700/40')
-        }" title="${cvf ? `Puntuación verificación: ${cvf.scorePct || 0}/100` : 'Registro local'}">${effectiveBadge}</span>`
-      : '';
-    const contactStatusBadge = b._isLookingUpContact
-      ? `<span class="text-cyan-300 text-[10px]">⏳ Buscando en línea...</span>`
-      : `<div class="flex items-center gap-1 flex-wrap">${verifBadge}</div>`;
+    if (preservedDraft) {
+      b.address = preservedDraft.address || b.address;
+      b.commercialDossier = { ...(b.commercialDossier || {}), ...(preservedDraft.commercialDossier || {}) };
+      b.contact = { ...(b.contact || {}), ...(preservedDraft.contact || {}) };
+      b.photoEvidence = preservedDraft.photoEvidence || b.photoEvidence;
+    }
+
+    const intelUnlocked = this._isIntelDashboardUnlocked(b);
+    const intelExtracting = Boolean(b._isLookingUpContact || this.isFullScanning);
+    const intelBtnCls = intelExtracting
+      ? 'bg-cyan-950/60 border-cyan-400/70 text-cyan-300 animate-pulse cursor-wait'
+      : (intelUnlocked
+          ? 'bg-cyan-950/70 hover:bg-cyan-900/80 border-cyan-500/60 hover:border-cyan-400 text-cyan-300 shadow-[0_0_12px_rgba(90,209,193,0.25)] cursor-pointer'
+          : 'bg-slate-900 border-slate-700/80 text-slate-500 opacity-55 cursor-not-allowed grayscale');
+    const intelTitle = intelExtracting
+      ? 'Extrayendo datos de fuentes públicas para el Dashboard...'
+      : (intelUnlocked
+          ? 'Abrir Dashboard de Inteligencia del Inmueble (Fuentes, Contactos, Fotos & Catastro)'
+          : 'Bloqueado: escanea este edificio primero para extraer datos de las fuentes');
 
     drawerEl.innerHTML = `
       <!-- Cabecera del Inmueble -->
       <div class="drawer-header">
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="brand-badge">${b.badge || 'COMERCIAL'}</span>
+            <span class="brand-badge">${this._htmlEsc(b.badge || 'COMERCIAL')}</span>
             ${auditBadge}
             ${countBadge}
             ${multiPartBadge}
@@ -2189,284 +3168,117 @@ const HVACApp = {
             <span>Vista 3D</span>
           </button>
         </div>
-        <h2 class="text-lg font-extrabold text-white mt-1.5 leading-snug">${b.name || 'Inmueble'}</h2>
-        <p class="text-xs text-slate-400 mt-0.5">${b.address || 'Somerset Corridor'}, ${b.city || 'Somerset'}, ${b.state || 'NJ'} ${b.zip || '08873'}</p>
-        <div class="grid grid-cols-3 gap-1.5 mt-2.5">
-          <button onclick="HVACApp.runFullBuildingScan()" class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border-cyan-500/40'} border flex items-center justify-center gap-1 transition-colors">
+        <div class="flex items-start justify-between gap-2 mt-1.5">
+          <h2 class="text-lg font-extrabold text-white leading-snug min-w-0 flex-1">${this._htmlEsc(b.name || 'Inmueble')}</h2>
+          <button id="btnBuildingIntelHub" type="button" onclick="HVACApp.openBuildingIntelModal()" ${(!intelUnlocked || intelExtracting) ? 'disabled' : ''}
+            class="relative shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all ${intelBtnCls}"
+            title="${intelTitle}" aria-label="${intelTitle}">
+            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 5.5A2.5 2.5 0 0 1 9.5 3H18v15H9.5A2.5 2.5 0 0 0 7 20.5V5.5Z"/>
+              <path d="M7 18V5.5"/>
+              <path d="M10.5 7.5h4.5M10.5 11h4.5M10.5 14.5h3"/>
+              <path d="M2 7h5M2 12h5M2 17h5M18 8h4M18 14h4"/>
+              <circle cx="2" cy="7" r="1" fill="currentColor"/><circle cx="2" cy="12" r="1" fill="currentColor"/><circle cx="2" cy="17" r="1" fill="currentColor"/>
+              <circle cx="22" cy="8" r="1" fill="currentColor"/><circle cx="22" cy="14" r="1" fill="currentColor"/>
+            </svg>
+            ${!intelUnlocked ? '<span class="absolute -bottom-1 -right-1 text-[9px] leading-none bg-slate-950 rounded-full p-0.5 border border-slate-700">🔒</span>' : '<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-950"></span>'}
+          </button>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">${this._htmlEsc(b.address || 'Somerset Corridor')}, ${this._htmlEsc(b.city || 'Somerset')}, ${this._htmlEsc(b.state || 'NJ')} ${this._htmlEsc(b.zip || '08873')}</p>
+        <div class="grid grid-cols-3 gap-1.5 mt-2">
+          <button onclick="HVACApp.runFullBuildingScan()" ${this.isFullScanning ? 'disabled aria-busy="true"' : ''} class="min-h-[38px] py-1 px-2 rounded-lg text-[11.5px] font-bold ${this.isFullScanning ? 'bg-amber-600/30 text-amber-200 border-amber-500/40 opacity-80 cursor-wait' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border-cyan-500/40'} border flex items-center justify-center gap-1 transition-colors">
             <span>🔍</span>
             <span>${this.isFullScanning ? 'Escaneando...' : 'Escanear'}</span>
           </button>
-          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" title="Guarda la auditoría y entrena la IA. NO marca los 3 checks: para cerrar el estudio usa «Completar estudio»." class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1 transition-colors">
+          <button id="btnDrawerSaveAudit" onclick="HVACApp.saveCurrentBuildingAudit()" title="Guarda la auditoría y entrena la IA. NO marca los 3 checks: para cerrar el estudio usa «Completar estudio»." class="min-h-[38px] py-1 px-2 rounded-lg text-[11.5px] font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow flex items-center justify-center gap-1 transition-colors">
             <span>💾</span>
             <span>${isHoldoutB ? 'Guardar Patrón' : 'Auditoría + IA'}</span>
           </button>
-          <button onclick="HVACApp.toggleCurrentBuildingHoldout()" class="min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border ${holdoutBtnCls} flex items-center justify-center gap-1 transition-colors" title="Congelar como edificio patrón Holdout para medir Recall real sin entrenar sobre él">
+          <button onclick="HVACApp.toggleCurrentBuildingHoldout()" class="min-h-[38px] py-1 px-2 rounded-lg text-[11.5px] font-bold border ${holdoutBtnCls} flex items-center justify-center gap-1 transition-colors" title="Congelar como edificio patrón Holdout para medir Recall real sin entrenar sobre él">
             <span>${isHoldoutB ? '🔒' : '🎯'}</span>
             <span>${isHoldoutB ? 'Holdout ✓' : 'Holdout'}</span>
           </button>
         </div>
-        <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="w-full mt-1.5 min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' : 'bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 border-cyan-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
-          <span>${b.countConfirmed ? '✔' : '✅'}</span>
-          <span id="btnConfirmCountLabel">${b.countConfirmed ? `Conteo confirmado · ${b.confirmedCount} (tocar para quitar)` : `Confirmar conteo automático (${drawerCircleCount})`}</span>
-        </button>
-        <button id="btnNoEquipment" onclick="HVACApp.toggleNoEquipmentFlag()" class="w-full mt-1.5 min-h-[44px] py-1.5 px-2 rounded-lg text-[12px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.noEquipment ? 'bg-slate-700/70 hover:bg-slate-600/70 text-slate-200 border-slate-500/50' : 'bg-slate-900/70 hover:bg-slate-800 text-slate-300 border-slate-700'}" title="Marca este inmueble como sin equipos: sale de la cola, de Mis estudios y de las estadísticas. Se puede deshacer. Si hay círculos verdes en la azotea, bórralos primero.">
-          <span>${b.noEquipment ? '↩️' : '🚫'}</span>
-          <span id="btnNoEquipmentLabel">${b.noEquipment ? 'Quitar marca · volver a la cola' : `Marcar sin equipos · ocultar del trabajo${drawerCircleCount ? ` (${drawerCircleCount} círculos: bórralos antes)` : ''}`}</span>
-        </button>
-        ${superConsBanner}
-        <div id="continuousHitRateMount">${this._renderContinuousHitRateHTML()}</div>
-        <div class="mt-1.5 flex gap-1 overflow-x-auto pb-0.5 select-none" title="Ir directo a una sección del edificio">
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionWorkflow')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-amber-200 border border-slate-700">🧾 Flujo</button>
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionPotential')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">📊 Capacidad</button>
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionContact')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-cyan-200 border border-slate-700">👥 Contactos</button>
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionUnits')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-emerald-200 border border-slate-700">❄️ Equipos</button>
-          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionExport')" class="shrink-0 min-h-[28px] px-2 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10px] font-bold text-slate-200 border border-slate-700">📑 Exportar</button>
+        <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+          <button id="btnConfirmCount" onclick="HVACApp.confirmBuildingCount()" class="min-h-[36px] py-1 px-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.countConfirmed ? 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' : 'bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 border-cyan-700/50'}" title="Cuenta automáticamente los círculos verdes de RTU visibles en la azotea (confirmados + pendientes). No entrena IA ni calcula dinero.">
+            <span>${b.countConfirmed ? '✔' : '✅'}</span>
+            <span id="btnConfirmCountLabel" class="truncate">${b.countConfirmed ? `Conteo: ${b.confirmedCount} ✓` : `Confirmar conteo (${drawerCircleCount})`}</span>
+          </button>
+          <button id="btnNoEquipment" onclick="HVACApp.toggleNoEquipmentFlag()" class="min-h-[36px] py-1 px-2 rounded-lg text-[11px] font-bold border flex items-center justify-center gap-1 transition-colors ${b.noEquipment ? 'bg-slate-700/70 hover:bg-slate-600/70 text-slate-200 border-slate-500/50' : 'bg-slate-900/70 hover:bg-slate-800 text-slate-300 border-slate-700'}" title="${b.noEquipment ? 'Volver a la cola' : 'Marcar sin equipos: oculta de trabajo y estadísticas'}">
+            <span>${b.noEquipment ? '↩️' : '🚫'}</span>
+            <span id="btnNoEquipmentLabel" class="truncate">${b.noEquipment ? 'Volver a la cola' : `Sin equipos${drawerCircleCount ? ` (${drawerCircleCount})` : ''}`}</span>
+          </button>
+        </div>
+        <div class="mt-1.5 grid grid-cols-3 gap-1 select-none" title="Ir directo a una sección del edificio">
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionWorkflow')" class="min-h-[34px] px-1.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10.5px] font-bold text-amber-200 border border-slate-700 truncate">🧾 Flujo</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionUnits')" class="min-h-[34px] px-1.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10.5px] font-bold text-emerald-200 border border-slate-700 truncate">❄️ Equipos</button>
+          <button type="button" onclick="HVACApp.scrollDrawerSection('drawerSectionExport')" class="min-h-[34px] px-1.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[10.5px] font-bold text-slate-200 border border-slate-700 truncate">📑 Exportar</button>
         </div>
       </div>
 
       <!-- v1.5.0: el flujo de trabajo va primero, con progreso y siguiente paso -->
       ${this._renderWorkflowSectionHTML(b)}
 
-      <!-- Métricas Clave de Negocio -->
-      <div id="drawerSectionPotential" class="drawer-section">
-        <div class="section-title">
-          <span>Potencial de Servicio HVAC</span>
-          <span class="text-emerald-400 text-[11px]">BETA · rango estimado</span>
-        </div>
-        <div class="stat-grid">
-          <div class="stat-box highlight">
-            <div class="stat-label">Valor Reemplazo (Solo N0/N1)</div>
-            <div class="stat-value text-emerald-400 ${capSummary.hasVerifiableMoney ? '' : 'text-sm'}">${capSummary.hasVerifiableMoney ? `$${Math.round(capSummary.pipelineVal).toLocaleString()}` : 'Pendiente de placa'}</div>
-            <div class="stat-sub">${capSummary.hasVerifiableMoney ? 'Capacidad confirmada' : 'Requiere placa o modelo OEM (N0/N1)'}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Contrato PM (Solo N0/N1)</div>
-            <div class="stat-value text-cyan-400 ${capSummary.hasVerifiableMoney ? '' : 'text-sm'}">${capSummary.hasVerifiableMoney ? `$${Math.round(capSummary.pmVal).toLocaleString()}<span class="text-xs text-slate-400 font-normal">/año</span>` : 'Pendiente de placa'}</div>
-            <div class="stat-sub">${capSummary.bestMethod} · ${capSummary.bestStatus}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Capacidad en Techo (${capSummary.bestMethod})</div>
-            <div class="stat-value ${capSummary.allN0N1 ? '' : 'text-sm'}">${capSummary.headlineText}</div>
-            <div class="stat-sub">${coolingDensity !== null ? `1 Ton / ${coolingDensity} sq ft · N0/N1` : `Confianza: ${capSummary.avgConfidence}% · ${capSummary.bestStatus}`}</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Equipos en Riesgo</div>
-            <div class="stat-value text-amber-400">${criticalCount} <span class="text-xs text-slate-400 font-normal">/ ${units.length}</span></div>
-            <div class="stat-sub">Edad > 15 años</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Perfil único del inmueble: contactos posibles + fotos + contexto -->
-      <div id="drawerSectionContact" class="drawer-section">
-        <div class="section-title flex-wrap gap-1.5">
-          <span class="shrink-0">Contactos posibles para acercamiento · perfil del inmueble</span>
-          ${contactStatusBadge}
-        </div>
-        ${(b.contact && b.contact.sources && b.contact.sources.length) ? `<div class="text-[9.5px] text-slate-400 mb-1.5 leading-snug">Fuentes: ${b.contact.sources.join(' • ')}${((b.contact.licenseMatrix || (evSnap && evSnap.licenseMatrix) || []).length) ? ` <span class="text-slate-500">• ⚖️ ${(b.contact.licenseMatrix || evSnap.licenseMatrix).filter(l => l.requiresAttribution).map(l => l.attribution).filter((v,i,a) => a.indexOf(v) === i).slice(0,3).join(', ') || 'Public Domain / ODbL'}</span>` : ''}</div>` : ''}
-
-        ${this.renderOutreachProfileHTML(b)}
-
-        <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs mt-1.5">
-          <div class="flex items-center justify-between pb-2 border-b border-slate-800">
-            <div>
-              <div class="font-bold text-white text-sm">${(b.contact && b.contact.propertyManager) || 'Administrador de Planta'}</div>
-              <div class="text-[11px] text-emerald-400">${(b.contact && b.contact.decisionMakerTitle) || 'Operaciones & Mantenimiento'}</div>
-            </div>
-            <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700">${(b.contact && b.contact.leasingCompany) || 'Propietario Comercial'}</span>
-          </div>
-
-          <div class="flex items-center justify-between text-slate-300">
-            <span class="text-slate-500">Teléfono Directo:</span>
-            ${(b.contact && b.contact.phone && !String(b.contact.phone).includes('No listado') && !String(b.contact.phone).includes('Pendiente'))
-              ? `<a href="tel:${String(b.contact.phone).replace(/[^0-9+]/g, '')}" class="text-cyan-400 font-mono hover:underline font-semibold">${b.contact.phone}</a>`
-              : `<span class="text-slate-400 italic">${(b.contact && b.contact.phone) || 'No listado públicamente'}</span>`}
-          </div>
-
-          <div class="flex items-center justify-between text-slate-300">
-            <span class="text-slate-500">Línea Alterna:</span>
-            <span class="text-slate-300 font-mono">${(b.contact && b.contact.altPhone) || 'N/D'}</span>
-          </div>
-
-          <div class="flex items-center justify-between text-slate-300">
-            <span class="text-slate-500">Correo Electrónico:</span>
-            ${(b.contact && b.contact.email && String(b.contact.email).includes('@'))
-              ? `<a href="mailto:${b.contact.email}" class="text-emerald-400 hover:underline">${b.contact.email}</a>`
-              : `<span class="text-slate-400 italic">${(b.contact && b.contact.email) || 'No listado públicamente'}</span>`}
-          </div>
-
-          <div class="flex items-center justify-between text-slate-300 gap-2">
-            <span class="text-slate-500">Sitio Web:</span>
-            ${(b.contact && b.contact.website && String(b.contact.website).startsWith('http'))
-              ? (() => {
-                  const wp = b.contact.fieldProvenance && b.contact.fieldProvenance.website;
-                  const cvfW = b.contact.contactVerification || {};
-                  const suspW = Boolean(b.contact.multiTenantNeedsReview || cvfW.websiteSuspiciousDomain || (wp && wp.status === 'needs_review'));
-                  const brandW = Boolean(!suspW && (b.contact.websiteScope === 'brand' || cvfW.websiteScope === 'brand' || (wp && wp.websiteScope === 'brand')));
-                  return `<span class="flex items-center gap-1 flex-wrap justify-end"><a href="${b.contact.website}" target="_blank" rel="noopener noreferrer" class="${(suspW || brandW) ? 'text-amber-300' : 'text-blue-400'} hover:underline truncate max-w-[180px]">${String(b.contact.website).replace(/^https?:\/\//, '')}</a>${suspW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Revisar inquilino</span>' : (brandW ? '<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40 font-semibold">Sitio de marca</span>' : '')}</span>`;
-                })()
-              : `<span class="text-slate-400 italic">${(b.contact && b.contact.fieldProvenance && b.contact.fieldProvenance.website && b.contact.fieldProvenance.website.lastReason) || 'No listado públicamente'}</span>`}
-          </div>
-
-          ${(b.contact && b.contact.tenants && b.contact.tenants.length > 0)
-            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400">
-                ${(b.contact.multiTenantNeedsReview || (b.contact.tenants.length >= 2 && !b.contact.primaryTenant))
-                  ? `<div class="text-amber-300 font-semibold mb-0.5">⚠️ Múltiples inquilinos plausibles (tier: needs_review • sin selección automática):</div>`
-                  : `<strong class="text-slate-300">Inquilino principal:</strong> ${b.contact.primaryTenant || b.contact.tenants[0]} • `}
-                <span>${b.contact.tenants.join(' • ')}</span>
-              </div>`
-            : ''}
-          ${(() => {
-            const p = (b.contact && b.contact.parcel) || b.parcelInfo || null;
-            if (!p) return '';
-            const valTxt = p.netValue ? `$${Math.round(Number(p.netValue) / 1000).toLocaleString()}k avalúo` : '';
-            const impTxt = p.impValue ? `Mejoras $${Math.round(Number(p.impValue) / 1000).toLocaleString()}k` : '';
-            const acreTxt = p.calcAcre ? `${Number(p.calcAcre).toFixed(2)} acres` : '';
-            const blkLot = (p.block || p.lot) ? `Bloque ${p.block || '?'} / Lote ${p.lot || '?'}` : '';
-            const zoneTxt = p.zoning ? `Zona ${p.zoning}` : '';
-            const taxVal = p.annualTax || p.lastYrTax;
-            const taxTxt = taxVal ? `Imp. $${Math.round(Number(taxVal)).toLocaleString()}/año` : '';
-            const mailTxt = p.mailAddress ? ` · Reg. Fiscal: ${p.mailAddress}` : '';
-            const extraParts = [
-              impTxt,
-              p.deedRef ? `📜 ${p.deedRef}` : '',
-              p.lastSale ? `Últ. Venta: ${p.lastSale}` : '',
-              p.utilityProvider ? `⚡ ${p.utilityProvider}` : '',
-            ].filter(Boolean);
-            const conflicts = (b.contact && Array.isArray(b.contact.conflictSources)) ? b.contact.conflictSources : [];
-            return `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-amber-200/90 space-y-0.5">
-              <div><strong class="text-amber-300">🏛️ Catastro NJ (${p.propClassLabel || p.propClass || 'Comercial'}):</strong> ${[blkLot, zoneTxt, valTxt, taxTxt, acreTxt].filter(Boolean).join(' · ')}${mailTxt}</div>
-              ${extraParts.length ? `<div class="text-[9.5px] text-cyan-200/90">${extraParts.join(' · ')}</div>` : ''}
-              ${p.pamsPin ? `<div class="text-[9px] text-slate-400 font-mono">PIN: ${p.pamsPin}${p.propLoc ? ' • Loc: ' + p.propLoc : ''}</div>` : ''}
-              ${conflicts.length ? `<div class="mt-1 rounded border border-amber-700/40 bg-amber-950/35 px-1.5 py-1 text-[9px] text-amber-200"><strong>⚠️ Discrepancia entre fuentes (${conflicts.length}):</strong> ${conflicts.slice(0, 3).map(c => `${c.field}: <span class="text-emerald-300">${c.winner.value}</span> (${c.winner.source}) vs <span class="text-slate-400">${c.alternative.value}</span> (${c.alternative.source})`).join(' • ')}</div>` : ''}
-            </div>`;
-          })()}
-          ${(cvf && ((cvf.warnings && cvf.warnings.length > 0) || cvf.emailDomainMatch || cvf.mxVerified))
-            ? `<div class="pt-1 border-t border-slate-800/70 text-[9px] space-y-0.5">
-                <div class="flex items-center gap-1.5 flex-wrap text-slate-300">
-                  ${cvf.emailDomainMatch ? `<span class="px-1 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/40">✓ Dominio Web = Email</span>` : ''}
-                  ${cvf.mxVerified ? `<span class="px-1 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-700/40">✓ MX Activo (${b.contact.emailProvider})</span>` : ''}
-                  ${cvf.independentSourcesCount ? `<span class="text-slate-400">${cvf.independentSourcesCount} fuente(s) indep.</span>` : ''}
-                </div>
-                ${(cvf.warnings || []).map(w => `<div class="text-amber-300/90">👁️ ${w}</div>`).join('')}
-              </div>`
-            : ''}
-          ${(b.contact && (b.contact.emailProvider || (b.contact.secCorporate && b.contact.secCorporate.corporateLegalName)))
-            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400">
-                ${b.contact.emailProvider ? `<span>📧 Servidor Correo: <strong class="text-emerald-300">${b.contact.emailProvider}</strong></span>` : ''}
-                ${(b.contact.secCorporate && b.contact.secCorporate.corporateLegalName) ? `<span class="ml-2">🏢 SEC: <strong class="text-cyan-300">${b.contact.secCorporate.corporateLegalName}</strong></span>` : ''}
-              </div>`
-            : ''}
-          ${(() => {
-            const esc = s => this._htmlEsc(s);
-            const auto = (b.contact && Array.isArray(b.contact.buildingPhotos) ? b.contact.buildingPhotos : [])
-              .filter(ph => ph && /^https?:\/\//i.test(String(ph.url || '')))
-              .map(ph => ({ url: ph.url, source: ph.source || ph.title || 'Web' }));
-            const manual = this._normalizePhotoEvidence(b.photoEvidence).photos.map(url => ({ url, source: 'Evidencia de campo' }));
-            const photos = [...auto, ...manual].slice(0, 24);
-            const street = this._normalizePhotoEvidence(b.photoEvidence).streetViewUrl || this._defaultStreetViewUrl(b);
-            if (!photos.length && !street) return '';
-            return `<div class="pt-1.5 border-t border-slate-800/70">
-              <div class="text-[10px] font-bold text-emerald-300 mb-1">📸 Fotos del perfil (${photos.length})${street ? ' · Street View disponible' : ''}</div>
-              ${photos.length ? `<div class="flex gap-1.5 overflow-x-auto pb-1">
-                ${photos.map(ph => `
-                  <a href="${esc(ph.url)}" target="_blank" rel="noopener noreferrer" class="shrink-0 block w-24 rounded-lg overflow-hidden border border-slate-700 bg-slate-950" title="${esc(ph.source)}">
-                    <img src="${esc(ph.url)}" class="w-24 h-16 object-cover" loading="lazy" alt="${esc(ph.source)}">
-                    <div class="text-[8.5px] text-slate-400 px-1 py-0.5 truncate">${esc(ph.source)}</div>
-                  </a>
-                `).join('')}
-              </div>` : ''}
-              ${street ? `<div class="pt-1"><a href="${esc(street)}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">🌐 Abrir Street View →</a></div>` : ''}
-            </div>`;
-          })()}
-          ${(b.contact && b.contact.streetSignage && b.contact.streetSignage.length > 0)
-            ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-cyan-300"><strong class="text-emerald-300">🏬 Rótulos detectados en calle (${b.contact.streetPhotosCount || 0} fotos):</strong> ${b.contact.streetSignage.join(' • ')}</div>`
-            : ((b.contact && b.contact.streetPhotosCount > 0)
-              ? `<div class="pt-1.5 border-t border-slate-800/70 text-[10px] text-slate-400">📷 ${b.contact.streetPhotosCount} vista(s) de calle analizadas</div>`
-              : '')}
-          <div class="pt-1.5 flex items-center gap-2 flex-wrap text-[10px]">
-            ${(b.contact && b.contact.googleMapsUrl) || b.coordinates
-              ? `<a href="${(b.contact && b.contact.googleMapsUrl) || `https://www.google.com/maps/search/?api=1&query=${b.coordinates.lat},${b.coordinates.lon}`}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700">📍 Ver en Google Maps</a>`
-              : ''}
-            ${(b.contact && b.contact.linkedinCompanyUrl)
-              ? `<a href="${b.contact.linkedinCompanyUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700">💼 LinkedIn Empresa</a>`
-              : ''}
-            ${(b.contact && b.contact.linkedinSearchUrl)
-              ? `<a href="${b.contact.linkedinSearchUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 border border-slate-700">👔 Buscar Dueño / Facilities</a>`
-              : ''}
-          </div>
-        </div>
-      </div>
-
-      <!-- Alerta Regulatoria EPA AIM Act -->
-      <div class="drawer-section">
-        <div class="section-title">
-          <span>Cumplimiento EPA AIM Act (2025-2026)</span>
-          <span class="text-amber-400 text-[10px]">Riesgo Regulatorio</span>
-        </div>
-
-        <div class="bg-amber-950/20 border border-amber-800/40 rounded-xl p-3 text-xs space-y-2">
-          <div class="flex items-center gap-2 text-amber-300 font-semibold">
-            <span>⚠️</span>
-            <span>${r22Count > 0 ? `${r22Count} Unidades R-22 y ` : ''}${r410aCount} Unidades R-410A sujetas a retiro</span>
-          </div>
-          <p class="text-slate-300 text-[11px] leading-relaxed">
-            A partir de 2025/2026 rige la prohibición de fabricación comercial para refrigerantes con GWP > 700. 
-            La reducción del 70% de cuota virgen de R-410A hacia 2029 elevará los costos de recarga de gas por encima de $150/lb, volviendo crítico el cambio a tecnología <strong>A2L (R-454B / R-32)</strong>.
-          </p>
-        </div>
-      </div>
-
-      <!-- Inventario Verificado vs Pendiente de Unidades RTU en Techo -->
+      <!-- Inventario Unificado en Renglones de Unidades RTU en Techo -->
       ${(() => {
         const allUnits = units;
         const confirmedUnits = allUnits.filter(u => !!u.confirmed);
         const pendingUnits = allUnits.filter(u => !u.confirmed);
-        const confirmedTons = confirmedUnits.reduce((acc, u) => acc + (u.estimatedTonnage || 0), 0);
+        let verifiedTons = 0;
+        let estMinTons = 0;
+        let estMaxTons = 0;
+        let hasEstRange = false;
+        confirmedUnits.forEach(u => {
+          const ci = this.getUnitCapacityInfo(u);
+          if (ci.allowMoney && ci.minTons != null) {
+            verifiedTons += (ci.maxTons != null ? (ci.minTons + ci.maxTons) / 2 : ci.minTons);
+          } else if (ci.minTons != null && ci.maxTons != null) {
+            estMinTons += ci.minTons;
+            estMaxTons += ci.maxTons;
+            hasEstRange = true;
+          }
+        });
+        const fmtTr = v => v.toFixed(1).replace(/\.0$/, '');
+        let confirmedLabel = `${confirmedUnits.length} conf.`;
+        if (verifiedTons > 0 && hasEstRange) {
+          confirmedLabel = `${fmtTr(verifiedTons)} TR verif. + ~${Math.round(estMinTons)}–${Math.round(estMaxTons)} TR`;
+        } else if (verifiedTons > 0) {
+          confirmedLabel = `${fmtTr(verifiedTons)} TR verif.`;
+        } else if (hasEstRange) {
+          confirmedLabel = `~${Math.round(estMinTons)}–${Math.round(estMaxTons)} TR est.`;
+        }
         const auxMarkers = (b.trainingMarkers || HVACMapManager.trainingMarkers || []);
         return `
       <div id="drawerSectionUnits" class="drawer-section">
-        <div class="section-title">
-          <span class="text-emerald-400">✅ Equipos Confirmados — Rooftop (${confirmedUnits.length})</span>
-          <span class="text-emerald-300 font-mono tabular-nums text-[10px] font-bold">${confirmedTons} TR confirmadas</span>
-        </div>
-        ${confirmedUnits.length > 0
-          ? `<div class="space-y-2.5">${confirmedUnits.map(u => this._renderRTUCardHTML(u)).join('')}</div>`
-          : `<div class="text-[11px] text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg p-2.5 mb-2">Haga clic en el botón <strong class="text-emerald-400">✓</strong> junto a cualquier círculo verde tras hacer zoom en la azotea para confirmarlo.</div>`
-        }
-      </div>
-
-      <div class="drawer-section">
-        <div class="section-title">
-          <span>🔍 Pendientes por Verificar (${pendingUnits.length})</span>
-          <div class="flex items-center gap-2">
-            ${pendingUnits.length > 0 ? `<button onclick="HVACApp.zoomNextPendingUnit()" class="text-amber-300 text-[10px] hover:underline font-bold" title="Hacer Zoom 21 automático sobre el siguiente equipo pendiente">🎯 Verificar (Z21)</button>` : ''}
-            <button onclick="HVACMapManager.togglePinningMode()" class="text-cyan-400 text-[10px] hover:underline flex items-center gap-1 font-bold">
-              <span>⭕ Agregar</span>
-            </button>
-            <button onclick="HVACMapManager.runDetectionScan()" class="text-emerald-400 text-[10px] hover:underline flex items-center gap-1">
-              <span>Barrido Z21</span>
-            </button>
+        <div class="section-title flex-wrap gap-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-emerald-400">❄️ Equipos en Azotea (${allUnits.length})</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">
+              <strong class="text-emerald-300">${confirmedUnits.length}✓</strong> · <strong class="text-amber-300">${pendingUnits.length} pend</strong> · ${confirmedLabel}
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-[10px]">
+            ${pendingUnits.length > 0 ? `<button onclick="HVACApp.zoomNextPendingUnit()" class="text-amber-300 hover:underline font-bold" title="Hacer Zoom 21 automático sobre el siguiente equipo pendiente">🎯 Sig. Z21</button>` : ''}
+            <button onclick="HVACMapManager.togglePinningMode()" class="text-cyan-400 hover:underline font-bold">⭕ Agregar</button>
+            <button onclick="HVACMapManager.runDetectionScan()" class="text-emerald-400 hover:underline">Barrido Z21</button>
           </div>
         </div>
 
-        <p class="text-[11px] text-slate-400 mb-2">💡 <em>Haga clic en un círculo verde para hacer Zoom 21, pulse <strong class="text-emerald-400">✓</strong> para confirmar o <strong class="text-red-400">✕</strong> para eliminar falsos positivos y entrenar la IA.</em></p>
-
-        <div class="space-y-2.5">
-          ${pendingUnits.length > 0
-            ? pendingUnits.map(u => this._renderRTUCardHTML(u)).join('')
-            : `<div class="text-[11px] text-emerald-400/90 bg-emerald-950/20 border border-emerald-800/30 rounded-lg p-2.5">Todas las detecciones de esta azotea han sido auditadas.</div>`
-          }
-        </div>
+        ${allUnits.length > 0
+          ? `<div class="rounded-xl border border-slate-800 bg-slate-950/60 divide-y divide-slate-800/80 overflow-hidden">
+              ${allUnits.map(u => this._renderRTUCardHTML(u)).join('')}
+            </div>`
+          : `<div class="text-[11px] text-slate-400 bg-slate-900/60 border border-slate-800 rounded-lg p-2.5">Sin equipos detectados en azotea. Usa <strong>🔍 Escanear</strong> o <strong>⭕ Agregar</strong>.</div>`
+        }
         ${auxMarkers.length > 0 ? `
-          <div class="mt-2.5 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-            <div class="text-[10px] text-slate-300 font-semibold">🧠 Círculos de Aprendizaje (${auxMarkers.length}) — haz clic en ✕ para eliminar si pusiste uno por error:</div>
-            <div class="flex flex-wrap gap-1.5">
+          <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1">
+            <div class="text-[10px] text-slate-300 font-semibold">🧠 Marcadores auxiliares (${auxMarkers.length}):</div>
+            <div class="flex flex-wrap gap-1">
               ${auxMarkers.map((m, idx) => {
                 const icon = m.equipmentClass === 'exhaust_fan' ? '🌀 Fan' : (m.equipmentClass === 'condenser' ? '⚙️ Cond' : '🪟 FP');
                 return `<span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-200">
                   <span>${icon}</span>
-                  <button onclick="HVACApp.deleteLearningMarker(${idx}, null, '${HVACMapManager.markerLocator(m)}')" class="text-red-400 hover:text-red-300 font-bold ml-0.5" title="Eliminar círculo de aprendizaje">✕</button>
+                  <button onclick="HVACApp.deleteLearningMarker(${idx}, null, '${HVACMapManager.markerLocator(m)}')" class="text-red-400 hover:text-red-300 font-bold ml-0.5" title="Eliminar marcador de aprendizaje">✕</button>
                 </span>`;
               }).join('')}
             </div>
@@ -2503,89 +3315,52 @@ const HVACApp = {
     `;
 
     drawerEl.scrollTop = prevScrollTop;
+    this._refreshAiDiagnosticHub();
   },
 
   _renderRTUCardHTML(u) {
     const loc = HVACMapManager.unitLocator(u);
-    let tierClass = "tier-operational";
-    let badgeColor = "bg-cyan-500/10 text-cyan-400 border-cyan-500/30";
-    const tierStr = u.conditionTier || "";
-    if (tierStr.includes("Tier 4") || u.replacementUrgency === "Inmediata") {
-      tierClass = "tier-critical";
-      badgeColor = "bg-red-500/10 text-red-400 border-red-500/30";
-    } else if (tierStr.includes("Tier 3") || u.replacementUrgency === "Alta") {
-      tierClass = "tier-aged";
-      badgeColor = "bg-amber-500/10 text-amber-400 border-amber-500/30";
-    } else if (tierStr.includes("Tier 1")) {
-      tierClass = "tier-new";
-      badgeColor = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
-    }
-
     const dims = u.dimensions || {};
     const uc = this.getUnitCapacityInfo(u);
     const capTxt = uc.text;
-    const htTxt = dims.heightFt != null ? ` × ${dims.heightFt}'H` : '';
-    const ageBadgeTxt = u.ageRangeEst || (u.ageYears != null ? `~${u.ageYears} años` : 'Confirmar placa');
+    const htTxt = dims.heightFt != null ? `×${dims.heightFt}'` : '';
+    const dimTxt = (dims.lengthFt != null && dims.widthFt != null)
+      ? `${dims.lengthFt}'×${dims.widthFt}'${htTxt}`
+      : 'Sin medir';
+    const fanCnt = Number.isFinite(Number(u.fanCount)) && Number(u.fanCount) > 0 ? `${u.fanCount}F` : '';
+    const dsmFt = u.lidarVerified ? u.lidarHeightFt : u.solarDsmHeightFt;
     const visFinishTxt = u.surfaceFinish || 'Apariencia estándar comercial';
     const visFeatures = u.visualFeatures || {};
     const rustNote = (visFeatures.rustPct != null && visFeatures.rustPct >= 2.5) ? ` • Óxido ${visFeatures.rustPct}%` : '';
+    const ageBadgeTxt = u.ageRangeEst || (u.ageYears != null ? `~${u.ageYears} años` : 'Confirmar placa');
+    const rowTooltip = `${this._htmlEsc(u.label || u.id)} • ${dimTxt} • ${uc.method} (${uc.confidence}%) • ${ageBadgeTxt} • ${this._htmlEsc(visFinishTxt + rustNote)}${u.aiConsensus ? ` • ${this._htmlEsc(u.aiConsensus)}` : ''}`;
+    const rowAccent = u.confirmed
+      ? 'border-l-2 border-l-emerald-500 bg-emerald-950/10 hover:bg-emerald-950/20'
+      : 'border-l-2 border-l-amber-400/80 hover:bg-slate-900/80';
 
     return `
-      <div class="rtu-unit-card ${tierClass}">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-mono font-bold text-white text-xs">${u.id}</span>
-              <span class="text-[10px] text-slate-400 font-semibold">Solo rango aproximado · sin marca inferida</span>
-            </div>
-            <div class="text-[10px] text-slate-400 mt-0.5"><span class="font-mono text-cyan-300">${uc.method} (${uc.status} · ${uc.confidence}%)</span></div>
+      <div class="px-2.5 py-1.5 flex items-center justify-between gap-2 transition-colors ${rowAccent}" title="${rowTooltip}">
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[10px] font-bold px-1 py-0.5 rounded ${u.confirmed ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${u.confirmed ? '✓' : '○'}</span>
+            <button type="button" onclick="HVACMapManager.focusUnitById('${u.id}', '${loc}')" class="font-mono font-bold text-white text-xs hover:text-cyan-300 transition-colors">${this._htmlEsc(u.id)}</button>
+            <span class="font-mono tabular-nums text-[10px] text-slate-300">${dimTxt}${fanCnt ? ` · ${fanCnt}` : ''}</span>
+            <span class="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40">${this._htmlEsc(capTxt)}</span>
           </div>
-          <span class="font-mono tabular-nums font-extrabold text-[11px] px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 whitespace-nowrap">${capTxt}</span>
-        </div>
-
-        <div class="text-[10px] text-slate-300/90 mt-1.5 px-2 py-1 rounded bg-slate-900/70 border border-slate-800/90">
-          <span class="text-slate-400">Aspecto cenital Z21:</span> ${visFinishTxt}${rustNote}
-        </div>
-
-        <div class="text-[11px] text-slate-400 mt-1 flex items-center justify-between gap-2 flex-wrap">
-          <span>${u.label || u.id}</span>
-          <div class="flex items-center gap-1 flex-wrap justify-end">
-            ${u.solarDsmHeightFt != null ? `<span class="text-[9px] px-1 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-semibold" title="Altura 3D real medida por ${u.dsmSource || 'USGS 3DEP LiDAR 3D'}">📐 3D ${u.solarDsmHeightFt}ft</span>` : ''}
-            ${u.multiDateScore != null ? `<span class="text-[9px] px-1 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-700/40 font-semibold" title="Persistencia registrada multi-fecha (Esri + NJGIN 2020 + Wayback)">Multi-Fecha ${Math.round(u.multiDateScore * 100)}%</span>` : ''}
-            ${u.rowCollinear ? `<span class="text-[9px] px-1 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/40 font-semibold" title="Alineado en fila estructural de la azotea">En Fila</span>` : ''}
-            ${u.aiConsensus ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-700/40 font-semibold">${u.aiConsensus}</span>` : ''}
+          <div class="flex items-center gap-1 flex-wrap text-[9px] leading-none">
+            ${u.lidarVerified
+              ? `<span class="px-1 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-700/40 font-semibold">📐 ${u.lidarHeightFt}ft N0</span>`
+              : (dsmFt != null ? `<span class="px-1 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/35">📐 ${dsmFt}ft</span>` : '')}
+            ${u.multiDateScore != null ? `<span class="px-1 py-0.5 rounded bg-sky-950/70 text-sky-300 border border-sky-700/40">MF ${Math.round(u.multiDateScore * 100)}%</span>` : ''}
+            ${u.rowCollinear ? `<span class="px-1 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-700/40">Fila</span>` : ''}
+            ${u.aiConsensus ? `<span class="px-1 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-700/40 truncate max-w-[175px]">${this._htmlEsc(u.aiConsensus)}</span>` : ''}
           </div>
         </div>
-
-        <div class="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-slate-800/80 text-[10px]">
-          <div>
-            <span class="text-slate-500 block">Dimensiones / Altura:</span>
-            <span class="text-slate-300 font-mono tabular-nums">${(dims.lengthFt != null && dims.widthFt != null) ? `${dims.lengthFt}'×${dims.widthFt}'${htTxt} (${dims.areaSqFt || Math.round(dims.lengthFt * dims.widthFt)} ft²)` : 'Sin medir'}</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Rango de capacidad:</span>
-            <span class="text-slate-300">${uc.text}</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Refrigerante (placa):</span>
-            <span class="text-slate-300">${u.refrigerant || 'Confirmar placa'}</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Costo Reemplazo (Solo N0/N1):</span>
-            <span class="text-emerald-400 font-bold font-mono tabular-nums">${(uc.allowMoney && u.estReplacementCost != null) ? `$${Number(u.estReplacementCost).toLocaleString()}` : 'Pendiente de placa'}</span>
-          </div>
-        </div>
-
-        <div class="mt-2 flex items-center justify-between gap-2 text-[10px]">
-          <span class="px-2 py-0.5 rounded border ${u.confirmed ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : badgeColor} font-semibold">
-            ${u.confirmed ? '✓ Confirmada' : `${ageBadgeTxt} • Pendiente`}
-          </span>
-          <div class="flex items-center gap-1.5">
-            <button onclick="HVACMapManager.focusUnitById('${u.id}', '${loc}')" class="text-cyan-400 hover:underline mr-1 font-bold" title="Acercar en Zoom 21">Zoom 21</button>
-            ${!u.confirmed ? `<button onclick="HVACApp.confirmRTUUnit('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-emerald-950/60 hover:bg-emerald-800/60 text-emerald-300 border border-emerald-700/40 font-bold" title="Confirmar unidad real (pasa a Equipos Confirmados)">✓</button>` : ''}
-            <button onclick="HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-red-950/60 hover:bg-red-800/60 text-red-300 border border-red-700/40 font-bold" title="Eliminar falso positivo y entrenar IA Activa">✕</button>
-            <button onclick="HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}')" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold" title="Borrar círculo colocado por error">🗑️</button>
-          </div>
+        <div class="shrink-0 flex items-center gap-1">
+          <button type="button" onclick="HVACMapManager.focusUnitById('${u.id}', '${loc}')" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-[10px] font-bold" title="Acercar en Zoom 21">Z21</button>
+          ${!u.confirmed ? `<button type="button" onclick="HVACApp.confirmRTUUnit('${u.id}', null, '${loc}')" class="px-1.5 py-1 rounded bg-emerald-950/70 hover:bg-emerald-800/70 text-emerald-300 border border-emerald-700/40 text-[10px] font-bold" title="Confirmar unidad real y entrenar IA">✓</button>` : ''}
+          <button type="button" onclick="HVACApp.rejectFalsePositiveRTU('${u.id}', null, '${loc}')" class="px-1.5 py-1 rounded bg-red-950/70 hover:bg-red-800/70 text-red-300 border border-red-700/40 text-[10px] font-bold" title="Descartar falso positivo y entrenar IA">✕</button>
+          <button type="button" onclick="HVACApp.deleteMistakenRTU('${u.id}', null, '${loc}')" class="px-1.5 py-1 rounded bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[10px] font-bold" title="Borrar círculo colocado por error">🗑️</button>
         </div>
       </div>
     `;
@@ -2598,7 +3373,7 @@ const HVACApp = {
       HVACMapManager._showToast("✅ Todas las unidades de esta azotea ya están confirmadas.");
       return;
     }
-    HVACMapManager.focusUnitById(pending.id);
+    HVACMapManager.focusUnitById(pending.id, HVACMapManager.unitLocator(pending));
     const pCap = this.getUnitCapacityInfo(pending);
     HVACMapManager._showToast(`🔍 Inspeccionando ${pending.id} (${pCap.text}) en Zoom 21.`);
   },
@@ -2906,6 +3681,11 @@ const HVACApp = {
     }
   },
 
+  setSortMode(mode) {
+    this.activeSort = mode || 'potential';
+    this.applyFilters(null, { skipOverlay: true });
+  },
+
   applyFilters(queryText = null, options = {}) {
     if (queryText && typeof queryText === 'object') {
       options = queryText;
@@ -2996,86 +3776,6 @@ const HVACApp = {
     if (typeof HVACMapManager.renderProcessedOverlay === 'function') {
       HVACMapManager.renderProcessedOverlay(this.allBuildings.filter(x => x.processed));
     }
-    this.renderWorkPanel();
-  },
-
-  // ---------------- Flujo comercial: 3 checks manuales + Mis estudios ----------------
-
-  renderWorkPanel() {
-    const host = document.getElementById("workPanelList");
-    if (!host) return;
-    const allList = (this.allBuildings || []);
-    // «Sin equipos» tiene su propia categoría: nunca se mezcla con cola, trabajo ni procesados.
-    const list = allList.filter(b => !b.noEquipment);
-    const keyOf = b => String(b.name || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
-    const counts = {};
-    list.forEach(b => { const k = keyOf(b); counts[k] = (counts[k] || 0) + 1; });
-    const flag = b => {
-      const flags = [];
-      if (/qa|prueba|test/i.test(String(b.name || ''))) flags.push('⚠️QA');
-      if (counts[keyOf(b)] > 1) flags.push('⚠️dup');
-      return flags.length ? `<span class="text-[8px] text-amber-400">${flags.join(' ')}</span>` : '';
-    };
-    const recent = (x, y) => Number(y.processedAt || y.updatedAt || y.countConfirmedAt || 0) - Number(x.processedAt || x.updatedAt || x.countConfirmedAt || 0);
-    const noEquip = allList.filter(b => b.noEquipment).sort(recent);
-    const byPotential = (x, y) => this._potentialUnits(y).mid - this._potentialUnits(x).mid;
-    const processed = list.filter(b => this._stageOf(b) === 'processed').sort(recent);
-    const working = list.filter(b => this._stageOf(b) === 'work').sort(recent);
-    const pending = list.filter(b => this._stageOf(b) === 'unprocessed');
-    // Los 8 registros históricos con demo:true son leads reales para el usuario:
-    // se asegura su presencia en la cola aunque su potencial sea bajo.
-    const queue = [
-      ...pending.filter(b => !b.demo).sort(byPotential).slice(0, 12),
-      ...pending.filter(b => b.demo).sort(byPotential)
-    ];
-    const row = (b, meta) => `<div class="rounded border border-slate-800 bg-slate-900/60 px-1.5 py-1 flex items-start justify-between gap-1.5">
-      <div class="min-w-0">
-        <div class="text-[10px] text-slate-200 truncate">${this._wfEsc(b.name || 'Inmueble')} ${flag(b)}</div>
-        <div class="text-[8px] text-slate-500 font-mono">${meta}</div>
-      </div>
-      <button onclick="HVACApp.openFromWorkPanel('${encodeURIComponent(b.id)}')" class="text-[9px] text-cyan-300 hover:text-cyan-200 font-bold whitespace-nowrap">Abrir</button>
-    </div>`;
-    const dateOf = b => b.processedAt || b.updatedAt ? new Date((b.processedAt || b.updatedAt) * 1000).toLocaleDateString() : 'sin fecha';
-    host.innerHTML = `
-      <div>
-        <div class="text-[9px] font-bold text-cyan-300 mb-1">🆕 Sin Procesar · sin checks aprobados · mayor potencial (${queue.length})</div>
-        <div class="space-y-1">${queue.length
-          ? queue.map(b => { const p = this._potentialUnits(b); return row(b, `${p.min}–${p.max} RTUs · ${p.basis}`); }).join('')
-          : '<div class="text-[9px] text-slate-500">Todo está procesado.</div>'}</div>
-      </div>
-      <div>
-        <div class="text-[9px] font-bold text-amber-300 mb-1">🔧 En trabajo · 1 o más checks aprobados (${working.length})</div>
-        <div class="space-y-1">${working.length
-          ? working.slice(0, 30).map(b => row(b, `${this._workflowApprovedCount(b)}/3 checks · ${dateOf(b)} · ${(b.address || '').slice(0, 34)}`)).join('')
-          : '<div class="text-[9px] text-slate-500">Ninguno en trabajo.</div>'}</div>
-      </div>
-      <div>
-        <div class="text-[9px] font-bold text-emerald-300 mb-1">✅ Procesados 3/3 (${processed.length})</div>
-        <div class="space-y-1">${processed.length
-          ? processed.slice(0, 30).map(b => row(b, `3/3 · ${dateOf(b)} · ${this._potentialUnits(b).basis}`)).join('')
-          : '<div class="text-[9px] text-slate-500">Aún no hay edificios con los 3 checks aprobados.</div>'}</div>
-      </div>
-      ${noEquip.length ? `
-      <div>
-        <div class="text-[9px] font-bold text-slate-400 mb-1">🚫 Sin equipos (${noEquip.length}) · fuera de cola y estadísticas</div>
-        <div class="space-y-1">${noEquip.slice(0, 30).map(b => row(b, `sin RTUs · ${dateOf(b)} · abre para quitar la marca`)).join('')}</div>
-      </div>` : ''}
-    `;
-  },
-
-  openFromWorkPanel(idEncoded) {
-    let id = idEncoded;
-    try { id = decodeURIComponent(idEncoded); } catch (e) {}
-    const b = this.allBuildings.find(x => x.id === id);
-    if (!b) return;
-    this.activeFilter = 'all';
-    document.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c.getAttribute("data-category") === "all"));
-    const searchEl = document.getElementById("buildingSearchInput");
-    if (searchEl) searchEl.value = "";
-    this.applyFilters("", { skipOverlay: false });
-    this.selectBuilding(id, false, { immediate: true });
-    const panel = document.getElementById("workPanel");
-    if (panel) panel.classList.add("hidden");
   },
 
   _renderWorkflowCheckButtonsHTML(b) {
@@ -3083,10 +3783,10 @@ const HVACApp = {
     return [
       ['count', '1 Conteo', '✅'],
       ['contact', '2 Contacto', '📇'],
-      ['photos', '3 Fotos', '📸']
+      ['photos', '3 Street View', '🌐']
     ].map(([key, label, icon]) => {
       const on = checks[key].approved;
-      return `<button onclick="HVACApp.toggleWorkflowCheck('${key}')" title="Aprobación manual: ${label}. No bloquea ningún dato y no entrena IA." class="workflow-check-btn min-h-[44px] px-2 py-1.5 rounded-lg border text-[12px] font-bold transition-colors ${on
+      return `<button onclick="HVACApp.toggleWorkflowCheck('${key}')" title="Aprobación manual: ${label}. ${key === 'photos' ? 'Requisito: abrir y revisar Google Street View.' : 'No bloquea ningún dato y no entrena IA.'}" class="workflow-check-btn min-h-[44px] px-2 py-1.5 rounded-lg border text-[12px] font-bold transition-colors ${on
         ? 'bg-emerald-600/25 text-emerald-300 border-emerald-500/50'
         : 'bg-slate-800/70 text-slate-300 border-slate-700 hover:text-white'}">${on ? '☑' : '☐'} ${icon} ${label}</button>`;
     }).join('');
@@ -3108,13 +3808,18 @@ const HVACApp = {
         ? { label: `Conteo listo (${b.confirmedCount != null ? b.confirmedCount : circles}). Verifica y aprueba el check 1.`, action: "HVACApp.toggleWorkflowCheck('count')", text: '☑ Aprobar 1 Conteo' }
         : { label: `Confirma el conteo de ${circles} círculos verdes y después aprueba el check 1.`, action: 'HVACApp.confirmBuildingCount()', text: '✅ Confirmar conteo' };
     } else if (!checks.contact.approved) {
-      step = { label: 'Completa teléfono/email o la fuente abajo y aprueba el check 2.', action: "HVACApp.toggleWorkflowCheck('contact')", text: '☑ Aprobar 2 Contacto' };
+      if (this._isIntelDashboardUnlocked(b)) {
+        step = { label: 'Limpia y cataloga los datos del edificio para el informe y activa Check 2.', action: 'HVACApp.runCleanAndOrganizeIntel()', text: '✨ Catalogar (Ch.2)' };
+      } else {
+        step = { label: 'Completa teléfono/email o la fuente del edificio y aprueba el check 2.', action: "HVACApp.toggleWorkflowCheck('contact')", text: '☑ Aprobar 2 Contacto' };
+      }
+    } else if (!pe.streetViewReviewed || !streetUrl) {
+      step = { label: 'Requisito 3: abre y revisa Google Street View para verificar la fachada del inmueble.', action: 'HVACApp.openGoogleStreetView(event)', text: '🌐 Revisar Street View' };
     } else {
-      const missing = Math.max(0, 5 - pe.photos.length);
-      const detail = missing > 0 ? `Faltan ${missing} URL(s) de foto` : (!streetUrl ? 'Falta el enlace de Street View' : 'Fotos listas');
-      step = { label: `${detail}. Pega 5 URLs distintas + Street View y aprueba el check 3.`, action: "HVACApp.toggleWorkflowCheck('photos')", text: '☑ Aprobar 3 Fotos' };
+      const roadTag = b && b.streetViewRoad ? ` (${b.streetViewRoad})` : '';
+      step = { label: `Google Street View revisado ✓${roadTag}. Ya puedes aprobar el Check 3.`, action: "HVACApp.toggleWorkflowCheck('photos')", text: '☑ Aprobar 3 Street View' };
     }
-    const labels = ['1 Conteo', '2 Contacto', '3 Fotos'];
+    const labels = ['1 Conteo', '2 Contacto', '3 Street View'];
     const keys = ['count', 'contact', 'photos'];
     const segs = keys.map((k, i) => {
       const cls = checks[k].approved ? 'done' : (i === n ? 'current' : '');
@@ -3135,16 +3840,108 @@ const HVACApp = {
     `;
   },
 
+  openGoogleStreetView(evt = null, targetBuilding = null) {
+    if (evt && typeof evt.preventDefault === 'function') evt.preventDefault();
+    const b = targetBuilding || this.currentBuilding;
+    if (!b) return false;
+    const pe = this._normalizePhotoEvidence(b.photoEvidence);
+    const streetUrl = (pe.streetViewUrl && !this._isLegacyStreetViewUrl(pe.streetViewUrl))
+      ? pe.streetViewUrl
+      : this._defaultStreetViewUrl(b);
+    if (!streetUrl) {
+      HVACMapManager._showToast("⚠️ Este edificio no tiene coordenadas válidas para Google Street View.");
+      return false;
+    }
+
+    try {
+      window.open(streetUrl, '_blank', 'noopener,noreferrer');
+    } catch (_) {}
+
+    const nowTs = Math.floor(Date.now() / 1000);
+    b.streetViewUrl = streetUrl;
+    b.photoEvidence = {
+      ...pe,
+      streetViewUrl: streetUrl,
+      streetViewReviewed: true,
+      streetViewReviewedAt: nowTs
+    };
+    const wfStreetEl = document.getElementById('wfStreet');
+    if (wfStreetEl) wfStreetEl.value = streetUrl;
+
+    if (this.currentBuilding === b) {
+      this.renderProspectDrawer(b);
+      this._refreshBuildingIntelModalIfOpen();
+    }
+    const roadMsg = b.streetViewRoad ? ` (${b.streetViewRoad})` : '';
+    HVACMapManager._showToast(`🌐 Google Street View abierto${roadMsg} · Marcado como revisado ✓ — ya puedes dar Check 3.`);
+
+    const c = b.coordinates || {};
+    if (c.lat != null && c.lon != null) {
+      fetch('/api/street-view-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          buildingId: b.id,
+          osm_id: b.osm_id || null,
+          name: b.name || '',
+          address: b.address || '',
+          lat: c.lat,
+          lon: c.lon,
+          markReviewed: true
+        })
+      })
+        .then(r => r.json().catch(() => ({})))
+        .then(data => {
+          if (data && data.status === 'success' && data.url) {
+            b.streetViewUrl = data.url;
+            if (data.roadName) b.streetViewRoad = data.roadName;
+            b.photoEvidence = this._normalizePhotoEvidence({
+              ...(b.photoEvidence || {}),
+              ...(data.photoEvidence || {}),
+              streetViewUrl: data.url,
+              streetViewReviewed: true,
+              streetViewReviewedAt: (data.photoEvidence && data.photoEvidence.streetViewReviewedAt) || nowTs
+            });
+            const el = document.getElementById('wfStreet');
+            if (el && this.currentBuilding === b) el.value = data.url;
+            if (this.currentBuilding === b) {
+              this.renderProspectDrawer(b);
+              this._refreshBuildingIntelModalIfOpen();
+            }
+          }
+        })
+        .catch(() => {});
+    }
+    return false;
+  },
+
   _collectWorkflowPayload(checkOverrides) {
     const b = this.currentBuilding;
     if (!b) return null;
-    const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+    const pe = this._normalizePhotoEvidence(b.photoEvidence);
+    const c = b.contact || {};
+    const d = b.commercialDossier || {};
+    const valOr = (id, fallback) => {
+      const el = document.getElementById(id);
+      return el ? el.value : (fallback != null ? fallback : '');
+    };
     const checks = this._normalizeWorkflowChecks(b.workflowChecks);
     Object.entries(checkOverrides || {}).forEach(([key, value]) => {
       if (checks[key]) checks[key].approved = !!value.approved;
     });
-    const photos = val("wfPhotos").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    const address = val("wfAddress") || b.address || '';
+    const wfPhotosEl = document.getElementById("wfPhotos");
+    const photos = wfPhotosEl
+      ? wfPhotosEl.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+      : pe.photos;
+    const fallbackSv = pe.streetViewUrl || this._defaultStreetViewUrl(b);
+    const rawSv = valOr("wfStreet", fallbackSv);
+    const effectiveSv = (rawSv && !this._isLegacyStreetViewUrl(rawSv)) ? rawSv : fallbackSv;
+    const decisionEl = document.getElementById("wfDecision");
+    const formattedDm = this._formatDecisionMakersInput(c.decisionMakers);
+    const decisionVal = decisionEl
+      ? (decisionEl.value.trim() === formattedDm.trim() && Array.isArray(c.decisionMakers) ? c.decisionMakers : decisionEl.value)
+      : (Array.isArray(c.decisionMakers) ? c.decisionMakers : formattedDm);
+    const address = valOr("wfAddress", b.address || '');
     return {
       buildingId: b.id,
       osm_id: b.osm_id || null,
@@ -3152,22 +3949,27 @@ const HVACApp = {
       address,
       coordinates: b.coordinates || {},
       workflowChecks: checks,
-      photoEvidence: { photos, streetViewUrl: val("wfStreet") },
+      photoEvidence: {
+        photos,
+        streetViewUrl: effectiveSv,
+        streetViewReviewed: !!pe.streetViewReviewed,
+        streetViewReviewedAt: pe.streetViewReviewedAt || null
+      },
       contact: {
-        phone: val("wfPhone"),
-        email: val("wfEmail"),
-        website: val("wfWebsite"),
-        ownerName: val("wfOwner"),
-        operator: val("wfOperator"),
-        decisionMakers: val("wfDecision"),
+        phone: valOr("wfPhone", c.phone || ''),
+        email: valOr("wfEmail", c.email || ''),
+        website: valOr("wfWebsite", c.website || ''),
+        ownerName: valOr("wfOwner", c.ownerName || ''),
+        operator: valOr("wfOperator", c.operator || ''),
+        decisionMakers: decisionVal,
         address,
-        notes: val("wfContactNotes")
+        notes: valOr("wfContactNotes", c.notes || '')
       },
       commercialDossier: {
-        dataOrigin: val("wfDataOrigin") || 'app',
-        appNotes: val("wfAppNotes"),
-        ownResearch: val("wfOwnResearch"),
-        clientSummary: val("wfClientSummary")
+        dataOrigin: valOr("wfDataOrigin", d.dataOrigin || 'app'),
+        appNotes: valOr("wfAppNotes", d.appNotes || ''),
+        ownResearch: valOr("wfOwnResearch", d.ownResearch || ''),
+        clientSummary: valOr("wfClientSummary", d.clientSummary || '')
       }
     };
   },
@@ -3190,12 +3992,14 @@ const HVACApp = {
       b.processed = data.workflowStatus === 'processed';
       const times = Object.values(data.checks || {}).map(x => x.approvedAt || 0);
       b.processedAt = times.length ? (Math.max(...times, b.updatedAt || 0) || null) : null;
-      b.photoEvidence = payload.photoEvidence;
+      b.photoEvidence = this._normalizePhotoEvidence(data.photoEvidence || payload.photoEvidence);
+      if (b.photoEvidence.streetViewUrl) b.streetViewUrl = b.photoEvidence.streetViewUrl;
       b.commercialDossier = payload.commercialDossier;
       b.contact = { ...(b.contact || {}), ...payload.contact };
       b.address = payload.address;
       b.updatedAt = Math.floor(Date.now() / 1000);
       this.renderProspectDrawer(b);
+      this._refreshBuildingIntelModalIfOpen();
       this.applyFilters();
       this.renderGlobalStats();
     }
@@ -3222,7 +4026,7 @@ const HVACApp = {
       if (data.approvedChecks === 3) {
         HVACMapManager._showToast('✅ Estudio completado · 3/3 checks · IA sin entrenar');
       } else {
-        const nombres = { count: '1 Conteo', contact: '2 Contacto', photos: '3 Fotos' };
+        const nombres = { count: '1 Conteo', contact: '2 Contacto', photos: '3 Street View' };
         const faltan = ['count', 'contact', 'photos'].filter(k => !checks[k].approved).map(k => nombres[k]);
         HVACMapManager._showToast(`💾 Estudio guardado · ${data.approvedChecks}/3. Faltan: ${faltan.join(', ')} · IA sin entrenar`);
       }
@@ -3235,9 +4039,26 @@ const HVACApp = {
     const b = this.currentBuilding;
     if (!b || !['count', 'contact', 'photos'].includes(key)) return;
     const next = !this._normalizeWorkflowChecks(b.workflowChecks)[key].approved;
+    if (key === 'photos' && next) {
+      const pe = this._normalizePhotoEvidence(b.photoEvidence);
+      const svUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
+      if (!svUrl) {
+        HVACMapManager._showToast("⚠️ No hay enlace de Google Street View para este inmueble.");
+        return;
+      }
+      if (!pe.streetViewReviewed) {
+        HVACMapManager._showToast("👁️ Requisito Check 3: primero pulsa «🌐 Street View» para revisar la fachada y luego da Check 3.");
+        const svBtn = document.getElementById("btnOpenStreetView");
+        if (svBtn) {
+          svBtn.classList.add("ring-2", "ring-amber-400");
+          setTimeout(() => svBtn.classList.remove("ring-2", "ring-amber-400"), 2200);
+        }
+        return;
+      }
+    }
     try {
       const data = await this._postWorkflowState(this._collectWorkflowPayload({ [key]: { approved: next } }));
-      if (data) HVACMapManager._showToast(`${next ? '☑' : '☐'} Check ${key} ${next ? 'aprobado' : 'retirado'} · ${data.approvedChecks}/3 · IA sin entrenar`);
+      if (data) HVACMapManager._showToast(`${next ? '☑' : '☐'} Check ${key === 'photos' ? '3 Street View' : key} ${next ? 'aprobado' : 'retirado'} · ${data.approvedChecks}/3 · IA sin entrenar`);
     } catch (e) {
       HVACMapManager._showToast(`⚠️ ${e.message}`);
     }
@@ -3277,17 +4098,10 @@ const HVACApp = {
   },
 
   _renderWorkflowSectionHTML(b) {
-    const pe = this._normalizePhotoEvidence(b.photoEvidence);
-    const d = b.commercialDossier || {};
-    const c = b.contact || {};
-    const e = this._wfEsc;
     const n = this._workflowApprovedCount(b);
-    const input = (id, label, value, placeholder = '') => `<label class="block text-[11px] text-slate-400 uppercase font-semibold">${label}<input id="${id}" type="text" value="${e(value)}" placeholder="${e(placeholder)}" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600"></label>`;
-    const area = (id, label, value, rows = 2, placeholder = '') => `<label class="block text-[11px] text-slate-400 uppercase font-semibold">${label}<textarea id="${id}" rows="${rows}" placeholder="${e(placeholder)}" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600">${e(value)}</textarea></label>`;
-    const snap = b.evidenceSnapshot || {};
-    const appNotesAuto = `Conteo círculos: ${this.countRooftopCircles(b)} · Evidencia: ${snap.tileSource || 'N/D'} · ${snap.scannedAtIso || 'sin fecha'} · Capacidad: ${(b.hvacSummary || {}).capacityText || (b.hvacSummary || {}).capacityMethod || 'sin medir'}`;
-    const streetUrl = pe.streetViewUrl || this._defaultStreetViewUrl(b);
-    const photoOk = pe.photos.length >= 5 && !!streetUrl;
+    const intelUnlocked = this._isIntelDashboardUnlocked(b);
+    const pe = this._normalizePhotoEvidence(b && b.photoEvidence);
+    const svRev = !!pe.streetViewReviewed;
     return `
       <div id="drawerSectionWorkflow" class="drawer-section wf-section">
         <div class="section-title">
@@ -3296,46 +4110,11 @@ const HVACApp = {
         </div>
         ${this._renderWorkflowProgressHTML(b)}
         <div class="wf-checks-row">${this._renderWorkflowCheckButtonsHTML(b)}</div>
-        <p class="text-[11px] text-slate-400 mt-1.5 leading-snug">Tú apruebas cada check; ningún dato queda bloqueado y esto no entrena IA. Fotos exige 5 URLs http(s) distintas + Street View. «Auditoría + IA» es una acción aparte.</p>
-
-        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[11px] font-bold text-cyan-300">2 · Contactos posibles para acercamiento (editable con fuentes propias)</div>
-          <div class="grid grid-cols-2 gap-1.5">
-            ${input('wfPhone', 'Teléfono', c.phone || '', 'Teléfono o «no listado»')}
-            ${input('wfEmail', 'Email', c.email || '', 'name@company.com')}
-            ${input('wfWebsite', 'Sitio web', c.website || '', 'https://...')}
-            ${input('wfOwner', 'Propietario', c.ownerName || '', 'Owner / dueño')}
-            ${input('wfOperator', 'Operador', c.operator || '', 'Operador')}
-            ${input('wfDecision', 'Personas / cargos', c.decisionMakers || '', 'Facilities / manager')}
-          </div>
-          ${area('wfContactNotes', 'Fuente / nota de contacto', c.notes || '', 2, 'Ej.: teléfono de API; owner confirmado en investigación propia')}
-        </div>
-
-        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[11px] font-bold text-cyan-300">3 · Dirección, fotos y Street View</div>
-          ${input('wfAddress', 'Dirección', b.address || '', 'Dirección completa')}
-          ${input('wfStreet', 'Enlace Google Street View', streetUrl, 'https://maps.google.com/maps?q=...&layer=c')}
-          ${area('wfPhotos', 'Fotos (una URL por línea, mínimo 5 distintas)', pe.photos.join('\n'), 4, 'https://.../foto1.jpg')}
-          <div class="text-[11px] ${photoOk ? 'text-emerald-300' : 'text-amber-300'} font-mono">${pe.photos.length}/5 URLs distintas · Street View ${streetUrl ? (pe.streetViewUrl ? 'guardado' : 'sugerido por coordenadas') : 'sin coordenadas'} · ${photoOk ? 'listo para aprobar' : 'señala pendiente en campo'}</div>
-        </div>
-
-        <div class="mt-2 bg-slate-900/70 border border-slate-800 rounded-lg p-2 space-y-1.5">
-          <div class="text-[11px] font-bold text-cyan-300">Expediente comercial trazable (sin precios calculados)</div>
-          <label class="block text-[11px] text-slate-400 uppercase font-semibold">Origen de los datos
-            <select id="wfDataOrigin" class="workflow-field w-full mt-1 bg-slate-950 border border-slate-700 rounded px-2 py-1.5 text-[12px] text-slate-200 outline-none focus:border-cyan-600">
-              <option value="app" ${d.dataOrigin === 'app' ? 'selected' : ''}>App + verificación en campo</option>
-              <option value="mixta" ${d.dataOrigin === 'mixta' ? 'selected' : ''}>Mixta (app + investigación propia)</option>
-              <option value="investigacion_propia" ${d.dataOrigin === 'investigacion_propia' ? 'selected' : ''}>Investigación propia</option>
-            </select>
-          </label>
-          ${area('wfAppNotes', 'Datos aportados por la app (trazabilidad)', d.appNotes || appNotesAuto, 2)}
-          ${area('wfOwnResearch', 'Investigación propia / fuentes adicionales', d.ownResearch || '', 3, 'Datos conseguidos fuera de la app, con su fuente')}
-          ${area('wfClientSummary', 'Resumen para el cliente (redactado por ti)', d.clientSummary || '', 3, 'Ej.: este edificio tiene X equipos con esta evidencia; el resto lo completé con mi investigación')}
-          <div class="flex gap-1.5">
-            <button onclick="HVACApp.completeStudy()" title="Guarda los 3 checks y el expediente. No entrena IA. Si faltan checks, lo indica sin bloquear nada." class="flex-1 min-h-[44px] rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[12px] font-bold">✅ Completar estudio</button>
-            <button onclick="HVACApp.copyCommercialDossier()" class="flex-1 min-h-[44px] rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[12px] font-bold border border-slate-700">📋 Copiar expediente</button>
-          </div>
-          <div class="text-[10px] text-slate-500 leading-tight mt-1.5">La app no calcula precio, PM ni precisión total. Capacidades: rango aproximado (proxy BETA · N3).</div>
+        <div class="grid grid-cols-2 gap-1.5 mt-2">
+          <button id="btnOpenStreetView" type="button" onclick="HVACApp.openGoogleStreetView(event)" title="Requisito Check 3: abre Google Street View sobre la vía pública frontal y lo marca como revisado" class="min-h-[38px] px-2.5 rounded-lg text-[11px] font-bold border transition flex items-center justify-center gap-1 ${svRev ? 'bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border-emerald-500/50' : 'bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-200 border-cyan-500/50'}"><span>🌐</span><span class="truncate">${svRev ? 'Street View Revisado ✓' : 'Revisar Street View'}</span></button>
+          <button onclick="HVACApp.completeStudy()" title="Guarda los 3 checks para completar el estudio. No entrena IA." class="min-h-[38px] px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-bold transition truncate">✅ Completar estudio</button>
+          <button type="button" onclick="HVACApp.runCleanAndOrganizeIntel()" ${!intelUnlocked ? 'disabled' : ''} class="px-2.5 min-h-[36px] rounded-lg text-[11px] font-bold border transition ${intelUnlocked ? 'bg-emerald-700/35 hover:bg-emerald-600/45 text-emerald-200 border-emerald-500/50' : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60 cursor-not-allowed'}" title="Depura y cataloga los datos del inmueble para el informe y activa Check 2">✨ Catalogar (Ch.2)</button>
+          <button type="button" onclick="HVACApp.openBuildingIntelModal(); if (HVACApp._isIntelDashboardUnlocked(HVACApp.currentBuilding)) HVACApp.setIntelTab('outreach');" ${!intelUnlocked ? 'disabled' : ''} class="px-2.5 min-h-[36px] rounded-lg text-[11px] font-bold border transition ${intelUnlocked ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700' : 'bg-slate-900 text-slate-500 border-slate-800 opacity-60 cursor-not-allowed'}" title="Editar contactos propios, dirección, fotos y Street View dentro del Dashboard">📚 Fuentes y Fotos</button>
         </div>
       </div>
     `;
@@ -3386,47 +4165,16 @@ const HVACApp = {
       document.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c.getAttribute("data-category") === cat));
       this.activeFilter = cat;
     };
-    const workQueueBtn = document.getElementById("workQueueBtn");
-    if (workQueueBtn) {
-      workQueueBtn.addEventListener("click", () => {
-        activateChip("queue");
-        if (sortSel) sortSel.value = "potential";
-        this.activeSort = "potential";
-        this.applyFilters();
-        const listEl = document.getElementById("buildingsList");
-        if (listEl) listEl.scrollTop = 0;
-        HVACMapManager._showToast("📋 Cola ordenada por mayor potencial. Los valores proxy N3 no son conteos reales.");
-      });
-    }
-    const workPanel = document.getElementById("workPanel");
-    const openWork = document.getElementById("workPanelBtnOpen");
-    const closeWork = document.getElementById("workPanelBtnClose");
-    if (openWork && workPanel) openWork.addEventListener("click", () => {
-      workPanel.classList.remove("hidden");
-      this.renderWorkPanel();
-    });
-    if (closeWork && workPanel) closeWork.addEventListener("click", () => workPanel.classList.add("hidden"));
 
-    // Selector de capa satelital
-    const layerSelect = document.getElementById("mapLayerSelect");
-    if (layerSelect) {
-      layerSelect.addEventListener("change", (e) => {
-        HVACMapManager.setBaseLayer(e.target.value);
-      });
-    }
+    // (mapLayerSelect y mapFilterSelect ya están vinculados en HVACMapManager.initMap para evitar listeners duplicados)
 
-    // Selector de filtro de nitidez satelital
-    const filterSelect = document.getElementById("mapFilterSelect");
-    if (filterSelect) {
-      filterSelect.addEventListener("change", (e) => {
-        HVACMapManager.setTileFilter(e.target.value);
-      });
-    }
-
-    // Cerrar el menú del mapa al elegir una herramienta: evita clics accidentales consecutivos.
+    // Cerrar el menú del mapa al elegir herramientas de acción directa (sin cerrar mientras se usa el comparador temporal).
     const mapToolsPopover = document.getElementById("mapToolsPopover");
     if (mapToolsPopover) {
       mapToolsPopover.querySelectorAll("button").forEach(btn => {
+        if (btn.id === 'toolBtnTimeCompare' || (btn.closest('#timeCompareSection') && btn.id !== 'btnCloseTimeCompare')) {
+          return;
+        }
         btn.addEventListener("click", () => this.toggleMapToolsPopover(false));
       });
     }
@@ -3469,6 +4217,7 @@ const HVACApp = {
   closeVisualGuideModal() {
     const modal = document.getElementById("visualGuideModal");
     if (modal) modal.classList.remove("open");
+    if (!document.querySelector(".modal-overlay.open")) document.body.classList.remove("modal-open");
   },
 
   getStoredAiKeys() {
@@ -3587,6 +4336,7 @@ const HVACApp = {
   closeGeminiModal() {
     const modal = document.getElementById("geminiAiModal");
     if (modal) modal.classList.remove("open");
+    if (!document.querySelector('.modal-overlay.open')) document.body.classList.remove('modal-open');
   },
 
   async saveAllAiKeys() {
@@ -3870,20 +4620,21 @@ const HVACApp = {
     if (forceState === true) pop.classList.remove("hidden");
     else if (forceState === false) pop.classList.add("hidden");
     else pop.classList.toggle("hidden");
-  },
-
-  /** Submenú lateral de herramientas poco usadas: plegado por defecto. */
-  toggleAdvancedTools(forceState = null) {
-    const panel = document.getElementById("advancedToolsPanel");
-    const btn = document.getElementById("advancedToolsBtn");
-    if (!panel) return;
-    const open = forceState === null ? panel.classList.contains("hidden") : !!forceState;
-    panel.classList.toggle("hidden", !open);
-    if (btn) {
-      btn.setAttribute("aria-expanded", open ? "true" : "false");
-      btn.textContent = open
-        ? "⚙️ Avanzado · ocultar ▴"
-        : "⚙️ Avanzado · herramientas poco usadas ▾";
+    if (!pop.classList.contains("hidden")) {
+      pop.style.left = "";
+      pop.style.right = "";
+      const vp = pop.closest(".map-viewport-container");
+      if (vp && pop.parentElement) {
+        const vpR = vp.getBoundingClientRect();
+        const pR = pop.getBoundingClientRect();
+        if (pR.left < vpR.left + 8) {
+          pop.style.right = "auto";
+          pop.style.left = `${Math.max(0, (vpR.left + 8) - pop.parentElement.getBoundingClientRect().left)}px`;
+        } else if (pR.right > vpR.right - 8) {
+          pop.style.left = "auto";
+          pop.style.right = "0px";
+        }
+      }
     }
   },
 
@@ -3895,7 +4646,7 @@ const HVACApp = {
     if (chk) chk.checked = localStorage.getItem('hvac_wizard_done') === '1';
     this.renderWizardStep();
     const modal = document.getElementById("startupWizardModal");
-    if (modal) modal.classList.add("open");
+    if (modal) { modal.classList.add("open"); document.body.classList.add("modal-open"); }
   },
 
   closeWizardModal() {
@@ -3907,6 +4658,7 @@ const HVACApp = {
     }
     const modal = document.getElementById("startupWizardModal");
     if (modal) modal.classList.remove("open");
+    if (!document.querySelector(".modal-overlay.open")) document.body.classList.remove("modal-open");
   },
 
   wizardPrevStep() {
@@ -4018,12 +4770,19 @@ const HVACApp = {
     const mapSel = section === 'map'
       ? '.map-viewport-container'
       : (section === 'drawer' ? '#prospectDrawerContent' : '.sidebar-buildings');
-    const el = document.querySelector(mapSel);
-    if (!el) return;
-    if (section === 'map') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    const view = section === 'map' ? 'map' : (section === 'drawer' ? 'drawer' : 'buildings');
+    if (this._isMobileViewport()) {
+      this._mobileView = view;
+      this._syncMobileView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (view === 'map' && HVACMapManager && HVACMapManager.map && typeof HVACMapManager.map.invalidateSize === 'function') {
+        setTimeout(() => HVACMapManager.map.invalidateSize(), 80);
+      }
       return;
     }
+    const el = document.querySelector(mapSel);
+    if (!el) return;
+    if (section === 'map') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     const targetTop = Math.max(0, el.getBoundingClientRect().top + window.scrollY - 6);
     window.scrollTo({ top: targetTop, behavior: 'smooth' });
   },
