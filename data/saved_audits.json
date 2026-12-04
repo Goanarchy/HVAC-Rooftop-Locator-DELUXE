@@ -81393,36 +81393,34 @@
       "operator": "Central Jersey College Prep Charter School",
       "decisionMakers": [
         {
+          "name": "Dr. Namik SerCan (Chief Executive Officer)",
+          "title": "Titular Legal / Propietario",
+          "source": "Web Oficial JSON-LD",
+          "needsHumanReview": true
+        },
+        {
           "name": "Namik Sercan",
           "title": "Chief Education Officer",
           "source": "Wikipedia",
-          "verified": false,
-          "needsHumanReview": true,
-          "reviewNote": "Pendiente de confirmar en placa/sitio"
+          "needsHumanReview": true
         },
         {
           "name": "Mrs. Jackie Lewis",
           "title": "Vice President",
           "source": "Web Oficial",
-          "verified": false,
-          "needsHumanReview": true,
-          "reviewNote": "Pendiente de confirmar en placa/sitio"
+          "needsHumanReview": true
         },
         {
           "name": "Mr. Matt Anar",
           "title": "Business Administrator",
           "source": "Web Oficial",
-          "verified": false,
-          "needsHumanReview": true,
-          "reviewNote": "Pendiente de confirmar en placa/sitio"
+          "needsHumanReview": true
         },
         {
           "name": "Ms. Fiona Daubon",
           "title": "Board Secretary",
           "source": "Web Oficial",
-          "verified": false,
-          "needsHumanReview": true,
-          "reviewNote": "Pendiente de confirmar en placa/sitio"
+          "needsHumanReview": true
         }
       ],
       "address": "101 METTLERS LA",
@@ -81468,54 +81466,14 @@
           "openingHours": "",
           "address": "101 Mettlers Road",
           "matchReason": "puerta/calle (101 mettlers road) + similitud 1.00",
-          "nameSimilarity": 1.0,
-          "distanceM": 78.0
+          "nameSimilarity": 1,
+          "distanceM": 78
         }
       ],
       "streetPhotosCount": 0,
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51384,-74.56631",
       "linkedinSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
-      "conflictSources": [
-        {
-          "field": "address",
-          "winner": {
-            "value": "101 Mettlers La",
-            "source": "NJOGIS Catastro MOD-IV",
-            "rank": 100
-          },
-          "alternative": {
-            "value": "101 Mettlers Road",
-            "source": "Nominatim",
-            "rank": 58
-          }
-        },
-        {
-          "field": "address",
-          "winner": {
-            "value": "101 Mettlers La",
-            "source": "NJOGIS Catastro MOD-IV",
-            "rank": 100
-          },
-          "alternative": {
-            "value": "101 Mettlers Rd",
-            "source": "US Census",
-            "rank": 86
-          }
-        },
-        {
-          "field": "name",
-          "winner": {
-            "value": "Central Jersey College Prep Charter School",
-            "source": "Overpass POIs",
-            "rank": 60
-          },
-          "alternative": {
-            "value": "Courtyard",
-            "source": "Photon",
-            "rank": 50
-          }
-        }
-      ],
+      "conflictSources": [],
       "licenseMatrix": [
         {
           "source": "Nominatim",
@@ -81523,8 +81481,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
+          "fetchedAt": 1796352056,
+          "fetchedAtIso": "2026-12-04T02:40:56Z"
         },
         {
           "source": "Overpass POIs",
@@ -81532,114 +81490,16 @@
           "attribution": "\u00a9 OpenStreetMap / Overpass",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "NJOGIS Catastro MOD-IV",
-          "license": "NJ Open Public Data / Domain",
-          "attribution": "NJ Office of GIS (MOD-IV)",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "US Census",
-          "license": "U.S. Public Domain",
-          "attribution": "U.S. Census Bureau",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "Wikimedia / Web Fotos",
-          "license": "CC BY-SA / Public Ref",
-          "attribution": "Wikimedia Commons",
-          "commercialOk": true,
-          "requiresAttribution": true,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "Wikidata",
-          "license": "CC0 1.0 Public Domain",
-          "attribution": "Wikidata",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "Wikipedia",
-          "license": "CC BY-SA 4.0",
-          "attribution": "Wikipedia",
-          "commercialOk": true,
-          "requiresAttribution": true,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "NJParcels Clerk/Tax",
-          "license": "NJ Tax Public Index",
-          "attribution": "NJParcels Public Index",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
-        },
-        {
-          "source": "Web Oficial JSON-LD",
-          "license": "Public Web B2B Facts",
-          "attribution": "Sitio Web Corporativo",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796418040,
-          "fetchedAtIso": "2026-12-04T21:00:40Z"
+          "fetchedAt": 1796352056,
+          "fetchedAtIso": "2026-12-04T02:40:56Z"
         }
       ],
       "contactVerification": {
-        "tier": "verified",
-        "scorePct": 65,
-        "badgeLabel": "\u2705 Verificado (2+ fuentes / Dominio+MX)",
-        "multiTenantNeedsReview": false,
-        "websiteSuspiciousDomain": false,
-        "websiteScope": "exact",
-        "primaryTenant": "Central Jersey College Prep Charter School",
-        "tenants": [
-          "Central Jersey College Prep Charter School"
-        ],
-        "independentSourcesCount": 6,
-        "independentFamilies": [
-          "NJOGIS",
-          "US_CENSUS",
-          "WEB_OFICIAL",
-          "WIKIDATA",
-          "Wikimedia / Web Fotos",
-          "Wikipedia"
-        ],
-        "phoneSources": [
-          "WEB_OFICIAL"
-        ],
-        "emailSources": [
-          "WEB_OFICIAL"
-        ],
-        "ownerSources": [
-          "WEB_OFICIAL"
-        ],
-        "websiteSources": [
-          "OSM"
-        ],
-        "emailDomainMatch": true,
-        "emailIsPersonal": false,
-        "emailIsRoleBased": true,
-        "mxVerified": true,
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
         "needsHumanReview": false,
-        "llmOnlyFields": [],
-        "warnings": [
-          "Correo gen\u00e9rico de buz\u00f3n (info@): marcado como suggested, sin verificaci\u00f3n nominal"
-        ]
+        "warnings": []
       },
       "fieldProvenance": {
         "address": {
@@ -82265,60 +82125,105 @@
       "outreachContacts": [],
       "streetSignage": [],
       "curatedDossier": {
-        "curatedAt": 1796410362,
-        "curatedAtIso": "2026-12-04T18:52:42Z",
-        "readinessPct": 60,
-        "noiseRemoved": 4,
-        "totalCatalogedItems": 3,
+        "curatedAt": 1796418174,
+        "curatedAtIso": "2026-12-04T21:02:54Z",
+        "readinessPct": 100,
+        "noiseRemoved": 0,
+        "totalCatalogedItems": 13,
         "categoryLights": {
           "cadastralCorp": "green",
-          "peopleDirectory": "amber",
-          "channels": "red",
+          "peopleDirectory": "green",
+          "channels": "green",
           "occupancy": "green",
-          "visual": "amber"
+          "visual": "green"
         },
         "cadastralCorp": {
           "pamsPin": "1808_511_1.02",
           "blockLot": "Blk 511 / Lot 1.02",
           "propClass": "Industrial",
-          "zoning": "",
+          "zoning": "ROL",
           "netValue": 15800000,
           "impValue": 11420000,
           "landValue": 4380000,
-          "annualTax": 287244,
+          "annualTax": 322004,
           "calcAcre": 29.283,
           "yrBuilt": null,
           "deedRef": "Book 06835 / P\u00e1g 00212",
           "lastSale": "$3,400,000 (151030)",
-          "mailAddress": "",
-          "utilityProvider": "",
+          "mailAddress": "1179 LAKEWOOD FARMINGDALE HOWELL NJ 07731",
+          "utilityProvider": "Elec/Gas: Public Service Electric & Gas",
           "censusTract": "",
           "corporateRegistries": []
         },
         "peopleCatalog": [
           {
-            "name": "Propiedad Identificada en Mapa",
+            "name": "Dr. Namik SerCan (Chief Executive Officer)",
+            "title": "Titular Legal / Propietario",
+            "category": "Propietario Legal",
+            "source": "Web Oficial JSON-LD",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Central Jersey College Prep Charter School",
             "title": "Empresa / Real Estate / Operador",
             "category": "Operador / Gesti\u00f3n",
-            "source": "Directorio / Web",
+            "source": "Web Oficial JSON-LD",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Namik Sercan",
+            "title": "Chief Education Officer",
+            "category": "Directivo / Facilities",
+            "source": "Wikipedia",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Mrs. Jackie Lewis",
+            "title": "Vice President",
+            "category": "Directivo / Facilities",
+            "source": "Web Oficial",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Mr. Matt Anar",
+            "title": "Business Administrator",
+            "category": "Directivo / Facilities",
+            "source": "Web Oficial",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Ms. Fiona Daubon",
+            "title": "Board Secretary",
+            "category": "Directivo / Facilities",
+            "source": "Web Oficial",
             "email": "",
             "phone": "",
             "verified": false
           }
         ],
         "channels": {
-          "phone": "",
+          "phone": "+17326493954",
           "altPhone": "",
-          "email": "",
-          "website": "",
+          "email": "info@cjcollegeprep.org",
+          "website": "https://cjcollegeprep.org/",
           "websiteScope": "",
-          "emailProvider": "",
+          "emailProvider": "Google Workspace",
           "registrantOrg": "",
           "domainMatch": false,
           "mxVerified": false,
           "linkedinCompanyUrl": "",
           "linkedinSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
-          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51383840863442,-74.5663058012724"
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51384,-74.56631"
         },
         "occupancyMedia": {
           "primaryTenant": "Central Jersey College Prep Charter School",
@@ -82329,13 +82234,33 @@
           "streetSignage": [],
           "openingHours": "",
           "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.514205,-74.567722&heading=108.8&pitch=4&fov=85",
-          "photosCount": 0,
-          "photosCatalog": []
+          "photosCount": 2,
+          "photosCatalog": [
+            {
+              "url": "https://cdn.prod.website-files.com/68fd9c14474545d3dcf4ad86/690b93880090a30a6abf58a2_homesplash_CJCP.webp",
+              "type": "Web P\u00fablica",
+              "source": "Web Oficial del Inmueble",
+              "title": "Central Jersey College Prep Charter School"
+            },
+            {
+              "url": "https://cdn.prod.website-files.com/68fd9c14474545d3dcf4ad86/69091330435240c9592840e8_CJCP_NewLogo_Dark2.svg",
+              "type": "Web P\u00fablica",
+              "source": "Web Oficial",
+              "title": "Central Jersey College Prep Charter School"
+            }
+          ]
         },
         "conflicts": [],
         "sources": [
           "Nominatim",
-          "Overpass POIs"
+          "Overpass POIs",
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "Wikimedia / Web Fotos",
+          "Wikidata",
+          "Wikipedia",
+          "NJParcels Clerk/Tax",
+          "Web Oficial JSON-LD"
         ]
       },
       "extraEmails": [
@@ -85844,7 +85769,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796418047,
+    "updatedAt": 1796418174,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
@@ -85859,9 +85784,9 @@
       },
       "contact": {
         "approved": true,
-        "approvedAt": 1796410362,
+        "approvedAt": 1796418174,
         "source": "curated_dossier",
-        "note": "Datos depurados y catalogados (3 \u00edtems \u00b7 60%)"
+        "note": "Datos depurados y catalogados (13 \u00edtems \u00b7 100%)"
       },
       "photos": {
         "approved": false,
