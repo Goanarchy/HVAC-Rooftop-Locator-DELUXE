@@ -81380,14 +81380,7 @@
       "leasingCompany": "Central Jersey College Prep Charter School",
       "sources": [
         "Nominatim",
-        "Overpass POIs",
-        "NJOGIS Catastro MOD-IV",
-        "US Census",
-        "Wikimedia / Web Fotos",
-        "Wikidata",
-        "Wikipedia",
-        "NJParcels Clerk/Tax",
-        "Web Oficial JSON-LD"
+        "Overpass POIs"
       ],
       "ownerName": "Dr. Namik SerCan (Chief Executive Officer)",
       "operator": "Central Jersey College Prep Charter School",
@@ -81466,12 +81459,12 @@
           "openingHours": "",
           "address": "101 Mettlers Road",
           "matchReason": "puerta/calle (101 mettlers road) + similitud 1.00",
-          "nameSimilarity": 1,
-          "distanceM": 78
+          "nameSimilarity": 1.0,
+          "distanceM": 77.6
         }
       ],
       "streetPhotosCount": 0,
-      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51384,-74.56631",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51383840863442,-74.5663058012724",
       "linkedinSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
       "conflictSources": [],
       "licenseMatrix": [
@@ -81481,8 +81474,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796352056,
-          "fetchedAtIso": "2026-12-04T02:40:56Z"
+          "fetchedAt": 1796420903,
+          "fetchedAtIso": "2026-12-04T21:48:23Z"
         },
         {
           "source": "Overpass POIs",
@@ -81490,8 +81483,8 @@
           "attribution": "\u00a9 OpenStreetMap / Overpass",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796352056,
-          "fetchedAtIso": "2026-12-04T02:40:56Z"
+          "fetchedAt": 1796420903,
+          "fetchedAtIso": "2026-12-04T21:48:23Z"
         }
       ],
       "contactVerification": {
@@ -85769,7 +85762,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796418174,
+    "updatedAt": 1796420930,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
