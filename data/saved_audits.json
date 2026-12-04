@@ -8138,7 +8138,12 @@
       "streetPreviewUrls": [
         "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyNS82LzE4L2x0aC8xMTQyMzU2MV8zYTZjNl82ODUzNGVkNjFiNGYxLmpwZw"
       ],
-      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.537645,-74.54215"
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.537645,-74.54215",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "Somerset Corridor",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -9215,12 +9220,44 @@
     "rejectedCount": 2,
     "pendingCount": 3,
     "auditStatus": "saved",
-    "updatedAt": 1796349681,
+    "updatedAt": 1796349695,
     "countConfirmed": true,
     "countConfirmedAt": 1796349681,
     "confirmedCount": 26,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 26 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "countNote": "Conteo autom\u00e1tico: 26 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796349693,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": true,
+        "approvedAt": 1796349695,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.537645,-74.54215&layer=c&cbll=40.537645,-74.54215"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 26 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T23:11:23Z \u00b7 Capacidad: \u2265425\u2013480 TR (26 pendientes de placa)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796349695
+    }
   },
   "somerset-pierce-270-test": {
     "buildingId": "somerset-pierce-270-test",
