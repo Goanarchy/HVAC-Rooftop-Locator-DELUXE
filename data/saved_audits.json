@@ -55709,7 +55709,12 @@
           "fetchedAt": 1795894875,
           "fetchedAtIso": "2026-11-28T19:41:15Z"
         }
-      ]
+      ],
+      "ownerName": "Administrador de Planta / Facilities",
+      "operator": "Colegio / Instituci\u00f3n",
+      "decisionMakers": "",
+      "address": "5205 Witherspoon Street",
+      "notes": ""
     },
     "contactVerification": {
       "tier": "partial",
@@ -59340,7 +59345,46 @@
     "rejectedCount": 5,
     "pendingCount": 23,
     "auditStatus": "saved",
-    "updatedAt": 1795895100
+    "updatedAt": 1796421501,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796421497,
+    "confirmedCount": 38,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 38 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796421501,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.534386,-74.478395&heading=66.9&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796421501
+    }
   },
   "osm-998943802": {
     "buildingId": "osm-998943802",
