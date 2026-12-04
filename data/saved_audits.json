@@ -77991,5 +77991,36 @@
     "confirmedCount": 41,
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 41 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+  },
+  "osm-13403681": {
+    "buildingId": "osm-13403681",
+    "osm_id": 13403681,
+    "name": "Elizabeth Avenue Elementary School",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.541733,
+      "lon": -74.533791
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796353088,
+    "confirmedCount": 3,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 3 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796353088
   }
 }
