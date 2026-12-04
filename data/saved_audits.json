@@ -97857,5 +97857,36 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796421332
+  },
+  "osm-605569768": {
+    "buildingId": "osm-605569768",
+    "osm_id": 605569768,
+    "name": "Crown Cleaners (+7 loc.)",
+    "address": "900 Easton Ave",
+    "coordinates": {
+      "lat": 40.510834,
+      "lon": -74.4843
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796424116,
+    "confirmedCount": 25,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 25 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796424116
   }
 }
