@@ -80991,7 +80991,7 @@
     "osm_id": null,
     "name": "Central Jersey College Prep Charter School",
     "badge": "\u00c1REA AUDITABLE",
-    "address": "Coordenadas 40.51384, -74.56631",
+    "address": "101 METTLERS LA",
     "coordinates": {
       "lat": 40.51383840863442,
       "lon": -74.5663058012724
@@ -81385,7 +81385,7 @@
       "ownerName": "",
       "operator": "",
       "decisionMakers": "",
-      "address": "Coordenadas 40.51384, -74.56631",
+      "address": "101 METTLERS LA",
       "notes": "",
       "parcel": {
         "pamsPin": "1808_511_1.02",
@@ -84959,12 +84959,46 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796352509,
+    "updatedAt": 1796410317,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 41 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "countNote": "Conteo autom\u00e1tico: 41 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796410317,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.514205,-74.567722&heading=108.8&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796410317
+    }
   },
   "osm-13403681": {
     "buildingId": "osm-13403681",
