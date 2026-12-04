@@ -85450,5 +85450,36 @@
       "clientSummary": "",
       "updatedAt": 1796357142
     }
+  },
+  "osm-1185786313": {
+    "buildingId": "osm-1185786313",
+    "osm_id": 1185786313,
+    "name": "Randolph Road",
+    "address": "500 APGAR DR",
+    "coordinates": {
+      "lat": 40.542317,
+      "lon": -74.555278
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796369631,
+    "confirmedCount": 10,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 10 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796369631
   }
 }
