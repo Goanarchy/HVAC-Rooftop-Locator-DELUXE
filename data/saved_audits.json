@@ -958,7 +958,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796365311,
+    "updatedAt": 1796365373,
     "workflowChecks": {
       "count": {
         "approved": true,
@@ -967,8 +967,8 @@
         "note": ""
       },
       "contact": {
-        "approved": true,
-        "approvedAt": 1796365311,
+        "approved": false,
+        "approvedAt": null,
         "source": "curated_dossier",
         "note": "Datos depurados y catalogados (8 \u00edtems \u00b7 90%)"
       },
@@ -989,7 +989,7 @@
       "appNotes": "Conteo c\u00edrculos: 6 \u00b7 Evidencia: Google Satellite Z20/Z21 \u00b7 2026-11-27T23:08:31Z \u00b7 Capacidad: \u2265102.5\u2013115 TR (6 pendientes de placa)",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1795968808
+      "updatedAt": 1796365373
     },
     "countConfirmed": true,
     "countConfirmedAt": 1796239330,
