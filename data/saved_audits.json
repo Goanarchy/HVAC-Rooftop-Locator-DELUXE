@@ -85455,31 +85455,2732 @@
     "buildingId": "osm-1185786313",
     "osm_id": 1185786313,
     "name": "Randolph Road",
+    "badge": "Inmueble Comercial",
     "address": "500 APGAR DR",
     "coordinates": {
       "lat": 40.542317,
       "lon": -74.555278
     },
-    "confirmedUnits": [],
-    "pendingUnits": [],
-    "contact": {},
+    "roofPolygon": [
+      [
+        40.54255,
+        -74.554784
+      ],
+      [
+        40.542514,
+        -74.554624
+      ],
+      [
+        40.542522,
+        -74.554599
+      ],
+      [
+        40.542279,
+        -74.554727
+      ],
+      [
+        40.542095,
+        -74.554721
+      ],
+      [
+        40.542071,
+        -74.554739
+      ],
+      [
+        40.542094,
+        -74.554818
+      ],
+      [
+        40.542041,
+        -74.554852
+      ],
+      [
+        40.54209,
+        -74.55501
+      ],
+      [
+        40.542041,
+        -74.555043
+      ],
+      [
+        40.542096,
+        -74.555201
+      ],
+      [
+        40.542041,
+        -74.555238
+      ],
+      [
+        40.542089,
+        -74.555402
+      ],
+      [
+        40.542043,
+        -74.55543
+      ],
+      [
+        40.54209,
+        -74.555597
+      ],
+      [
+        40.542041,
+        -74.555626
+      ],
+      [
+        40.542091,
+        -74.555788
+      ],
+      [
+        40.542042,
+        -74.555817
+      ],
+      [
+        40.542087,
+        -74.555971
+      ],
+      [
+        40.542079,
+        -74.555996
+      ],
+      [
+        40.542327,
+        -74.555867
+      ],
+      [
+        40.5425,
+        -74.555871
+      ],
+      [
+        40.542532,
+        -74.555855
+      ],
+      [
+        40.5425,
+        -74.555777
+      ],
+      [
+        40.542557,
+        -74.555744
+      ],
+      [
+        40.542504,
+        -74.555583
+      ],
+      [
+        40.542557,
+        -74.555552
+      ],
+      [
+        40.542502,
+        -74.555392
+      ],
+      [
+        40.54256,
+        -74.555356
+      ],
+      [
+        40.542503,
+        -74.555192
+      ],
+      [
+        40.542559,
+        -74.555165
+      ],
+      [
+        40.542504,
+        -74.555003
+      ],
+      [
+        40.542593,
+        -74.554947
+      ],
+      [
+        40.54255,
+        -74.554784
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.54255,
+          -74.554784
+        ],
+        [
+          40.542514,
+          -74.554624
+        ],
+        [
+          40.542522,
+          -74.554599
+        ],
+        [
+          40.542279,
+          -74.554727
+        ],
+        [
+          40.542095,
+          -74.554721
+        ],
+        [
+          40.542071,
+          -74.554739
+        ],
+        [
+          40.542094,
+          -74.554818
+        ],
+        [
+          40.542041,
+          -74.554852
+        ],
+        [
+          40.54209,
+          -74.55501
+        ],
+        [
+          40.542041,
+          -74.555043
+        ],
+        [
+          40.542096,
+          -74.555201
+        ],
+        [
+          40.542041,
+          -74.555238
+        ],
+        [
+          40.542089,
+          -74.555402
+        ],
+        [
+          40.542043,
+          -74.55543
+        ],
+        [
+          40.54209,
+          -74.555597
+        ],
+        [
+          40.542041,
+          -74.555626
+        ],
+        [
+          40.542091,
+          -74.555788
+        ],
+        [
+          40.542042,
+          -74.555817
+        ],
+        [
+          40.542087,
+          -74.555971
+        ],
+        [
+          40.542079,
+          -74.555996
+        ],
+        [
+          40.542327,
+          -74.555867
+        ],
+        [
+          40.5425,
+          -74.555871
+        ],
+        [
+          40.542532,
+          -74.555855
+        ],
+        [
+          40.5425,
+          -74.555777
+        ],
+        [
+          40.542557,
+          -74.555744
+        ],
+        [
+          40.542504,
+          -74.555583
+        ],
+        [
+          40.542557,
+          -74.555552
+        ],
+        [
+          40.542502,
+          -74.555392
+        ],
+        [
+          40.54256,
+          -74.555356
+        ],
+        [
+          40.542503,
+          -74.555192
+        ],
+        [
+          40.542559,
+          -74.555165
+        ],
+        [
+          40.542504,
+          -74.555003
+        ],
+        [
+          40.542593,
+          -74.554947
+        ],
+        [
+          40.54255,
+          -74.554784
+        ]
+      ],
+      [
+        [
+          40.542074,
+          -74.554714
+        ],
+        [
+          40.542176,
+          -74.554724
+        ],
+        [
+          40.542531,
+          -74.554627
+        ],
+        [
+          40.542556,
+          -74.554788
+        ],
+        [
+          40.542552,
+          -74.554792
+        ],
+        [
+          40.542578,
+          -74.554846
+        ],
+        [
+          40.542598,
+          -74.554973
+        ],
+        [
+          40.542501,
+          -74.555
+        ],
+        [
+          40.542577,
+          -74.555157
+        ],
+        [
+          40.54251,
+          -74.555213
+        ],
+        [
+          40.542576,
+          -74.555348
+        ],
+        [
+          40.542529,
+          -74.555388
+        ],
+        [
+          40.542556,
+          -74.555561
+        ],
+        [
+          40.54252,
+          -74.555591
+        ],
+        [
+          40.54255,
+          -74.555654
+        ],
+        [
+          40.542565,
+          -74.555746
+        ],
+        [
+          40.542522,
+          -74.555782
+        ],
+        [
+          40.542538,
+          -74.555885
+        ],
+        [
+          40.542432,
+          -74.555875
+        ],
+        [
+          40.542089,
+          -74.55597
+        ],
+        [
+          40.542064,
+          -74.555812
+        ],
+        [
+          40.542085,
+          -74.555794
+        ],
+        [
+          40.542058,
+          -74.555621
+        ],
+        [
+          40.542085,
+          -74.555598
+        ],
+        [
+          40.542058,
+          -74.555428
+        ],
+        [
+          40.542085,
+          -74.555405
+        ],
+        [
+          40.542058,
+          -74.555234
+        ],
+        [
+          40.542085,
+          -74.555212
+        ],
+        [
+          40.542058,
+          -74.555039
+        ],
+        [
+          40.542085,
+          -74.555016
+        ],
+        [
+          40.542057,
+          -74.554842
+        ],
+        [
+          40.542093,
+          -74.554833
+        ],
+        [
+          40.542074,
+          -74.554714
+        ]
+      ]
+    ],
+    "innerPolygons": [],
+    "contact": {
+      "phone": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "altPhone": "N/D",
+      "email": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "website": "",
+      "propertyManager": "Maryland State Highway Administration",
+      "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "leasingCompany": "Inmueble Comercial",
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "NJOGIS Catastro MOD-IV",
+        "Wikidata",
+        "NJParcels Clerk/Tax"
+      ],
+      "parcel": {
+        "pamsPin": "1808_517.03_3.12",
+        "pclMun": "1808",
+        "block": "517.03",
+        "lot": "3.12",
+        "munName": "Franklin Twp",
+        "propLoc": "500 APGAR DR",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "",
+        "facName": "",
+        "netValue": 7200000,
+        "impValue": 5700000,
+        "landValue": 1500000,
+        "lastYrTax": 130896,
+        "calcAcre": 5,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "Book 07483 / P\u00e1g 02612",
+        "lastSale": "",
+        "mailAddress": "1 KIMBERLY RD -STE 105 EAST BRUNSWICK, NJ 08816",
+        "zoning": "M1",
+        "annualTax": 124318,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "primaryTenant": null,
+      "multiTenantNeedsReview": false,
+      "tenants": [],
+      "tenantCandidates": [],
+      "streetPhotosCount": 0,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.542317,-74.555278",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Randolph%20Road%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "fieldProvenance": {
+        "address": {
+          "value": "500 Apgar Dr",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "Nominatim",
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Photon",
+              "url": "https://photon.komoot.io/reverse",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2480819",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "pamsPin": {
+          "value": "1808_517.03_3.12",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Photon",
+              "url": "https://photon.komoot.io/reverse",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2480819",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "name": {
+          "value": "Randolph Road",
+          "source": "Photon",
+          "url": "https://photon.komoot.io/reverse",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "ODbL 1.0 / Komoot",
+          "authorityRank": 50,
+          "rank": 50,
+          "status": "suggested",
+          "allSources": [
+            "Photon"
+          ],
+          "attempts": [
+            {
+              "source": "Photon",
+              "url": "https://photon.komoot.io/reverse",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 50
+        },
+        "ownerName": {
+          "value": "Maryland State Highway Administration",
+          "source": "Wikidata",
+          "url": "https://www.wikidata.org/w/api.php",
+          "fetchedAtIso": "2026-12-04T07:31:39Z",
+          "license": "CC0 1.0 Public Domain",
+          "authorityRank": 68,
+          "rank": 68,
+          "status": "suggested",
+          "allSources": [
+            "Wikidata"
+          ],
+          "attempts": [
+            {
+              "source": "Photon",
+              "url": "https://photon.komoot.io/reverse",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 68
+        },
+        "phone": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "email": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "decisionMakers": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-04T07:31:38Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T07:31:38Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-04T07:31:38Z"
+            }
+          ],
+          "fieldConfidence": 0
+        }
+      },
+      "conflictSources": [],
+      "contactVerification": {
+        "tier": "verified",
+        "scorePct": 12,
+        "badgeLabel": "\u2705 Verificado (2+ fuentes)",
+        "multiTenantNeedsReview": false,
+        "websiteSuspiciousDomain": false,
+        "websiteScope": "",
+        "primaryTenant": null,
+        "tenants": [],
+        "independentSourcesCount": 2,
+        "independentFamilies": [
+          "NJOGIS",
+          "WIKIDATA"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [
+          "WIKIDATA"
+        ],
+        "websiteSources": [],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": false,
+        "needsHumanReview": false,
+        "llmOnlyFields": [],
+        "warnings": []
+      },
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796369478,
+          "fetchedAtIso": "2026-12-04T07:31:18Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796369478,
+          "fetchedAtIso": "2026-12-04T07:31:18Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369478,
+          "fetchedAtIso": "2026-12-04T07:31:18Z"
+        },
+        {
+          "source": "Wikidata",
+          "license": "CC0 1.0 Public Domain",
+          "attribution": "Wikidata",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369478,
+          "fetchedAtIso": "2026-12-04T07:31:18Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369478,
+          "fetchedAtIso": "2026-12-04T07:31:18Z"
+        }
+      ]
+    },
     "contactVerification": {
-      "tier": "unverified",
-      "scorePct": 0,
-      "badgeLabel": "\u26aa Sin verificar",
+      "tier": "verified",
+      "scorePct": 12,
+      "badgeLabel": "\u2705 Verificado (2+ fuentes)",
+      "multiTenantNeedsReview": false,
+      "websiteSuspiciousDomain": false,
+      "websiteScope": "",
+      "primaryTenant": null,
+      "tenants": [],
+      "independentSourcesCount": 2,
+      "independentFamilies": [
+        "NJOGIS",
+        "WIKIDATA"
+      ],
+      "phoneSources": [],
+      "emailSources": [],
+      "ownerSources": [
+        "WIKIDATA"
+      ],
+      "websiteSources": [],
+      "emailDomainMatch": false,
+      "emailIsPersonal": false,
+      "emailIsRoleBased": false,
+      "mxVerified": false,
       "needsHumanReview": false,
+      "llmOnlyFields": [],
       "warnings": []
     },
+    "fieldProvenance": {
+      "address": {
+        "value": "500 Apgar Dr",
+        "source": "NJOGIS Catastro MOD-IV",
+        "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "NJ Open Public Data / Domain",
+        "authorityRank": 100,
+        "rank": 100,
+        "status": "verified",
+        "allSources": [
+          "Nominatim",
+          "NJOGIS Catastro MOD-IV"
+        ],
+        "attempts": [
+          {
+            "source": "Photon",
+            "url": "https://photon.komoot.io/reverse",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q2480819",
+            "reason": "wikidata_exact_p856",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 100
+      },
+      "pamsPin": {
+        "value": "1808_517.03_3.12",
+        "source": "NJOGIS Catastro MOD-IV",
+        "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "NJ Open Public Data / Domain",
+        "authorityRank": 100,
+        "rank": 100,
+        "status": "verified",
+        "allSources": [
+          "NJOGIS Catastro MOD-IV"
+        ],
+        "attempts": [
+          {
+            "source": "Photon",
+            "url": "https://photon.komoot.io/reverse",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Wikidata",
+            "url": "https://www.wikidata.org/wiki/Q2480819",
+            "reason": "wikidata_exact_p856",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 100
+      },
+      "name": {
+        "value": "Randolph Road",
+        "source": "Photon",
+        "url": "https://photon.komoot.io/reverse",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "ODbL 1.0 / Komoot",
+        "authorityRank": 50,
+        "rank": 50,
+        "status": "suggested",
+        "allSources": [
+          "Photon"
+        ],
+        "attempts": [
+          {
+            "source": "Photon",
+            "url": "https://photon.komoot.io/reverse",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 50
+      },
+      "ownerName": {
+        "value": "Maryland State Highway Administration",
+        "source": "Wikidata",
+        "url": "https://www.wikidata.org/w/api.php",
+        "fetchedAtIso": "2026-12-04T07:31:39Z",
+        "license": "CC0 1.0 Public Domain",
+        "authorityRank": 68,
+        "rank": 68,
+        "status": "suggested",
+        "allSources": [
+          "Wikidata"
+        ],
+        "attempts": [
+          {
+            "source": "Photon",
+            "url": "https://photon.komoot.io/reverse",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJOGIS Catastro MOD-IV",
+            "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+            "reason": "parcela_resuelta",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 68
+      },
+      "phone": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+        "allSources": [],
+        "attempts": [
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 0
+      },
+      "email": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+        "allSources": [],
+        "attempts": [
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 0
+      },
+      "website": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+        "allSources": [],
+        "attempts": [
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 0
+      },
+      "operator": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+        "allSources": [],
+        "attempts": [
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 0
+      },
+      "decisionMakers": {
+        "value": "",
+        "source": "",
+        "url": "",
+        "fetchedAtIso": "2026-12-04T07:31:38Z",
+        "license": "",
+        "authorityRank": 0,
+        "rank": 0,
+        "status": "not_found_after_sources",
+        "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+        "allSources": [],
+        "attempts": [
+          {
+            "source": "Web Oficial",
+            "url": "https://schema.org/WebSite",
+            "reason": "sin_website_para_scrape",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "RDAP Dominio",
+            "url": "https://rdap.org/",
+            "reason": "sin_website",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "SEC EDGAR",
+            "url": "https://efts.sec.gov/LATEST/search-index",
+            "reason": "sin_match_edgar",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "CMS NPPES (US Gov)",
+            "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+            "reason": "sin_match_nppes",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "GLEIF LEI Registry",
+            "url": "https://api.gleif.org/api/v1/lei-records",
+            "reason": "sin_match_lei",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "ProPublica IRS 990",
+            "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+            "reason": "sin_match_irs990",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "NJParcels Clerk/Tax",
+            "url": "https://njparcels.com/property/",
+            "reason": "ok",
+            "at": "2026-12-04T07:31:38Z"
+          },
+          {
+            "source": "Gemini Google Search",
+            "url": "https://generativelanguage.googleapis.com/",
+            "reason": "sin_resultado_o_cooldown",
+            "at": "2026-12-04T07:31:38Z"
+          }
+        ],
+        "fieldConfidence": 0
+      }
+    },
     "conflictSources": [],
-    "licenseMatrix": [],
+    "licenseMatrix": [
+      {
+        "source": "OSM Building",
+        "license": "ODbL 1.0 (Share-Alike)",
+        "attribution": "\u00a9 OpenStreetMap contributors",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1796369478,
+        "fetchedAtIso": "2026-12-04T07:31:18Z"
+      },
+      {
+        "source": "Nominatim",
+        "license": "ODbL 1.0",
+        "attribution": "\u00a9 OpenStreetMap Nominatim",
+        "commercialOk": true,
+        "requiresAttribution": true,
+        "fetchedAt": 1796369478,
+        "fetchedAtIso": "2026-12-04T07:31:18Z"
+      },
+      {
+        "source": "NJOGIS Catastro MOD-IV",
+        "license": "NJ Open Public Data / Domain",
+        "attribution": "NJ Office of GIS (MOD-IV)",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1796369478,
+        "fetchedAtIso": "2026-12-04T07:31:18Z"
+      },
+      {
+        "source": "Wikidata",
+        "license": "CC0 1.0 Public Domain",
+        "attribution": "Wikidata",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1796369478,
+        "fetchedAtIso": "2026-12-04T07:31:18Z"
+      },
+      {
+        "source": "NJParcels Clerk/Tax",
+        "license": "NJ Tax Public Index",
+        "attribution": "NJParcels Public Index",
+        "commercialOk": true,
+        "requiresAttribution": false,
+        "fetchedAt": 1796369478,
+        "fetchedAtIso": "2026-12-04T07:31:18Z"
+      }
+    ],
+    "buildingMetrics": {
+      "yearBuilt": 2002,
+      "totalSqFt": 68041,
+      "roofSqFt": 116820,
+      "roofMembrane": "Cubierta Comercial Identificada",
+      "stories": 1,
+      "roofAreaSqFt": 57653
+    },
+    "hvacSummary": {
+      "totalUnits": 10,
+      "totalTonnage": null,
+      "tonnageRange": {
+        "min": 160,
+        "max": 200
+      },
+      "capacityText": "\u2265160\u2013200 TR (8 pendientes de placa)",
+      "estimatedPipelineValue": 80500,
+      "annualMaintenanceContractEst": 3050,
+      "pendingCVScan": false,
+      "capacityMethod": "N0",
+      "capacityStatus": "verified"
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 0.9,
+      "blurScore": 205.7,
+      "dynamicRange": 72,
+      "correctionApplied": false,
+      "roofMaterial": "GRAVEL_TEXTURED",
+      "roofAxesDeg": [
+        12
+      ],
+      "solarDsmActive": true,
+      "roofHardNegativesFiltered": 0
+    },
+    "evidenceSnapshot": {
+      "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
+      "tileZoom": 21,
+      "scannedAt": 1796369502,
+      "scannedAtIso": "2026-12-04T07:31:42Z",
+      "roofSource": "osm_id",
+      "roofPolygonHash": "c37eeab39afb",
+      "roofAreaSqFt": 116820,
+      "pamsPin": "1808_517.03_3.12",
+      "parcelSource": "NJOGIS MOD-IV Parcelas (EP1)",
+      "dsmSource": null,
+      "solarDsmActive": true,
+      "imageCondition": "N\u00edtida HD",
+      "overexpPct": 0.9,
+      "blurScore": 205.7,
+      "providersVoted": {
+        "Gemini": 9,
+        "Moondream (Soporte)": 2,
+        "Roboflow (Soporte)": 2
+      },
+      "juryProviders": [
+        "Gemini"
+      ],
+      "doubtSupport": {
+        "enabled": true,
+        "providers": [
+          "Moondream",
+          "Roboflow"
+        ],
+        "reviewed": 6,
+        "approved": 2,
+        "rejected": 0,
+        "escalatedToCaptcha": 4
+      },
+      "licenseMatrix": [
+        {
+          "source": "Google Satellite Z20/Z21",
+          "license": "Google Maps Visual Terms (Sin redistribuci\u00f3n cruda)",
+          "attribution": "\u00a9 Google Satellite",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1796369502,
+          "fetchedAtIso": "2026-12-04T07:31:42Z"
+        },
+        {
+          "source": "Esri Wayback",
+          "license": "Esri Imagery Terms (Ref. Visual)",
+          "attribution": "Esri / NJGIN 2020",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1796369502,
+          "fetchedAtIso": "2026-12-04T07:31:42Z"
+        },
+        {
+          "source": "osm_id",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "osm_id",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369502,
+          "fetchedAtIso": "2026-12-04T07:31:42Z"
+        },
+        {
+          "source": "NJOGIS MOD-IV Parcelas (EP1)",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "NJOGIS MOD-IV Parcelas (EP1)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369502,
+          "fetchedAtIso": "2026-12-04T07:31:42Z"
+        },
+        {
+          "source": "Gemini",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Gemini",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796369502,
+          "fetchedAtIso": "2026-12-04T07:31:42Z"
+        }
+      ],
+      "isHoldout": false
+    },
     "isHoldout": false,
-    "auditStatus": "count_confirmed",
-    "_countOnly": true,
+    "confirmedUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-01 (15.6' \u00d7 13.4', 2F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N0",
+        "capacityStatus": "verified",
+        "capacityConfidence": 78,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 15,
+          "method": "N0",
+          "status": "verified",
+          "confidence": 78,
+          "source": "LiDAR_3DEP_height_verified",
+          "lidarHeightFt": 4.7,
+          "dsmSource": "USGS 3DEP"
+        },
+        "estimatedTonnage": 12.5,
+        "capacityRange": "10\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 15.6,
+          "widthFt": 13.4,
+          "heightFt": 4.7,
+          "areaSqFt": 210.1
+        },
+        "heightSource": "LiDAR 3D",
+        "circleRadiusFt": 11.3,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x1",
+        "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (67.2% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 88,
+          "metallicPct": 67.2,
+          "rustPct": 1,
+          "tarCurbPct": 0.2,
+          "crossBreakScore": 0.566,
+          "blurScore": 114.5,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (67.2% reflejo)",
+          "healthTier": "TIER_2_MODERATE_WEAR"
+        },
+        "refrigerant": "Probable R-410A comercial (confirmar en placa)",
+        "ageRangeEst": "5 - 11 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 8,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5424187,
+          "lon": -74.555414
+        },
+        "estReplacementCost": 28500,
+        "replacementCostRange": [
+          24500,
+          33500
+        ],
+        "annualPmValue": 1100,
+        "externalRefScore": 75,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 4.7,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": true,
+        "lidarHeightFt": 4.7,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 2.7,
+        "shadowVecMatch": true,
+        "mlProbPct": 61.8,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 95,
+        "_trainedCoords": {
+          "lat": 40.5424187,
+          "lon": -74.555414
+        }
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (13.6' \u00d7 12.7', 4F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N0",
+        "capacityStatus": "verified",
+        "capacityConfidence": 92,
+        "capacityRangeObj": {
+          "minTons": 25,
+          "maxTons": 25,
+          "method": "N0",
+          "status": "verified",
+          "confidence": 92,
+          "source": "LiDAR_3DEP_height_verified",
+          "lidarHeightFt": 3.3,
+          "dsmSource": "USGS 3DEP"
+        },
+        "estimatedTonnage": 25,
+        "capacityRange": "25 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 13.6,
+          "widthFt": 12.7,
+          "heightFt": 3.3,
+          "areaSqFt": 173.4
+        },
+        "heightSource": "LiDAR 3D",
+        "circleRadiusFt": 10.2,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (68.2% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 88,
+          "metallicPct": 68.2,
+          "rustPct": 0.9,
+          "tarCurbPct": 0.5,
+          "crossBreakScore": 0.559,
+          "blurScore": 121.5,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (68.2% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5423437,
+          "lon": -74.55566
+        },
+        "estReplacementCost": 52000,
+        "replacementCostRange": [
+          45500,
+          61000
+        ],
+        "annualPmValue": 1950,
+        "externalRefScore": 77,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 3.3,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": true,
+        "lidarHeightFt": 3.3,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 12,
+        "shadowVecMatch": true,
+        "mlProbPct": 62.6,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 95,
+        "_trainedCoords": {
+          "lat": 40.5423437,
+          "lon": -74.55566
+        }
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-03 (11.2' \u00d7 7.5', 2F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 56,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 15,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 56,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "10\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 11.2,
+          "widthFt": 7.5,
+          "heightFt": 4.7,
+          "areaSqFt": 84.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x1",
+        "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 76%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 76,
+          "metallicPct": 4.4,
+          "rustPct": 0,
+          "tarCurbPct": 0.1,
+          "crossBreakScore": 0.426,
+          "blurScore": 60.3,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 76%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5422334,
+          "lon": -74.5552676
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 97,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.4,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 10.7,
+        "shadowVecMatch": false,
+        "mlProbPct": 63.2,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 85,
+        "_trainedCoords": {
+          "lat": 40.5422334,
+          "lon": -74.5552676
+        }
+      },
+      {
+        "id": "RTU-04",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-04 (11' \u00d7 9.2', 1F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 50,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 15,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 50,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "10\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 11,
+          "widthFt": 9.2,
+          "heightFt": 4.7,
+          "areaSqFt": 100.3
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7.9,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 57%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 57,
+          "metallicPct": 10.4,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.528,
+          "blurScore": 77.3,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 57%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5422339,
+          "lon": -74.5554571
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.4,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 6.6,
+        "shadowVecMatch": false,
+        "mlProbPct": 65.6,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 85,
+        "_trainedCoords": {
+          "lat": 40.5422339,
+          "lon": -74.5554571
+        }
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-06 (18' \u00d7 9.2', 1F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 50,
+        "capacityRangeObj": {
+          "minTons": 30,
+          "maxTons": 50,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 50,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "30\u201350 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 18,
+          "widthFt": 9.2,
+          "heightFt": 7.3,
+          "areaSqFt": 166.3
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~88 in)",
+        "circleRadiusFt": 11.1,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 60%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 61,
+          "metallicPct": 24.2,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.546,
+          "blurScore": 105.2,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 60%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.542227,
+          "lon": -74.555818
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 75,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 10.2,
+        "shadowVecMatch": false,
+        "mlProbPct": 63.4,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.542227,
+          "lon": -74.555818
+        }
+      },
+      {
+        "id": "RTU-08",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-08 (10.3' \u00d7 6.1', 2F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 50,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 15,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 50,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "10\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 10.3,
+          "widthFt": 6.1,
+          "heightFt": 4.7,
+          "areaSqFt": 62.8
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 6.6,
+        "fanCount": 2,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Estimado por huella (sin aros visibles en Z21)",
+        "fanGridObserved": "N/A (estimado por huella)",
+        "fanLayout": "N/A (estimado por huella) (2 vent.) \u2022 Estimado por huella (sin aros visibles en Z21)",
+        "surfaceFinish": "Aluminio/Galvalume especular (75.9% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 88,
+          "metallicPct": 75.9,
+          "rustPct": 0,
+          "tarCurbPct": 1.2,
+          "crossBreakScore": 0.503,
+          "blurScore": 61.4,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (75.9% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.542214,
+          "lon": -74.555196
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 94,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 2,
+        "shadowVecMatch": true,
+        "mlProbPct": 62.1,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 85,
+        "_trainedCoords": {
+          "lat": 40.542214,
+          "lon": -74.555196
+        }
+      },
+      {
+        "id": "RTU-09",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-09 (20.4' \u00d7 9.7', 2F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 66,
+        "capacityRangeObj": {
+          "minTons": 50,
+          "maxTons": 50,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 66,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "50 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 20.4,
+          "widthFt": 9.7,
+          "heightFt": 7.8,
+          "areaSqFt": 199.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~94 in)",
+        "circleRadiusFt": 12.4,
+        "fanCount": 2,
+        "fansDetectedVisually": 2,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x1",
+        "fanLayout": "2x1 (2 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris pizarra fr\u00edo / tono medio oscuro (albedo 36%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 36,
+          "metallicPct": 27,
+          "rustPct": 0,
+          "tarCurbPct": 0.4,
+          "crossBreakScore": 0.539,
+          "blurScore": 109.5,
+          "clarityOk": true,
+          "surfaceFinish": "Gris pizarra fr\u00edo / tono medio oscuro (albedo 36%)",
+          "healthTier": "TIER_2_MODERATE_WEAR"
+        },
+        "refrigerant": "Probable R-410A comercial (confirmar en placa)",
+        "ageRangeEst": "5 - 11 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 8,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.542203,
+          "lon": -74.5549096
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 70,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 12.1,
+        "shadowVecMatch": false,
+        "mlProbPct": 51,
+        "aiConsensus": "\ud83d\udee1\ufe0f Soporte Dudas (Moondream + Roboflow)",
+        "aiProviders": [
+          "Gemini",
+          "Moondream (Soporte)",
+          "Roboflow (Soporte)"
+        ],
+        "accessoryVariant": "Validado por Soporte Dudas",
+        "shadowFiltered": false,
+        "confidence": 82,
+        "_trainedCoords": {
+          "lat": 40.542203,
+          "lon": -74.5549096
+        }
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-04T07:32:02.967Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.54218,
+          "lon": -74.555839
+        },
+        "_trainedCoords": {
+          "lat": 40.54218,
+          "lon": -74.555839
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      },
+      {
+        "id": "RTU-12",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-12 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-04T07:32:08.169Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.542196,
+          "lon": -74.555477
+        },
+        "_trainedCoords": {
+          "lat": 40.542196,
+          "lon": -74.555477
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      }
+    ],
+    "pendingUnits": [
+      {
+        "id": "RTU-05",
+        "equipmentClass": "rtu_package",
+        "confirmed": false,
+        "label": "RTU-05 (13.6' \u00d7 9', 1F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 66,
+        "capacityRangeObj": {
+          "minTons": 15,
+          "maxTons": 15,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 66,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "15 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 13.6,
+          "widthFt": 9,
+          "heightFt": 4.7,
+          "areaSqFt": 122.9
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 9,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Aluminio/Galvalume especular (53.5% reflejo)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 83,
+          "metallicPct": 53.5,
+          "rustPct": 0,
+          "tarCurbPct": 0.4,
+          "crossBreakScore": 0.53,
+          "blurScore": 78.1,
+          "clarityOk": true,
+          "surfaceFinish": "Aluminio/Galvalume especular (53.5% reflejo)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 1: Gabinete \u00cdntegro / Pintura Limpia (Est. Visual)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5424884,
+          "lon": -74.5557671
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 86,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.4,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 40.6,
+        "shadowVecMatch": false,
+        "mlProbPct": 62.8,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 82
+      }
+    ],
+    "trainingMarkers": [],
+    "aiHitCount": 9,
+    "manualAddedCount": 0,
+    "rejectedCount": 2,
+    "pendingCount": 1,
+    "auditStatus": "saved",
+    "updatedAt": 1796369652,
     "countConfirmed": true,
     "countConfirmedAt": 1796369631,
     "confirmedCount": 10,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 10 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
-    "updatedAt": 1796369631
+    "countNote": "Conteo autom\u00e1tico: 10 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   }
 }
