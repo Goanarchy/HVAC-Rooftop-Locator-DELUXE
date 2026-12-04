@@ -81523,8 +81523,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "Overpass POIs",
@@ -81532,8 +81532,8 @@
           "attribution": "\u00a9 OpenStreetMap / Overpass",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "NJOGIS Catastro MOD-IV",
@@ -81541,8 +81541,8 @@
           "attribution": "NJ Office of GIS (MOD-IV)",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "US Census",
@@ -81550,8 +81550,8 @@
           "attribution": "U.S. Census Bureau",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "Wikimedia / Web Fotos",
@@ -81559,8 +81559,8 @@
           "attribution": "Wikimedia Commons",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "Wikidata",
@@ -81568,8 +81568,8 @@
           "attribution": "Wikidata",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "Wikipedia",
@@ -81577,8 +81577,8 @@
           "attribution": "Wikipedia",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "NJParcels Clerk/Tax",
@@ -81586,8 +81586,8 @@
           "attribution": "NJParcels Public Index",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         },
         {
           "source": "Web Oficial JSON-LD",
@@ -81595,8 +81595,8 @@
           "attribution": "Sitio Web Corporativo",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796417943,
-          "fetchedAtIso": "2026-12-04T20:59:03Z"
+          "fetchedAt": 1796418040,
+          "fetchedAtIso": "2026-12-04T21:00:40Z"
         }
       ],
       "contactVerification": {
@@ -81646,7 +81646,7 @@
           "value": "101 Mettlers La",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -81659,61 +81659,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 100
@@ -81722,7 +81722,7 @@
           "value": "Central Jersey College Prep Charter School",
           "source": "Overpass POIs",
           "url": "https://overpass-api.de/api/interpreter",
-          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "ODbL 1.0 (Share-Alike)",
           "authorityRank": 60,
           "rank": 60,
@@ -81735,7 +81735,7 @@
               "source": "Overpass POIs",
               "url": "https://overpass-api.de/api/interpreter",
               "reason": "valor_base",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 60
@@ -81744,7 +81744,7 @@
           "value": "https://cjcollegeprep.org/",
           "source": "Nominatim",
           "url": "https://cjcollegeprep.org/",
-          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "ODbL 1.0",
           "authorityRank": 58,
           "rank": 58,
@@ -81757,61 +81757,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 58
@@ -81820,7 +81820,7 @@
           "value": "1808_511_1.02",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -81833,61 +81833,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 100
@@ -81896,7 +81896,7 @@
           "value": "Central Jersey College Prep Charter School",
           "source": "Web Oficial JSON-LD",
           "url": "https://schema.org/LocalBusiness",
-          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "Public Web B2B Facts",
           "authorityRank": 76,
           "rank": 76,
@@ -81910,61 +81910,61 @@
               "source": "NJOGIS Catastro MOD-IV",
               "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
               "reason": "parcela_resuelta",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 89
@@ -81973,7 +81973,7 @@
           "value": "info@cjcollegeprep.org",
           "source": "Web Oficial JSON-LD",
           "url": "https://schema.org/LocalBusiness",
-          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "Public Web B2B Facts",
           "authorityRank": 76,
           "rank": 76,
@@ -81986,61 +81986,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 76
@@ -82049,7 +82049,7 @@
           "value": "+17326493954",
           "source": "Web Oficial JSON-LD",
           "url": "https://schema.org/LocalBusiness",
-          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "Public Web B2B Facts",
           "authorityRank": 76,
           "rank": 76,
@@ -82062,61 +82062,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 76
@@ -82125,7 +82125,7 @@
           "value": "Dr. Namik SerCan (Chief Executive Officer)",
           "source": "Web Oficial JSON-LD",
           "url": "https://schema.org/LocalBusiness",
-          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "Public Web B2B Facts",
           "authorityRank": 76,
           "rank": 76,
@@ -82138,61 +82138,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/wiki/Q18705865",
               "reason": "wikidata_exact_p856",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 76
@@ -82201,7 +82201,7 @@
           "value": "4 contacto(s): Namik Sercan",
           "source": "Wikipedia",
           "url": "https://cjcollegeprep.org/",
-          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "fetchedAtIso": "2026-12-04T21:00:47Z",
           "license": "CC BY-SA 4.0",
           "authorityRank": 71,
           "rank": 71,
@@ -82214,49 +82214,49 @@
               "source": "Web Oficial",
               "url": "https://cjcollegeprep.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "no_requerido_o_sin_key",
-              "at": "2026-12-04T20:59:28Z"
+              "at": "2026-12-04T21:00:47Z"
             }
           ],
           "fieldConfidence": 71
@@ -85844,7 +85844,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796417973,
+    "updatedAt": 1796418047,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
