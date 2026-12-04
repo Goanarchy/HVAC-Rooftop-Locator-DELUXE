@@ -78028,7 +78028,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796421023,
+    "updatedAt": 1796427946,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
@@ -78042,8 +78042,8 @@
         "note": ""
       },
       "contact": {
-        "approved": true,
-        "approvedAt": 1796418174,
+        "approved": false,
+        "approvedAt": null,
         "source": "curated_dossier",
         "note": "Datos depurados y catalogados (13 \u00edtems \u00b7 100%)"
       },
@@ -78066,7 +78066,7 @@
       "appNotes": "",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1796410317
+      "updatedAt": 1796427946
     }
   },
   "osm-13403681": {
