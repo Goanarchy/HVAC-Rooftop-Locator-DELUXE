@@ -81371,54 +81371,86 @@
       ]
     ],
     "contact": {
-      "phone": "",
+      "phone": "+17326493954",
       "altPhone": "",
-      "email": "",
-      "website": "",
-      "propertyManager": "Propiedad Identificada en Mapa",
+      "email": "info@cjcollegeprep.org",
+      "website": "https://cjcollegeprep.org/",
+      "propertyManager": "Dr. Namik SerCan (Chief Executive Officer)",
       "decisionMakerTitle": "Operaciones / Mantenimiento",
-      "leasingCompany": "Propiedad Identificada en Mapa",
+      "leasingCompany": "Central Jersey College Prep Charter School",
       "sources": [
         "Nominatim",
-        "Overpass POIs"
+        "Overpass POIs",
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "Wikimedia / Web Fotos",
+        "Wikidata",
+        "Wikipedia",
+        "NJParcels Clerk/Tax",
+        "Web Oficial JSON-LD"
       ],
-      "ownerName": "",
-      "operator": "Propiedad Identificada en Mapa",
-      "decisionMakers": [],
+      "ownerName": "Dr. Namik SerCan (Chief Executive Officer)",
+      "operator": "Central Jersey College Prep Charter School",
+      "decisionMakers": [
+        {
+          "name": "Namik Sercan",
+          "title": "Chief Education Officer",
+          "source": "Wikipedia",
+          "verified": false,
+          "needsHumanReview": true,
+          "reviewNote": "Pendiente de confirmar en placa/sitio"
+        },
+        {
+          "name": "Mrs. Jackie Lewis",
+          "title": "Vice President",
+          "source": "Web Oficial",
+          "verified": false,
+          "needsHumanReview": true,
+          "reviewNote": "Pendiente de confirmar en placa/sitio"
+        },
+        {
+          "name": "Mr. Matt Anar",
+          "title": "Business Administrator",
+          "source": "Web Oficial",
+          "verified": false,
+          "needsHumanReview": true,
+          "reviewNote": "Pendiente de confirmar en placa/sitio"
+        },
+        {
+          "name": "Ms. Fiona Daubon",
+          "title": "Board Secretary",
+          "source": "Web Oficial",
+          "verified": false,
+          "needsHumanReview": true,
+          "reviewNote": "Pendiente de confirmar en placa/sitio"
+        }
+      ],
       "address": "101 METTLERS LA",
       "notes": "",
       "parcel": {
         "pamsPin": "1808_511_1.02",
         "pclMun": "1808",
-        "munName": "Franklin Twp",
         "block": "511",
         "lot": "1.02",
+        "munName": "Franklin Twp",
         "propLoc": "101 METTLERS LA",
         "propClass": "4B",
         "propClassLabel": "Industrial",
         "bldgDesc": "2SCB",
         "facName": "",
-        "propUse": "999",
-        "yrBuilt": null,
-        "sqFt": null,
+        "netValue": 15800000,
         "impValue": 11420000,
         "landValue": 4380000,
-        "netValue": 15800000,
         "lastYrTax": 287244,
         "calcAcre": 29.283,
+        "yrBuilt": null,
+        "sqFt": null,
         "deedRef": "Book 06835 / P\u00e1g 00212",
         "lastSale": "$3,400,000 (151030)",
-        "ownerName": "",
-        "mailStreet": "1179 LAKEWOOD FARMINGDALE",
-        "mailCityState": "HOWELL NJ",
-        "mailZip": "07731",
-        "bbox": [
-          40.512357,
-          -74.568013,
-          40.515734,
-          -74.561989
-        ],
-        "source": "NJOGIS MOD-IV Parcelas (EP1)"
+        "mailAddress": "1179 LAKEWOOD FARMINGDALE HOWELL NJ 07731",
+        "zoning": "ROL",
+        "annualTax": 322004,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
       },
       "primaryTenant": "Central Jersey College Prep Charter School",
       "multiTenantNeedsReview": false,
@@ -81432,17 +81464,58 @@
           "email": "",
           "website": "https://cjcollegeprep.org/",
           "operator": "",
+          "wikidataQid": "",
           "openingHours": "",
           "address": "101 Mettlers Road",
           "matchReason": "puerta/calle (101 mettlers road) + similitud 1.00",
-          "nameSimilarity": 1,
-          "distanceM": 77.6
+          "nameSimilarity": 1.0,
+          "distanceM": 78.0
         }
       ],
       "streetPhotosCount": 0,
-      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51383840863442,-74.5663058012724",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.51384,-74.56631",
       "linkedinSearchUrl": "https://www.google.com/search?q=%22Central%20Jersey%20College%20Prep%20Charter%20School%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
-      "conflictSources": [],
+      "conflictSources": [
+        {
+          "field": "address",
+          "winner": {
+            "value": "101 Mettlers La",
+            "source": "NJOGIS Catastro MOD-IV",
+            "rank": 100
+          },
+          "alternative": {
+            "value": "101 Mettlers Road",
+            "source": "Nominatim",
+            "rank": 58
+          }
+        },
+        {
+          "field": "address",
+          "winner": {
+            "value": "101 Mettlers La",
+            "source": "NJOGIS Catastro MOD-IV",
+            "rank": 100
+          },
+          "alternative": {
+            "value": "101 Mettlers Rd",
+            "source": "US Census",
+            "rank": 86
+          }
+        },
+        {
+          "field": "name",
+          "winner": {
+            "value": "Central Jersey College Prep Charter School",
+            "source": "Overpass POIs",
+            "rank": 60
+          },
+          "alternative": {
+            "value": "Courtyard",
+            "source": "Photon",
+            "rank": 50
+          }
+        }
+      ],
       "licenseMatrix": [
         {
           "source": "Nominatim",
@@ -81450,8 +81523,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796352056,
-          "fetchedAtIso": "2026-12-04T02:40:56Z"
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
         },
         {
           "source": "Overpass POIs",
@@ -81459,143 +81532,734 @@
           "attribution": "\u00a9 OpenStreetMap / Overpass",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796352056,
-          "fetchedAtIso": "2026-12-04T02:40:56Z"
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "Wikimedia / Web Fotos",
+          "license": "CC BY-SA / Public Ref",
+          "attribution": "Wikimedia Commons",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "Wikidata",
+          "license": "CC0 1.0 Public Domain",
+          "attribution": "Wikidata",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "Wikipedia",
+          "license": "CC BY-SA 4.0",
+          "attribution": "Wikipedia",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
+        },
+        {
+          "source": "Web Oficial JSON-LD",
+          "license": "Public Web B2B Facts",
+          "attribution": "Sitio Web Corporativo",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796417943,
+          "fetchedAtIso": "2026-12-04T20:59:03Z"
         }
       ],
       "contactVerification": {
-        "tier": "unverified",
-        "scorePct": 0,
-        "badgeLabel": "\u26aa Sin verificar",
+        "tier": "verified",
+        "scorePct": 65,
+        "badgeLabel": "\u2705 Verificado (2+ fuentes / Dominio+MX)",
+        "multiTenantNeedsReview": false,
+        "websiteSuspiciousDomain": false,
+        "websiteScope": "exact",
+        "primaryTenant": "Central Jersey College Prep Charter School",
+        "tenants": [
+          "Central Jersey College Prep Charter School"
+        ],
+        "independentSourcesCount": 6,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS",
+          "WEB_OFICIAL",
+          "WIKIDATA",
+          "Wikimedia / Web Fotos",
+          "Wikipedia"
+        ],
+        "phoneSources": [
+          "WEB_OFICIAL"
+        ],
+        "emailSources": [
+          "WEB_OFICIAL"
+        ],
+        "ownerSources": [
+          "WEB_OFICIAL"
+        ],
+        "websiteSources": [
+          "OSM"
+        ],
+        "emailDomainMatch": true,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": true,
+        "mxVerified": true,
         "needsHumanReview": false,
-        "warnings": []
+        "llmOnlyFields": [],
+        "warnings": [
+          "Correo gen\u00e9rico de buz\u00f3n (info@): marcado como suggested, sin verificaci\u00f3n nominal"
+        ]
       },
       "fieldProvenance": {
-        "pamsPin": {
-          "value": "1808_511_1.02",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
-          "status": "suggested",
-          "attempts": [
-            {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "ok",
-              "at": "2026-12-04T02:48:29Z"
-            }
-          ]
-        },
         "address": {
-          "value": "Coordenadas 40.51384, -74.56631",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
-          "status": "suggested",
+          "value": "101 Mettlers La",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
               "reason": "ok",
-              "at": "2026-12-04T02:48:29Z"
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
             }
-          ]
+          ],
+          "fieldConfidence": 100
         },
-        "phone": {
-          "value": "Pendiente de escaneo",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
+        "name": {
+          "value": "Central Jersey College Prep Charter School",
+          "source": "Overpass POIs",
+          "url": "https://overpass-api.de/api/interpreter",
+          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 60,
+          "rank": 60,
           "status": "suggested",
+          "allSources": [
+            "Overpass POIs"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "ok",
-              "at": "2026-12-04T02:48:29Z"
+              "source": "Overpass POIs",
+              "url": "https://overpass-api.de/api/interpreter",
+              "reason": "valor_base",
+              "at": "2026-12-04T20:59:28Z"
             }
-          ]
-        },
-        "email": {
-          "value": "Pendiente de escaneo",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
-          "status": "suggested",
-          "attempts": [
-            {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "ok",
-              "at": "2026-12-04T02:48:29Z"
-            }
-          ]
+          ],
+          "fieldConfidence": 60
         },
         "website": {
-          "value": "",
-          "source": "",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 0,
-          "rank": 0,
-          "status": "not_found_after_sources",
+          "value": "https://cjcollegeprep.org/",
+          "source": "Nominatim",
+          "url": "https://cjcollegeprep.org/",
+          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "license": "ODbL 1.0",
+          "authorityRank": 58,
+          "rank": 58,
+          "status": "suggested",
+          "allSources": [
+            "Nominatim"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-12-04T02:48:29Z"
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
             }
-          ]
+          ],
+          "fieldConfidence": 58
         },
-        "ownerName": {
-          "value": "",
-          "source": "",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 0,
-          "rank": 0,
-          "status": "not_found_after_sources",
+        "pamsPin": {
+          "value": "1808_511_1.02",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-12-04T02:48:29Z"
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
             }
-          ]
+          ],
+          "fieldConfidence": 100
         },
         "operator": {
-          "value": "",
-          "source": "",
-          "url": "",
-          "fetchedAtIso": "2026-12-04T02:48:29Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 0,
-          "rank": 0,
-          "status": "not_found_after_sources",
+          "value": "Central Jersey College Prep Charter School",
+          "source": "Web Oficial JSON-LD",
+          "url": "https://schema.org/LocalBusiness",
+          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 76,
+          "rank": 76,
+          "status": "verified",
+          "allSources": [
+            "Wikipedia",
+            "Web Oficial JSON-LD"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-12-04T02:48:29Z"
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
             }
-          ]
+          ],
+          "fieldConfidence": 89
+        },
+        "email": {
+          "value": "info@cjcollegeprep.org",
+          "source": "Web Oficial JSON-LD",
+          "url": "https://schema.org/LocalBusiness",
+          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 76,
+          "rank": 76,
+          "status": "suggested",
+          "allSources": [
+            "Web Oficial JSON-LD"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
+            }
+          ],
+          "fieldConfidence": 76
+        },
+        "phone": {
+          "value": "+17326493954",
+          "source": "Web Oficial JSON-LD",
+          "url": "https://schema.org/LocalBusiness",
+          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 76,
+          "rank": 76,
+          "status": "suggested",
+          "allSources": [
+            "Web Oficial JSON-LD"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
+            }
+          ],
+          "fieldConfidence": 76
+        },
+        "ownerName": {
+          "value": "Dr. Namik SerCan (Chief Executive Officer)",
+          "source": "Web Oficial JSON-LD",
+          "url": "https://schema.org/LocalBusiness",
+          "fetchedAtIso": "2026-12-04T20:59:33Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 76,
+          "rank": 76,
+          "status": "suggested",
+          "allSources": [
+            "Web Oficial JSON-LD"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q18705865",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Central_Jersey_College_Prep_Charter_School",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
+            }
+          ],
+          "fieldConfidence": 76
+        },
+        "decisionMakers": {
+          "value": "4 contacto(s): Namik Sercan",
+          "source": "Wikipedia",
+          "url": "https://cjcollegeprep.org/",
+          "fetchedAtIso": "2026-12-04T20:59:28Z",
+          "license": "CC BY-SA 4.0",
+          "authorityRank": 71,
+          "rank": 71,
+          "status": "suggested",
+          "allSources": [
+            "Wikipedia"
+          ],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://cjcollegeprep.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-04T20:59:28Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "no_requerido_o_sin_key",
+              "at": "2026-12-04T20:59:28Z"
+            }
+          ],
+          "fieldConfidence": 71
         }
       },
       "outreachContacts": [],
@@ -81673,7 +82337,25 @@
           "Nominatim",
           "Overpass POIs"
         ]
-      }
+      },
+      "extraEmails": [
+        "info@cjcollegeprep.org",
+        "boardoftrustees@cjcollegeprep.org"
+      ],
+      "buildingPhotos": [
+        {
+          "url": "https://cdn.prod.website-files.com/68fd9c14474545d3dcf4ad86/690b93880090a30a6abf58a2_homesplash_CJCP.webp",
+          "title": "Central Jersey College Prep Charter School",
+          "source": "Web Oficial del Inmueble"
+        },
+        {
+          "url": "https://cdn.prod.website-files.com/68fd9c14474545d3dcf4ad86/69091330435240c9592840e8_CJCP_NewLogo_Dark2.svg",
+          "source": "Web Oficial",
+          "title": "Central Jersey College Prep Charter School"
+        }
+      ],
+      "emailProvider": "Google Workspace",
+      "canonicalAddress": "101 Mettlers Rd"
     },
     "contactVerification": {
       "tier": "unverified",
@@ -85162,7 +85844,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796410745,
+    "updatedAt": 1796417973,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
