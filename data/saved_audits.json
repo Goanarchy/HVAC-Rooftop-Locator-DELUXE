@@ -14231,12 +14231,14 @@
     ],
     "innerPolygons": [],
     "contact": {
-      "phone": "No listado p\u00fablicamente",
-      "altPhone": "N/D",
-      "email": "No listado p\u00fablicamente",
+      "phone": "",
+      "altPhone": "",
+      "email": "",
       "website": "",
-      "propertyManager": "Administrador de Planta / Facilities",
+      "ownerName": "",
+      "propertyManager": "Arevon Energy, Inc.",
       "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "operator": "Arevon Energy, Inc.",
       "leasingCompany": "Arevon Energy, Inc.",
       "sources": [
         "OSM Building",
@@ -14249,7 +14251,287 @@
       ],
       "streetPhotosCount": 0,
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.539603,-74.56162",
-      "linkedinSearchUrl": "https://www.google.com/search?q=%22Arevon%20Energy%2C%20Inc.%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner"
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Arevon%20Energy%2C%20Inc.%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar (Auditor\u00eda previa)",
+        "needsHumanReview": false,
+        "multiTenantNeedsReview": false,
+        "warnings": []
+      },
+      "fieldProvenance": {
+        "pamsPin": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "address": {
+          "value": "601 Randolph Road",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "phone": {
+          "value": "No listado p\u00fablicamente",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "email": {
+          "value": "No listado p\u00fablicamente",
+          "source": "Base / Auditor\u00eda Previa",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "suggested",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "ok",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-11-27T08:03:04Z",
+          "license": "Registro hist\u00f3rico",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "attempts": [
+            {
+              "source": "Backfill Auditor\u00eda",
+              "url": "",
+              "reason": "sin_registro_previo",
+              "at": "2026-11-27T08:03:04Z"
+            }
+          ]
+        }
+      },
+      "conflictSources": [],
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795766584,
+          "fetchedAtIso": "2026-11-27T08:03:04Z"
+        },
+        {
+          "source": "Overpass POIs",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap / Overpass",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795766584,
+          "fetchedAtIso": "2026-11-27T08:03:04Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1795766584,
+          "fetchedAtIso": "2026-11-27T08:03:04Z"
+        }
+      ],
+      "parcel": {
+        "pamsPin": "1808_516.01_7.07",
+        "pclMun": "1808",
+        "munName": "Franklin Twp",
+        "block": "516.01",
+        "lot": "7.07",
+        "propLoc": "601 RANDOLPH ROAD",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "WAREHOUSE",
+        "facName": "",
+        "propUse": "951",
+        "yrBuilt": null,
+        "sqFt": null,
+        "impValue": 57000000,
+        "landValue": 57000000,
+        "netValue": 114000000,
+        "lastYrTax": 2072520,
+        "calcAcre": 70.22,
+        "deedRef": "",
+        "lastSale": "",
+        "ownerName": "",
+        "mailStreet": "227 W.MONROE ST-STE 4200",
+        "mailCityState": "CHICAGO, IL",
+        "mailZip": "60606",
+        "bbox": [
+          40.537161,
+          -74.564302,
+          40.541996,
+          -74.556401
+        ],
+        "source": "NJOGIS MOD-IV Parcelas (EP1)"
+      },
+      "decisionMakers": [],
+      "address": "601 Randolph Road",
+      "notes": "",
+      "streetSignage": [],
+      "outreachContacts": [],
+      "curatedDossier": {
+        "curatedAt": 1796372143,
+        "curatedAtIso": "2026-12-04T08:15:43Z",
+        "readinessPct": 50,
+        "noiseRemoved": 4,
+        "totalCatalogedItems": 4,
+        "categoryLights": {
+          "cadastralCorp": "green",
+          "peopleDirectory": "amber",
+          "channels": "red",
+          "occupancy": "amber",
+          "visual": "amber"
+        },
+        "cadastralCorp": {
+          "pamsPin": "1808_516.01_7.07",
+          "blockLot": "Blk 516.01 / Lot 7.07",
+          "propClass": "Industrial",
+          "zoning": "",
+          "netValue": 114000000,
+          "impValue": 57000000,
+          "landValue": 57000000,
+          "annualTax": 2072520,
+          "calcAcre": 70.22,
+          "yrBuilt": null,
+          "deedRef": "",
+          "lastSale": "",
+          "mailAddress": "",
+          "utilityProvider": "",
+          "censusTract": "",
+          "corporateRegistries": []
+        },
+        "peopleCatalog": [
+          {
+            "name": "Arevon Energy, Inc.",
+            "title": "Empresa / Real Estate / Operador",
+            "category": "Operador / Gesti\u00f3n",
+            "source": "Directorio / Web",
+            "email": "",
+            "phone": "",
+            "verified": false
+          }
+        ],
+        "channels": {
+          "phone": "",
+          "altPhone": "",
+          "email": "",
+          "website": "",
+          "websiteScope": "",
+          "emailProvider": "",
+          "registrantOrg": "",
+          "domainMatch": false,
+          "mxVerified": false,
+          "linkedinCompanyUrl": "",
+          "linkedinSearchUrl": "https://www.google.com/search?q=%22Arevon%20Energy%2C%20Inc.%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.539603,-74.56162"
+        },
+        "occupancyMedia": {
+          "primaryTenant": "",
+          "multiTenantNeedsReview": false,
+          "tenants": [
+            "Amazon Fulfillment Center TEB9",
+            "SCS Randolph 012175 Somerset, LLC"
+          ],
+          "streetSignage": [],
+          "openingHours": "",
+          "streetViewUrl": "https://www.google.com/maps?q=40.539603,-74.56162&layer=c&cbll=40.539603,-74.56162",
+          "photosCount": 0,
+          "photosCatalog": []
+        },
+        "conflicts": [],
+        "sources": [
+          "OSM Building",
+          "Overpass POIs",
+          "Nominatim"
+        ]
+      }
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -15635,12 +15917,37 @@
     ],
     "trainingMarkers": [],
     "auditStatus": "saved",
-    "updatedAt": 1796372052,
+    "updatedAt": 1796372143,
     "countConfirmed": true,
     "countConfirmedAt": 1796372052,
     "confirmedCount": 35,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": true,
+        "approvedAt": 1796372143,
+        "source": "curated_dossier",
+        "note": "Datos depurados y catalogados (4 \u00edtems \u00b7 50%)"
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.539603,-74.56162&layer=c&cbll=40.539603,-74.56162"
+    }
   },
   "osm-998943804": {
     "buildingId": "osm-998943804",
