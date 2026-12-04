@@ -97654,5 +97654,15 @@
     "confirmedCount": 42,
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 42 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+  },
+  "osm-149698031": {
+    "buildingId": "osm-149698031",
+    "name": "46 Clyde Rd",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796421332
   }
 }
