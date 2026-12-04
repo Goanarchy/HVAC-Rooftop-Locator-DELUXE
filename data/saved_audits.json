@@ -78022,5 +78022,77 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 3 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796353088
+  },
+  "osm-327353057": {
+    "buildingId": "osm-327353057",
+    "osm_id": 327353057,
+    "name": "QTS Piscataway Data Center",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.55749,
+      "lon": -74.482105
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "Pendiente de escaneo completo",
+      "email": "Pendiente de escaneo completo",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "Somerset Corridor",
+      "notes": ""
+    },
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796357142,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps?q=40.55749,-74.482105&layer=c&cbll=40.55749,-74.482105"
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "Conteo c\u00edrculos: 0 \u00b7 Evidencia: N/D \u00b7 sin fecha \u00b7 Capacidad: Sin medir (proxy)",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796357142
+    },
+    "updatedAt": 1796357144,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796357144,
+    "confirmedCount": 22,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   }
 }
