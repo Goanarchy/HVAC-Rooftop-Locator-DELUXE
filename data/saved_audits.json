@@ -54893,11 +54893,13 @@
     "innerPolygons": [],
     "contact": {
       "phone": "+17326991577",
-      "altPhone": "N/D",
+      "altPhone": "",
       "email": "pto.conackamack@gmail.com",
       "website": "https://conackamack.piscatawayschools.org/",
-      "propertyManager": "Administrador de Planta / Facilities",
+      "ownerName": "Colegio / Instituci\u00f3n",
+      "propertyManager": "Colegio / Instituci\u00f3n",
       "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
+      "operator": "Colegio / Instituci\u00f3n",
       "leasingCompany": "Colegio / Instituci\u00f3n",
       "sources": [
         "OSM Building",
@@ -55710,11 +55712,158 @@
           "fetchedAtIso": "2026-11-28T19:41:15Z"
         }
       ],
-      "ownerName": "Administrador de Planta / Facilities",
-      "operator": "Colegio / Instituci\u00f3n",
-      "decisionMakers": "",
+      "decisionMakers": [
+        {
+          "name": "Colegio / Instituci\u00f3n",
+          "title": "Titular Legal / Propietario",
+          "source": "Catastro / Registro",
+          "needsHumanReview": true
+        }
+      ],
       "address": "5205 Witherspoon Street",
-      "notes": ""
+      "notes": "",
+      "streetSignage": [],
+      "outreachContacts": [],
+      "curatedDossier": {
+        "curatedAt": 1796421537,
+        "curatedAtIso": "2026-12-04T21:58:57Z",
+        "readinessPct": 80,
+        "noiseRemoved": 0,
+        "totalCatalogedItems": 7,
+        "categoryLights": {
+          "cadastralCorp": "green",
+          "peopleDirectory": "amber",
+          "channels": "green",
+          "occupancy": "green",
+          "visual": "amber"
+        },
+        "cadastralCorp": {
+          "pamsPin": "1217_10402_1.01",
+          "blockLot": "Blk 10402 / Lot 1.01",
+          "propClass": "Exento P\u00fablico / Escolar",
+          "zoning": "ER",
+          "netValue": 20327500,
+          "impValue": 3996700,
+          "landValue": 16330800,
+          "annualTax": 0,
+          "calcAcre": 17.56,
+          "yrBuilt": 1964,
+          "deedRef": "",
+          "lastSale": "",
+          "mailAddress": "1515 STELTON RD-POB 1332 PISCATAWAY, NJ 088551332",
+          "utilityProvider": "Elec/Gas: Public Service Electric & Gas",
+          "censusTract": "",
+          "corporateRegistries": []
+        },
+        "peopleCatalog": [
+          {
+            "name": "Colegio / Instituci\u00f3n",
+            "title": "Titular Legal / Propietario",
+            "category": "Propietario Legal",
+            "source": "Catastro / Registro",
+            "email": "",
+            "phone": "",
+            "verified": false
+          }
+        ],
+        "channels": {
+          "phone": "+17326991577",
+          "altPhone": "",
+          "email": "pto.conackamack@gmail.com",
+          "website": "https://conackamack.piscatawayschools.org/",
+          "websiteScope": "",
+          "emailProvider": "Servidor Propio / MX",
+          "registrantOrg": "",
+          "domainMatch": false,
+          "mxVerified": true,
+          "linkedinCompanyUrl": "",
+          "linkedinSearchUrl": "https://www.google.com/search?q=%22Schools%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.53471,-74.477395"
+        },
+        "occupancyMedia": {
+          "primaryTenant": "Conackamack Middle School",
+          "multiTenantNeedsReview": false,
+          "tenants": [
+            "Conackamack Middle School"
+          ],
+          "streetSignage": [],
+          "openingHours": "",
+          "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.534386,-74.478395&heading=66.9&pitch=4&fov=85",
+          "photosCount": 1,
+          "photosCatalog": [
+            {
+              "url": "https://cdn.smartsites.parentsquare.com/library/common/DefaultShareImage_350x350.png",
+              "type": "Web P\u00fablica",
+              "source": "Web Oficial del Inmueble",
+              "title": "Conackamack Middle School"
+            }
+          ]
+        },
+        "ownerFacilitiesIntel": {},
+        "conflicts": [
+          {
+            "field": "address",
+            "winner": {
+              "value": "5001 Witherspoon St",
+              "source": "NJOGIS Catastro MOD-IV",
+              "rank": 100
+            },
+            "alternative": {
+              "value": "5205 Witherspoon Street",
+              "source": "OSM Building",
+              "rank": 62
+            }
+          },
+          {
+            "field": "name",
+            "winner": {
+              "value": "Schools",
+              "source": "NJOGIS Catastro MOD-IV",
+              "rank": 100
+            },
+            "alternative": {
+              "value": "Conackamack Middle School",
+              "source": "OSM Building",
+              "rank": 62
+            }
+          },
+          {
+            "field": "address",
+            "winner": {
+              "value": "5001 Witherspoon St",
+              "source": "NJOGIS Catastro MOD-IV",
+              "rank": 100
+            },
+            "alternative": {
+              "value": "5205 Witherspoon Street",
+              "source": "Photon",
+              "rank": 50
+            }
+          },
+          {
+            "field": "name",
+            "winner": {
+              "value": "Schools",
+              "source": "NJOGIS Catastro MOD-IV",
+              "rank": 100
+            },
+            "alternative": {
+              "value": "Conackamack Middle School",
+              "source": "Photon",
+              "rank": 50
+            }
+          }
+        ],
+        "sources": [
+          "OSM Building",
+          "Nominatim",
+          "Overpass POIs",
+          "NJOGIS Catastro MOD-IV",
+          "Wikimedia / Web Fotos",
+          "NJParcels Clerk/Tax",
+          "Web Oficial"
+        ]
+      }
     },
     "contactVerification": {
       "tier": "partial",
@@ -59345,7 +59494,7 @@
     "rejectedCount": 5,
     "pendingCount": 23,
     "auditStatus": "saved",
-    "updatedAt": 1796421513,
+    "updatedAt": 1796421537,
     "countConfirmed": true,
     "countConfirmedAt": 1796421497,
     "confirmedCount": 38,
@@ -59359,10 +59508,10 @@
         "note": ""
       },
       "contact": {
-        "approved": false,
-        "approvedAt": null,
-        "source": "manual",
-        "note": ""
+        "approved": true,
+        "approvedAt": 1796421537,
+        "source": "curated_dossier",
+        "note": "Datos depurados y catalogados (7 \u00edtems \u00b7 80%)"
       },
       "photos": {
         "approved": false,
