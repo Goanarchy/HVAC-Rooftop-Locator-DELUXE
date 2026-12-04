@@ -74011,5 +74011,36 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 12 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796349654
+  },
+  "area-40.51384--74.56631": {
+    "buildingId": "area-40.51384--74.56631",
+    "osm_id": null,
+    "name": "Central Jersey College Prep Charter School",
+    "address": "Coordenadas 40.51384, -74.56631",
+    "coordinates": {
+      "lat": 40.51383840863442,
+      "lon": -74.5663058012724
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796352493,
+    "confirmedCount": 41,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 41 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796352493
   }
 }
