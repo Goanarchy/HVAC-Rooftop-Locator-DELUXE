@@ -161,8 +161,8 @@
     ],
     "innerPolygons": [],
     "contact": {
-      "phone": "(732) 805-4400",
-      "altPhone": "(732) 805-4422",
+      "phone": "+17328054400",
+      "altPhone": "+17328054422",
       "email": "labfacilities@piercelifesciences.com",
       "website": "https://www.piercelifesciences-somerset.com",
       "propertyManager": "Dr. Gregory Thorne",
@@ -374,11 +374,104 @@
           "fetchedAtIso": "2026-11-27T23:08:31Z"
         }
       ],
-      "ownerName": "",
-      "operator": "",
-      "decisionMakers": "",
+      "ownerName": "Dr. Gregory Thorne",
+      "operator": "Alexandria Real Estate Equities",
+      "decisionMakers": [
+        {
+          "name": "Dr. Gregory Thorne",
+          "title": "Titular Legal / Propietario",
+          "source": "Catastro / Registro",
+          "needsHumanReview": true
+        }
+      ],
       "address": "270 Pierce St",
-      "notes": ""
+      "notes": "",
+      "streetSignage": [],
+      "outreachContacts": [],
+      "curatedDossier": {
+        "curatedAt": 1796365270,
+        "curatedAtIso": "2026-12-04T06:21:10Z",
+        "readinessPct": 90,
+        "noiseRemoved": 0,
+        "totalCatalogedItems": 8,
+        "categoryLights": {
+          "cadastralCorp": "green",
+          "peopleDirectory": "green",
+          "channels": "green",
+          "occupancy": "green",
+          "visual": "amber"
+        },
+        "cadastralCorp": {
+          "pamsPin": "1808_523.04_1.02",
+          "blockLot": "Blk 523.04 / Lot 1.02",
+          "propClass": "Industrial",
+          "zoning": "",
+          "netValue": 9400000,
+          "impValue": null,
+          "landValue": null,
+          "annualTax": null,
+          "calcAcre": 5.42,
+          "yrBuilt": null,
+          "deedRef": "",
+          "lastSale": "",
+          "mailAddress": "",
+          "utilityProvider": "",
+          "censusTract": "",
+          "corporateRegistries": []
+        },
+        "peopleCatalog": [
+          {
+            "name": "Dr. Gregory Thorne",
+            "title": "Titular Legal / Propietario",
+            "category": "Propietario Legal",
+            "source": "Catastro / Registro",
+            "email": "",
+            "phone": "",
+            "verified": false
+          },
+          {
+            "name": "Alexandria Real Estate Equities",
+            "title": "Empresa / Real Estate / Operador",
+            "category": "Operador / Gesti\u00f3n",
+            "source": "Directorio / Web",
+            "email": "",
+            "phone": "",
+            "verified": false
+          }
+        ],
+        "channels": {
+          "phone": "+17328054400",
+          "altPhone": "+17328054422",
+          "email": "labfacilities@piercelifesciences.com",
+          "website": "https://www.piercelifesciences-somerset.com",
+          "websiteScope": "",
+          "emailProvider": "",
+          "registrantOrg": "",
+          "domainMatch": false,
+          "mxVerified": false,
+          "linkedinCompanyUrl": "",
+          "linkedinSearchUrl": "https://www.google.com/search?q=%22Pierce%20Street%20Life%20Sciences%20%26%20R%26D%20Center%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.53534,-74.54124"
+        },
+        "occupancyMedia": {
+          "primaryTenant": "Belmont Drive",
+          "multiTenantNeedsReview": false,
+          "tenants": [
+            "Belmont Drive"
+          ],
+          "streetSignage": [],
+          "openingHours": "",
+          "streetViewUrl": "https://www.google.com/maps?q=40.53534,-74.54124&layer=c&cbll=40.53534,-74.54124",
+          "photosCount": 0,
+          "photosCatalog": []
+        },
+        "conflicts": [],
+        "sources": [
+          "OSM Building",
+          "Nominatim",
+          "KartaView Street"
+        ]
+      }
     },
     "contactVerification": {
       "tier": "unverified",
@@ -865,7 +958,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796239330,
+    "updatedAt": 1796365270,
     "workflowChecks": {
       "count": {
         "approved": true,
@@ -875,9 +968,9 @@
       },
       "contact": {
         "approved": true,
-        "approvedAt": 1795968805,
-        "source": "manual",
-        "note": ""
+        "approvedAt": 1796365270,
+        "source": "curated_dossier",
+        "note": "Datos depurados y catalogados (8 \u00edtems \u00b7 90%)"
       },
       "photos": {
         "approved": false,
