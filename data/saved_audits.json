@@ -53865,7 +53865,12 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1795887131
+    "updatedAt": 1796349664,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796349664,
+    "confirmedCount": 10,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 10 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "area-40.53419--74.47705": {
     "buildingId": "area-40.53419--74.47705",
