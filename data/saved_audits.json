@@ -73467,8 +73467,13 @@
       "clientSummary": "",
       "updatedAt": 1796246864
     },
-    "updatedAt": 1796246864,
-    "trainingMarkers": []
+    "updatedAt": 1796361808,
+    "trainingMarkers": [],
+    "countConfirmed": true,
+    "countConfirmedAt": 1796361808,
+    "confirmedCount": 22,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 22 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "osm-460182331": {
     "buildingId": "osm-460182331",
