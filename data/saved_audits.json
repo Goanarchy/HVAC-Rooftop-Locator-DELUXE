@@ -85162,7 +85162,7 @@
     "rejectedCount": 2,
     "pendingCount": 1,
     "auditStatus": "saved",
-    "updatedAt": 1796410362,
+    "updatedAt": 1796410745,
     "countConfirmed": true,
     "countConfirmedAt": 1796352493,
     "confirmedCount": 41,
@@ -85192,8 +85192,8 @@
     "photoEvidence": {
       "photos": [],
       "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.514205,-74.567722&heading=108.8&pitch=4&fov=85",
-      "streetViewReviewed": false,
-      "streetViewReviewedAt": null
+      "streetViewReviewed": true,
+      "streetViewReviewedAt": 1796410745
     },
     "commercialDossier": {
       "dataOrigin": "app",
