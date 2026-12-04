@@ -74077,7 +74077,13 @@
     "contact": {
       "outreachContacts": []
     },
-    "updatedAt": 1795922065
+    "updatedAt": 1796406600,
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.532970,-74.528123&heading=307.8&pitch=4&fov=85",
+      "streetViewReviewed": true,
+      "streetViewReviewedAt": 1796406600
+    }
   },
   "osm-998933836": {
     "buildingId": "osm-998933836",
