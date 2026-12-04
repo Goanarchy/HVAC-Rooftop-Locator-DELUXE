@@ -81596,5 +81596,36 @@
       "clientSummary": "",
       "updatedAt": 1796357142
     }
+  },
+  "osm-2744302": {
+    "buildingId": "osm-2744302",
+    "osm_id": 2744302,
+    "name": "Piscataway High School",
+    "address": "100 Behmer Road",
+    "coordinates": {
+      "lat": 40.546957,
+      "lon": -74.471999
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796359774,
+    "confirmedCount": 25,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 25 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796359774
   }
 }
