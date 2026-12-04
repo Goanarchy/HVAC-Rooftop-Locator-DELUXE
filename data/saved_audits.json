@@ -9215,7 +9215,12 @@
     "rejectedCount": 2,
     "pendingCount": 3,
     "auditStatus": "saved",
-    "updatedAt": 1795821083
+    "updatedAt": 1796349681,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796349681,
+    "confirmedCount": 26,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 26 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "somerset-pierce-270-test": {
     "buildingId": "somerset-pierce-270-test",
