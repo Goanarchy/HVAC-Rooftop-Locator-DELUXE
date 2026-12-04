@@ -389,8 +389,8 @@
       "streetSignage": [],
       "outreachContacts": [],
       "curatedDossier": {
-        "curatedAt": 1796365311,
-        "curatedAtIso": "2026-12-04T06:21:51Z",
+        "curatedAt": 1796365398,
+        "curatedAtIso": "2026-12-04T06:23:18Z",
         "readinessPct": 90,
         "noiseRemoved": 0,
         "totalCatalogedItems": 8,
@@ -958,7 +958,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796365373,
+    "updatedAt": 1796365398,
     "workflowChecks": {
       "count": {
         "approved": true,
@@ -967,8 +967,8 @@
         "note": ""
       },
       "contact": {
-        "approved": false,
-        "approvedAt": null,
+        "approved": true,
+        "approvedAt": 1796365398,
         "source": "curated_dossier",
         "note": "Datos depurados y catalogados (8 \u00edtems \u00b7 90%)"
       },
