@@ -74076,19 +74076,19 @@
     "confirmedUnits": [],
     "contact": {
       "outreachContacts": [],
-      "phone": "(732) 560-1200",
-      "email": "facilities@davidsoncorporatecenter.com",
-      "website": "https://www.davidsoncorporatecenter.com",
+      "phone": "",
+      "email": "",
+      "website": "",
       "ownerName": "",
-      "operator": "",
+      "operator": "Arevon Energy, Inc.",
       "decisionMakers": "",
-      "address": "300 Davidson Ave",
+      "address": "601 Randolph Road",
       "notes": ""
     },
-    "updatedAt": 1796406678,
+    "updatedAt": 1796407106,
     "photoEvidence": {
       "photos": [],
-      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.532970,-74.528123&heading=307.8&pitch=4&fov=85",
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.543184,-74.563460&heading=158.7&pitch=4&fov=85",
       "streetViewReviewed": true,
       "streetViewReviewedAt": 1796406600
     },
@@ -74106,21 +74106,21 @@
         "note": ""
       },
       "photos": {
-        "approved": true,
-        "approvedAt": 1796406678,
+        "approved": false,
+        "approvedAt": null,
         "source": "manual",
         "note": ""
       }
     },
-    "workflowStatus": "in_progress",
+    "workflowStatus": "unreviewed",
     "commercialDossier": {
       "dataOrigin": "app",
       "appNotes": "",
       "ownResearch": "",
       "clientSummary": "",
-      "updatedAt": 1796406678
+      "updatedAt": 1796407106
     },
-    "address": "300 Davidson Ave"
+    "address": "601 Randolph Road"
   },
   "osm-998933836": {
     "buildingId": "osm-998933836",
