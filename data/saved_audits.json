@@ -73933,5 +73933,36 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 14 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796341975
+  },
+  "osm-460182300": {
+    "buildingId": "osm-460182300",
+    "osm_id": 460182300,
+    "name": "Randolph Road",
+    "address": "Somerset Corridor",
+    "coordinates": {
+      "lat": 40.540588,
+      "lon": -74.55563
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {},
+    "contactVerification": {
+      "tier": "unverified",
+      "scorePct": 0,
+      "badgeLabel": "\u26aa Sin verificar",
+      "needsHumanReview": false,
+      "warnings": []
+    },
+    "conflictSources": [],
+    "licenseMatrix": [],
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796349654,
+    "confirmedCount": 12,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 12 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796349654
   }
 }
