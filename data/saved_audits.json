@@ -15635,7 +15635,12 @@
     ],
     "trainingMarkers": [],
     "auditStatus": "saved",
-    "updatedAt": 1795766584
+    "updatedAt": 1796372052,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796372052,
+    "confirmedCount": 35,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   },
   "osm-998943804": {
     "buildingId": "osm-998943804",
