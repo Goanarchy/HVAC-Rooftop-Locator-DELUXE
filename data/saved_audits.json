@@ -85762,6 +85762,93 @@
             "googleSearchUrl": "https://www.google.com/search?q=%22LANE%20BIKE%22%20%22120%20Cedar%20Grove%20La%22%20Somerset%20NJ%20phone%20email%20manager%20OR%20owner"
           }
         ]
+      },
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796513305,
+        "searchedAtIso": "2026-12-05T23:28:25Z",
+        "query": "\"Cedar Grove Centre\" Somerset NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22Cedar%20Grove%20Centre%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "amber",
+        "entityProfiles": [
+          "LOCAL_SMB"
+        ],
+        "landlordContext": {
+          "ownerName": "",
+          "mailAddress": "120 CEDAR GROVE LN SOMERSET, NJ 08873",
+          "deedRef": "Book 07553 / P\u00e1g 02739",
+          "lastSale": "$7,200,000 (1995-07-28)",
+          "pamsPin": "1808_424.10_302",
+          "rdapOrg": "",
+          "federationBrand": "",
+          "secAddressFilings": [
+            {
+              "entity": "UNITY BANCORP INC /NJ/  (UNTY)  (CIK 0000920427)",
+              "cik": "0000920427",
+              "form": "DEFA14A",
+              "fileDate": "2024-03-11",
+              "locations": [
+                "Clinton, NJ"
+              ]
+            },
+            {
+              "entity": "RITE AID CORP  (RADCQ)  (CIK 0000084129)",
+              "cik": "0000084129",
+              "form": "10-K",
+              "fileDate": "2008-04-29",
+              "locations": [
+                "Camp Hill Own, PA"
+              ]
+            },
+            {
+              "entity": "TOWN SPORTS INTERNATIONAL INC  (CIK 0001029787)",
+              "cik": "0001029787",
+              "form": "10-K405",
+              "fileDate": "2001-03-09",
+              "locations": [
+                "New York, NY"
+              ]
+            }
+          ],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {},
+          "portfolio": {}
+        },
+        "regulatorySignals": {},
+        "dnsIntel": {},
+        "contacts": [],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "Cedar Grove Centre",
+          "abstract": "",
+          "abstractSource": "",
+          "abstractUrl": "",
+          "officialWebsite": "",
+          "phone": "",
+          "phoneScope": "",
+          "altPhone": "",
+          "email": "",
+          "extraEmails": [],
+          "mxProvider": "",
+          "infobox": []
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "SEC EDGAR (Direcci\u00f3n)",
+          "OSM Building",
+          "Nominatim",
+          "Overpass POIs (Multi-Inquilino)",
+          "KartaView Street",
+          "Visi\u00f3n R\u00f3tulos Calle",
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "Wikimedia / Web Fotos",
+          "NJParcels Clerk/Tax",
+          "DuckDuckGo / Infobox",
+          "Web Oficial"
+        ]
       }
     },
     "buildingMetrics": {
@@ -89180,7 +89267,7 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796513272,
+    "updatedAt": 1796513305,
     "countConfirmed": true,
     "countConfirmedAt": 1796451642,
     "confirmedCount": 42,
