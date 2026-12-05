@@ -89299,5 +89299,15 @@
         ]
       ]
     ]
+  },
+  "osm-1185786310": {
+    "buildingId": "osm-1185786310",
+    "name": "200-202 Cottontail La",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796450453
   }
 }
