@@ -84777,7 +84777,12 @@
         "NJOGIS Catastro MOD-IV",
         "US Census",
         "Wikimedia / Web Fotos",
-        "NJParcels Clerk/Tax"
+        "NJParcels Clerk/Tax",
+        "DuckDuckGo / Infobox",
+        "Web Oficial",
+        "RDAP / DNS / Entra",
+        "FDIC BankFind (US Gov)",
+        "GLEIF LEI Registry"
       ],
       "parcel": {
         "pamsPin": "1808_424.10_302",
@@ -85589,7 +85594,175 @@
       "canonicalAddress": "120 Cedar Grove Ln",
       "decisionMakers": "",
       "address": "120 Cedar Grove La",
-      "notes": ""
+      "notes": "",
+      "multiTenantIntel": {
+        "analyzedAt": 1796513272,
+        "analyzedAtIso": "2026-12-05T23:27:52Z",
+        "buildingAddress": "120 Cedar Grove La",
+        "totalTenants": 4,
+        "resolvedWithPhone": 2,
+        "resolvedWithEmail": 2,
+        "resolvedWithManager": 0,
+        "resolvedWithWebsite": 2,
+        "statusLight": "green",
+        "sourcesUsed": [
+          "Overpass POIs",
+          "DuckDuckGo / Infobox",
+          "Web Oficial",
+          "RDAP / DNS / Entra",
+          "FDIC BankFind (US Gov)",
+          "GLEIF LEI Registry"
+        ],
+        "tenants": [
+          {
+            "name": "Starbucks",
+            "entityProfiles": [
+              "LOCAL_SMB"
+            ],
+            "statusLight": "green",
+            "completenessScore": 9,
+            "distanceM": 158.8,
+            "address": "120 Cedar Grove Lane",
+            "phone": "+17327489181",
+            "phoneScope": "local_nj",
+            "altPhone": "+12063187100",
+            "altPhoneScope": "regional_us",
+            "email": "aggrep@starbucks.com",
+            "extraEmails": [
+              "authfail@starbucks.com",
+              "investorrelations@starbucks.com",
+              "partnerships@starbucks.com",
+              "press@starbucks.com"
+            ],
+            "website": "https://www.starbucks.com/store-locator/store/15084/somerset-120-cedar-grove-lane-somerset-nj-088736462-us",
+            "mxProvider": "Servidor Propio / MX",
+            "linkedinCompanyUrl": "",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "",
+            "gaps": [
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [
+              "Overpass POIs",
+              "DuckDuckGo / Infobox",
+              "Web Oficial",
+              "RDAP / DNS / Entra"
+            ],
+            "googleSearchUrl": "https://www.google.com/search?q=%22Starbucks%22%20%22120%20Cedar%20Grove%20Lane%22%20Somerset%20NJ%20phone%20email%20manager%20OR%20owner"
+          },
+          {
+            "name": "Unity Bank",
+            "entityProfiles": [
+              "BANK_FINANCE"
+            ],
+            "statusLight": "green",
+            "completenessScore": 9,
+            "distanceM": 207.2,
+            "address": "120 Cedar Grove Lane",
+            "phone": "+17323561480",
+            "phoneScope": "local_nj",
+            "altPhone": "+19087134580",
+            "altPhoneScope": "local_nj",
+            "email": "customerservicecenter@unitybank.com",
+            "extraEmails": [
+              "michele.kavanagh@unitybank.com",
+              "roberth.junge@unitybank.com"
+            ],
+            "website": "https://unitybank.com",
+            "mxProvider": "Proofpoint Enterprise",
+            "linkedinCompanyUrl": "https://www.linkedin.com/company/unity-bank",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "FDIC: SOMERSET BRANCH \u00b7 LEI: Unity Bank",
+            "gaps": [
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [
+              "Overpass POIs",
+              "FDIC BankFind (US Gov)",
+              "GLEIF LEI Registry",
+              "Web Oficial",
+              "RDAP / DNS / Entra"
+            ],
+            "googleSearchUrl": "https://www.google.com/search?q=%22Unity%20Bank%22%20%22120%20Cedar%20Grove%20Lane%22%20Somerset%20NJ%20phone%20email%20manager%20OR%20owner"
+          },
+          {
+            "name": "Audiology Services Company Usa, Llc",
+            "entityProfiles": [
+              "OPAQUE_LLC"
+            ],
+            "statusLight": "red",
+            "completenessScore": 0,
+            "distanceM": 0,
+            "address": "120 Cedar Grove La",
+            "phone": "",
+            "phoneScope": "",
+            "altPhone": "",
+            "altPhoneScope": "",
+            "email": "",
+            "extraEmails": [],
+            "website": "",
+            "mxProvider": "",
+            "linkedinCompanyUrl": "",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "",
+            "gaps": [
+              "Sin tel\u00e9fono directo en fuentes abiertas",
+              "Sin email corporativo p\u00fablico",
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [],
+            "googleSearchUrl": "https://www.google.com/search?q=%22Audiology%20Services%20Company%20Usa%2C%20Llc%22%20%22120%20Cedar%20Grove%20La%22%20Somerset%20NJ%20phone%20email%20manager%20OR%20owner"
+          },
+          {
+            "name": "LANE BIKE",
+            "entityProfiles": [
+              "LOCAL_SMB"
+            ],
+            "statusLight": "red",
+            "completenessScore": 0,
+            "distanceM": null,
+            "address": "120 Cedar Grove La",
+            "phone": "",
+            "phoneScope": "",
+            "altPhone": "",
+            "altPhoneScope": "",
+            "email": "",
+            "extraEmails": [],
+            "website": "",
+            "mxProvider": "",
+            "linkedinCompanyUrl": "",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "",
+            "gaps": [
+              "Sin tel\u00e9fono directo en fuentes abiertas",
+              "Sin email corporativo p\u00fablico",
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [],
+            "googleSearchUrl": "https://www.google.com/search?q=%22LANE%20BIKE%22%20%22120%20Cedar%20Grove%20La%22%20Somerset%20NJ%20phone%20email%20manager%20OR%20owner"
+          }
+        ]
+      }
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -89007,7 +89180,7 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796451648,
+    "updatedAt": 1796513272,
     "countConfirmed": true,
     "countConfirmedAt": 1796451642,
     "confirmedCount": 42,
