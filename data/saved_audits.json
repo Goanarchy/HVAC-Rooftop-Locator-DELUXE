@@ -84270,60 +84270,6 @@
           40.520969,
           -74.52179
         ]
-      ],
-      [
-        [
-          40.522861,
-          -74.519941
-        ],
-        [
-          40.522609,
-          -74.520199
-        ],
-        [
-          40.522484,
-          -74.519989
-        ],
-        [
-          40.522425,
-          -74.519997
-        ],
-        [
-          40.522363,
-          -74.520242
-        ],
-        [
-          40.521655,
-          -74.521057
-        ],
-        [
-          40.521484,
-          -74.5208
-        ],
-        [
-          40.522139,
-          -74.520046
-        ],
-        [
-          40.522289,
-          -74.519497
-        ],
-        [
-          40.522369,
-          -74.519415
-        ],
-        [
-          40.522407,
-          -74.519478
-        ],
-        [
-          40.522519,
-          -74.519363
-        ],
-        [
-          40.522861,
-          -74.519941
-        ]
       ]
     ],
     "innerPolygons": [],
@@ -85155,7 +85101,10 @@
           "fetchedAtIso": "2026-12-04T21:16:02Z"
         }
       ],
-      "canonicalAddress": "120 Cedar Grove Ln"
+      "canonicalAddress": "120 Cedar Grove Ln",
+      "decisionMakers": "",
+      "address": "120 Cedar Grove La",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -88573,12 +88522,46 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796451632,
-    "countConfirmed": false,
-    "countConfirmedAt": null,
-    "confirmedCount": null,
-    "countEvidence": null,
-    "countNote": null
+    "updatedAt": 1796451648,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796451642,
+    "confirmedCount": 42,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 42 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796451648,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.522791,-74.520662&heading=131.5&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796451648
+    }
   },
   "osm-149698031": {
     "buildingId": "osm-149698031",
