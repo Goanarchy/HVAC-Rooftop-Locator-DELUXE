@@ -16595,21 +16595,26 @@
       "phone": "No listado p\u00fablicamente",
       "altPhone": "N/D",
       "email": "No listado p\u00fablicamente",
-      "website": "",
+      "website": "https://new.mta.info/map/5366",
       "ownerName": "FedEx Corporation",
       "propertyManager": "FedEx Corporation",
       "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
-      "operator": "Inmueble Comercial",
-      "leasingCompany": "Inmueble Comercial",
+      "operator": "Kingsbridge Road",
+      "leasingCompany": "Kingsbridge Road",
       "sources": [
         "OSM Building",
-        "Overpass POIs",
         "Nominatim",
+        "Overpass POIs",
         "KartaView Street",
-        "Visi\u00f3n R\u00f3tulos Calle"
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "Wikidata",
+        "Wikipedia",
+        "NJParcels Clerk/Tax",
+        "Web Oficial",
+        "SEC EDGAR (Direcci\u00f3n)"
       ],
       "tenants": [
-        "FedEx",
         "Kingsbridge Road"
       ],
       "streetSignage": [
@@ -16622,142 +16627,663 @@
       "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.548144,-74.492657",
       "linkedinSearchUrl": "https://www.google.com/search?q=%22Kingsbridge%20Road%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
       "contactVerification": {
-        "tier": "unverified",
-        "scorePct": 0,
-        "badgeLabel": "\u26aa Sin verificar (Auditor\u00eda previa)",
-        "needsHumanReview": false,
+        "tier": "partial",
+        "scorePct": 27,
+        "badgeLabel": "\ud83d\udfe1 1 Fuente (Verificar)",
         "multiTenantNeedsReview": false,
-        "warnings": []
+        "websiteSuspiciousDomain": true,
+        "websiteScope": "exact",
+        "primaryTenant": "Kingsbridge Road",
+        "tenants": [
+          "Kingsbridge Road"
+        ],
+        "independentSourcesCount": 5,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS",
+          "WEB_OFICIAL",
+          "WIKIDATA",
+          "Wikipedia"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [],
+        "websiteSources": [
+          "Wikipedia"
+        ],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": true,
+        "needsHumanReview": false,
+        "llmOnlyFields": [],
+        "warnings": [
+          "Dominio web sospechoso (new.mta.info) frente a nombre 'Kingsbridge Road'"
+        ]
       },
       "fieldProvenance": {
-        "pamsPin": {
-          "value": "",
-          "source": "",
-          "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 0,
-          "rank": 0,
-          "status": "not_found_after_sources",
-          "attempts": [
-            {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-11-27T18:04:57Z"
-            }
-          ]
-        },
         "address": {
-          "value": "164 Kingsbridge Road",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
-          "status": "suggested",
+          "value": "80 Kingsbridge Rd",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "NJOGIS Catastro MOD-IV",
+            "US Census"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2257710",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Kingsbridge_Road_station_%28IRT_Jerome_Avenue_Line%29",
               "reason": "ok",
-              "at": "2026-11-27T18:04:57Z"
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 100
         },
-        "phone": {
-          "value": "No listado p\u00fablicamente",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
+        "name": {
+          "value": "Kingsbridge Road",
+          "source": "OSM Building",
+          "url": "https://www.openstreetmap.org/",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 62,
+          "rank": 62,
           "status": "suggested",
+          "allSources": [
+            "OSM Building"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "ok",
-              "at": "2026-11-27T18:04:57Z"
+              "source": "OSM Building",
+              "url": "https://www.openstreetmap.org/",
+              "reason": "valor_base",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 62
         },
-        "email": {
-          "value": "No listado p\u00fablicamente",
-          "source": "Base / Auditor\u00eda Previa",
-          "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
-          "authorityRank": 40,
-          "rank": 40,
-          "status": "suggested",
+        "pamsPin": {
+          "value": "1217_6702_8.01",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2257710",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Kingsbridge_Road_station_%28IRT_Jerome_Avenue_Line%29",
               "reason": "ok",
-              "at": "2026-11-27T18:04:57Z"
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 100
         },
         "website": {
+          "value": "https://new.mta.info/map/5366",
+          "source": "Wikipedia",
+          "url": "https://new.mta.info/map/5366",
+          "fetchedAtIso": "2026-12-05T06:13:37Z",
+          "license": "CC BY-SA 4.0",
+          "authorityRank": 71,
+          "rank": 71,
+          "status": "needs_review",
+          "allSources": [
+            "Wikipedia"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2257710",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
+            }
+          ],
+          "fieldConfidence": 71
+        },
+        "operator": {
+          "value": "Kingsbridge Road",
+          "source": "Wikipedia",
+          "url": "https://en.wikipedia.org/",
+          "fetchedAtIso": "2026-12-05T06:13:37Z",
+          "license": "CC BY-SA 4.0",
+          "authorityRank": 71,
+          "rank": 71,
+          "status": "suggested",
+          "allSources": [
+            "Wikipedia"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q2257710",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
+            }
+          ],
+          "fieldConfidence": 71
+        },
+        "phone": {
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "",
           "authorityRank": 0,
           "rank": 0,
           "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-11-27T18:04:57Z"
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 0
+        },
+        "email": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
+            }
+          ],
+          "fieldConfidence": 0
         },
         "ownerName": {
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "",
           "authorityRank": 0,
           "rank": 0,
           "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-11-27T18:04:57Z"
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 0
         },
-        "operator": {
+        "decisionMakers": {
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-11-27T18:04:57Z",
-          "license": "Registro hist\u00f3rico",
+          "fetchedAtIso": "2026-12-05T06:13:35Z",
+          "license": "",
           "authorityRank": 0,
           "rank": 0,
           "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
           "attempts": [
             {
-              "source": "Backfill Auditor\u00eda",
-              "url": "",
-              "reason": "sin_registro_previo",
-              "at": "2026-11-27T18:04:57Z"
+              "source": "Web Oficial",
+              "url": "https://new.mta.info/map/5366",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:13:35Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:13:35Z"
             }
-          ]
+          ],
+          "fieldConfidence": 0
         }
       },
-      "conflictSources": [],
+      "conflictSources": [
+        {
+          "field": "address",
+          "winner": {
+            "value": "80 Kingsbridge Rd",
+            "source": "NJOGIS Catastro MOD-IV",
+            "rank": 100
+          },
+          "alternative": {
+            "value": "Centennial Avenue",
+            "source": "Photon",
+            "rank": 50
+          }
+        },
+        {
+          "field": "name",
+          "winner": {
+            "value": "Kingsbridge Road",
+            "source": "OSM Building",
+            "rank": 62
+          },
+          "alternative": {
+            "value": "Optimum",
+            "source": "Photon",
+            "rank": 50
+          }
+        },
+        {
+          "field": "website",
+          "winner": {
+            "value": "https://new.mta.info/map/5366",
+            "source": "Wikipedia (Revisar inquilino)",
+            "rank": 71
+          },
+          "alternative": {
+            "value": "No coincide con 'Kingsbridge Road'",
+            "source": "Gate Nombre/Dominio",
+            "rank": 75
+          }
+        }
+      ],
       "licenseMatrix": [
         {
           "source": "OSM Building",
@@ -16765,17 +17291,8 @@
           "attribution": "\u00a9 OpenStreetMap contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1795802697,
-          "fetchedAtIso": "2026-11-27T18:04:57Z"
-        },
-        {
-          "source": "Overpass POIs",
-          "license": "ODbL 1.0 (Share-Alike)",
-          "attribution": "\u00a9 OpenStreetMap / Overpass",
-          "commercialOk": true,
-          "requiresAttribution": true,
-          "fetchedAt": 1795802697,
-          "fetchedAtIso": "2026-11-27T18:04:57Z"
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
         },
         {
           "source": "Nominatim",
@@ -16783,8 +17300,17 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1795802697,
-          "fetchedAtIso": "2026-11-27T18:04:57Z"
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "Overpass POIs",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap / Overpass",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
         },
         {
           "source": "KartaView Street",
@@ -16792,55 +17318,213 @@
           "attribution": "KartaView Contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1795802697,
-          "fetchedAtIso": "2026-11-27T18:04:57Z"
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
         },
         {
-          "source": "Visi\u00f3n R\u00f3tulos Calle",
-          "license": "Fuente P\u00fablica / Web Ref.",
-          "attribution": "Visi\u00f3n R\u00f3tulos Calle",
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1795802697,
-          "fetchedAtIso": "2026-11-27T18:04:57Z"
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "Wikidata",
+          "license": "CC0 1.0 Public Domain",
+          "attribution": "Wikidata",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "Wikipedia",
+          "license": "CC BY-SA 4.0",
+          "attribution": "Wikipedia",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "Web Oficial",
+          "license": "Public Web B2B Facts",
+          "attribution": "Sitio Web Corporativo",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
+        },
+        {
+          "source": "SEC EDGAR (Direcci\u00f3n)",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "SEC EDGAR (Direcci\u00f3n)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451199,
+          "fetchedAtIso": "2026-12-05T06:13:19Z"
         }
       ],
       "parcel": {
         "pamsPin": "1217_6702_8.01",
         "pclMun": "1217",
-        "munName": "Piscataway Twp",
         "block": "6702",
         "lot": "8.01",
+        "munName": "Piscataway Twp",
         "propLoc": "80 KINGSBRIDGE RD",
         "propClass": "4B",
         "propClassLabel": "Industrial",
         "bldgDesc": "RETRO FITNESS",
         "facName": "",
-        "propUse": "560",
-        "yrBuilt": 1976,
-        "sqFt": null,
+        "netValue": 5450000,
         "impValue": 450000,
         "landValue": 5000000,
-        "netValue": 5450000,
         "lastYrTax": 104895.2,
         "calcAcre": 5,
+        "yrBuilt": 1976,
+        "sqFt": null,
         "deedRef": "Book 17297 / P\u00e1g 00639",
-        "lastSale": "",
-        "ownerName": "",
-        "mailStreet": "1125 OCEAN AVE % HADASSAH",
-        "mailCityState": "LAKEWOOD, NJ",
-        "mailZip": "08701",
-        "bbox": [
-          40.546872,
-          -74.494163,
-          40.548557,
-          -74.491736
-        ],
-        "source": "NJOGIS MOD-IV Parcelas (EP1)"
+        "lastSale": "$1 (2018-09-14)",
+        "mailAddress": "1125 OCEAN AVE % HADASSAH LAKEWOOD, NJ 08701",
+        "zoning": "LI5",
+        "annualTax": 74541,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
       },
       "decisionMakers": "",
       "address": "80 Kingsbridge Rd",
-      "notes": ""
+      "notes": "",
+      "primaryTenant": "Kingsbridge Road",
+      "multiTenantNeedsReview": false,
+      "tenantCandidates": [
+        {
+          "name": "Kingsbridge Road",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "80 Kingsbridge Rd",
+          "matchReason": "puerta/calle (80 kingsbridge road) + similitud 1.00",
+          "nameSimilarity": 1.0,
+          "distanceM": 0.0
+        }
+      ],
+      "buildingPhotos": [
+        {
+          "url": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvNi9sdGgvMTI2MTg0OV82YmM0Y18yNjY3LmpwZw",
+          "source": "KartaView Calle",
+          "title": "Kingsbridge Road"
+        }
+      ],
+      "emailProvider": "Servidor Propio / MX",
+      "canonicalAddress": "80 Kingsbridge Rd",
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796451219,
+        "searchedAtIso": "2026-12-05T06:13:39Z",
+        "query": "\"Kingsbridge Road\" Piscataway Township NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22Kingsbridge%20Road%22%20Piscataway%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "amber",
+        "landlordContext": {
+          "ownerName": "",
+          "mailAddress": "1125 OCEAN AVE % HADASSAH LAKEWOOD, NJ 08701",
+          "deedRef": "Book 17297 / P\u00e1g 00639",
+          "lastSale": "$1 (2018-09-14)",
+          "pamsPin": "1217_6702_8.01",
+          "rdapOrg": "",
+          "secAddressFilings": [
+            {
+              "entity": "UBS Commercial Mortgage Trust 2018-C13  (CIK 0001749360)",
+              "cik": "0001749360",
+              "form": "FWP",
+              "fileDate": "2018-09-11",
+              "locations": [
+                "New York, NY",
+                "New York, NY"
+              ]
+            },
+            {
+              "entity": "CITIGROUP COMMERCIAL MORTGAGE TRUST 2018-C6  (CIK 0001757925)",
+              "cik": "0001757925",
+              "form": "FWP",
+              "fileDate": "2018-11-09",
+              "locations": [
+                "New York, NY",
+                "New York, NY"
+              ]
+            },
+            {
+              "entity": "Morgan Stanley Capital I Trust 2018-L1  (CIK 0001751743)",
+              "cik": "0001751743",
+              "form": "FWP",
+              "fileDate": "2018-10-03",
+              "locations": [
+                "New York, NY",
+                "New York, NY"
+              ]
+            },
+            {
+              "entity": "Benchmark 2018-B7 Mortgage Trust  (CIK 0001757018)",
+              "cik": "0001757018",
+              "form": "FWP",
+              "fileDate": "2018-11-05",
+              "locations": [
+                "New York, NY",
+                "New York, NY"
+              ]
+            }
+          ],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {}
+        },
+        "contacts": [],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "Kingsbridge Road",
+          "abstract": "",
+          "abstractSource": "",
+          "abstractUrl": "",
+          "officialWebsite": "https://new.mta.info/map/5366",
+          "phone": "",
+          "email": "",
+          "extraEmails": [],
+          "mxProvider": "Servidor Propio / MX",
+          "infobox": []
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "SEC EDGAR (Direcci\u00f3n)",
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "Wikidata",
+          "Wikipedia",
+          "NJParcels Clerk/Tax",
+          "Web Oficial"
+        ]
+      }
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -17090,7 +17774,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796451188,
+    "updatedAt": 1796451219,
     "workflowChecks": {
       "count": {
         "approved": true,
