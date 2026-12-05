@@ -96228,5 +96228,15 @@
       "clientSummary": "",
       "updatedAt": 1796499072
     }
+  },
+  "osm-460182345": {
+    "buildingId": "osm-460182345",
+    "name": "850 Randolph Rd",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796510092
   }
 }
