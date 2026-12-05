@@ -88435,6 +88435,12 @@
     },
     "auditStatus": "in_progress",
     "_workflowOnly": true,
-    "updatedAt": 1796444638
+    "updatedAt": 1796444684,
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.537376,-74.549186&heading=0.1&pitch=4&fov=85",
+      "streetViewReviewed": true,
+      "streetViewReviewedAt": 1796444684
+    }
   }
 }
