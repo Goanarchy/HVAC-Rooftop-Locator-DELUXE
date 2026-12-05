@@ -87667,5 +87667,774 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 25 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796424116
+  },
+  "osm-998933357": {
+    "buildingId": "osm-998933357",
+    "osm_id": 998933357,
+    "name": "615 Pierce St",
+    "address": "615 Pierce St",
+    "coordinates": {
+      "lat": 40.538181,
+      "lon": -74.549184
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22615%20Pierce%20St%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.538181,-74.549184",
+      "primaryTenant": "615 Pierce St",
+      "multiTenantNeedsReview": false,
+      "tenants": [
+        "615 Pierce St"
+      ],
+      "tenantCandidates": [
+        {
+          "name": "615 Pierce St",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "615 Pierce St",
+          "matchReason": "puerta/calle (615 pierce street) + similitud 1.00",
+          "nameSimilarity": 1.0,
+          "distanceM": 0.0
+        }
+      ],
+      "parcel": {
+        "pamsPin": "1808_517.01_2.04",
+        "pclMun": "1808",
+        "block": "517.01",
+        "lot": "2.04",
+        "munName": "Franklin Twp",
+        "propLoc": "615 PIERCE ST",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "",
+        "facName": "",
+        "netValue": 11500000,
+        "impValue": 7500000,
+        "landValue": 4000000,
+        "lastYrTax": 209070,
+        "calcAcre": 9.69,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "Book 02332 / P\u00e1g 00489",
+        "lastSale": "$4,800,000 (001222)",
+        "mailAddress": "520 RT 22/BOX 6872 BRIDGEWATER NJ 08807",
+        "zoning": "M1",
+        "annualTax": 193610,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "fieldProvenance": {
+        "address": {
+          "value": "615 Pierce St",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "NJOGIS Catastro MOD-IV",
+            "US Census"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "name": {
+          "value": "615 Pierce St",
+          "source": "OSM Building",
+          "url": "https://www.openstreetmap.org/",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 62,
+          "rank": 62,
+          "status": "suggested",
+          "allSources": [
+            "OSM Building"
+          ],
+          "attempts": [
+            {
+              "source": "OSM Building",
+              "url": "https://www.openstreetmap.org/",
+              "reason": "valor_base",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 62
+        },
+        "pamsPin": {
+          "value": "1808_517.01_2.04",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "phone": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "email": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "decisionMakers": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T04:23:39Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T04:23:39Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T04:23:39Z"
+            }
+          ],
+          "fieldConfidence": 0
+        }
+      },
+      "conflictSources": [
+        {
+          "field": "name",
+          "winner": {
+            "value": "615 Pierce St",
+            "source": "OSM Building",
+            "rank": 62
+          },
+          "alternative": {
+            "value": "Pierce Street",
+            "source": "Photon",
+            "rank": 50
+          }
+        }
+      ],
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin datos de contacto",
+        "multiTenantNeedsReview": false,
+        "websiteSuspiciousDomain": false,
+        "websiteScope": "",
+        "primaryTenant": "615 Pierce St",
+        "tenants": [
+          "615 Pierce St"
+        ],
+        "independentSourcesCount": 2,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [],
+        "websiteSources": [],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": false,
+        "needsHumanReview": false,
+        "llmOnlyFields": [],
+        "warnings": []
+      },
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        },
+        {
+          "source": "Overpass POIs",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap / Overpass",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796444616,
+          "fetchedAtIso": "2026-12-05T04:23:36Z"
+        }
+      ],
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "Overpass POIs",
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "NJParcels Clerk/Tax"
+      ],
+      "canonicalAddress": "615 Pierce St",
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796444619,
+        "searchedAtIso": "2026-12-05T04:23:39Z",
+        "query": "\"615 Pierce St\" Franklin Township NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22615%20Pierce%20St%22%20Franklin%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "amber",
+        "landlordContext": {
+          "ownerName": "",
+          "mailAddress": "520 RT 22/BOX 6872 BRIDGEWATER NJ 08807",
+          "deedRef": "Book 02332 / P\u00e1g 00489",
+          "lastSale": "$4,800,000 (001222)",
+          "pamsPin": "1808_517.01_2.04",
+          "rdapOrg": "",
+          "secAddressFilings": [],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {}
+        },
+        "contacts": [],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "615 Pierce St",
+          "abstract": "",
+          "abstractSource": "",
+          "abstractUrl": "",
+          "officialWebsite": "",
+          "phone": "",
+          "email": "",
+          "extraEmails": [],
+          "mxProvider": "",
+          "infobox": []
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "NJParcels Clerk/Tax"
+        ]
+      }
+    },
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "updatedAt": 1796444619
   }
 }
