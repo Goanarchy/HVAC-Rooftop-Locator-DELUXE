@@ -92537,23 +92537,930 @@
     "confirmedUnits": [],
     "pendingUnits": [],
     "contact": {
-      "phone": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
-      "email": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
-      "website": "",
+      "phone": "+18882758747",
+      "email": "bgnexec@usgs.gov",
+      "website": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
       "ownerName": "",
-      "operator": "",
+      "operator": "Randolph Brook",
       "decisionMakers": "",
       "address": "1 Sts Drive",
       "notes": "",
       "contactVerification": {
-        "tier": "unverified",
-        "scorePct": 0,
-        "badgeLabel": "\u26aa Sin verificar",
+        "tier": "partial",
+        "scorePct": 52,
+        "badgeLabel": "\ud83d\udfe1 1-2 Fuentes (Verificar)",
+        "multiTenantNeedsReview": false,
+        "websiteSuspiciousDomain": true,
+        "websiteScope": "exact",
+        "primaryTenant": "Randolph Brook",
+        "tenants": [
+          "Randolph Brook"
+        ],
+        "independentSourcesCount": 6,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS",
+          "WEB_OFICIAL",
+          "WIKIDATA",
+          "Wikimedia / Web Fotos",
+          "Wikipedia"
+        ],
+        "phoneSources": [
+          "WEB_OFICIAL"
+        ],
+        "emailSources": [
+          "WEB_OFICIAL"
+        ],
+        "ownerSources": [],
+        "websiteSources": [
+          "Wikipedia"
+        ],
+        "emailDomainMatch": true,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": true,
         "needsHumanReview": false,
-        "warnings": []
+        "llmOnlyFields": [],
+        "warnings": [
+          "Dominio web sospechoso (geonames.usgs.gov) frente a nombre 'Randolph Brook'"
+        ]
       },
-      "conflictSources": [],
-      "licenseMatrix": []
+      "conflictSources": [
+        {
+          "field": "address",
+          "winner": {
+            "value": "501 Cottontail La",
+            "source": "NJOGIS Catastro MOD-IV",
+            "rank": 100
+          },
+          "alternative": {
+            "value": "501 Cottontail Ln",
+            "source": "US Census",
+            "rank": 86
+          }
+        },
+        {
+          "field": "website",
+          "winner": {
+            "value": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+            "source": "Wikipedia (Revisar inquilino)",
+            "rank": 71
+          },
+          "alternative": {
+            "value": "No coincide con 'Randolph Brook'",
+            "source": "Gate Nombre/Dominio",
+            "rank": 75
+          }
+        }
+      ],
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Overpass POIs",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap / Overpass",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Wikimedia / Web Fotos",
+          "license": "CC BY-SA / Public Ref",
+          "attribution": "Wikimedia Commons",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Wikidata",
+          "license": "CC0 1.0 Public Domain",
+          "attribution": "Wikidata",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Wikipedia",
+          "license": "CC BY-SA 4.0",
+          "attribution": "Wikipedia",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "Web Oficial",
+          "license": "Public Web B2B Facts",
+          "attribution": "Sitio Web Corporativo",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        },
+        {
+          "source": "DuckDuckGo / Infobox",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "DuckDuckGo / Infobox",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796461214,
+          "fetchedAtIso": "2026-12-05T09:00:14Z"
+        }
+      ],
+      "extraEmails": [
+        "bgnexec@usgs.gov"
+      ],
+      "linkedinCompanyUrl": "https://www.linkedin.com/company/usgs",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22Randolph%20Brook%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.542647,-74.548321",
+      "primaryTenant": "Randolph Brook",
+      "multiTenantNeedsReview": false,
+      "tenants": [
+        "Randolph Brook"
+      ],
+      "tenantCandidates": [
+        {
+          "name": "Randolph Brook",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "501 Cottontail La",
+          "matchReason": "puerta/calle (501 cottontail la) + similitud 1.00",
+          "nameSimilarity": 1.0,
+          "distanceM": 0.0
+        }
+      ],
+      "parcel": {
+        "pamsPin": "1808_517.01_8.07",
+        "pclMun": "1808",
+        "block": "517.01",
+        "lot": "8.07",
+        "munName": "Franklin Twp",
+        "propLoc": "501 COTTONTAIL LA",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "1S CB",
+        "facName": "",
+        "netValue": 10900000,
+        "impValue": 6900000,
+        "landValue": 4000000,
+        "lastYrTax": 198162,
+        "calcAcre": 7.48,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "Book 05398 / P\u00e1g 03403",
+        "lastSale": "",
+        "mailAddress": "ONE BRIDGE PLAZA-STE 660 FORT LEE, NJ 07024",
+        "zoning": "M1",
+        "annualTax": 181382,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "buildingPhotos": [
+        {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/c/cc/New_Jersey_War_Casualties_in_The_Courier-News_of_Bridgewater%2C_New_Jersey_on_10_October_1944.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+          "title": "New Jersey War Casualties in The Courier-News of Bridgewater, New Jers",
+          "source": "Wikimedia Commons"
+        }
+      ],
+      "fieldProvenance": {
+        "address": {
+          "value": "501 Cottontail La",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T09:00:27Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Randolph_Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "name": {
+          "value": "Randolph Brook",
+          "source": "OSM Building",
+          "url": "https://www.openstreetmap.org/",
+          "fetchedAtIso": "2026-12-05T09:00:27Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 62,
+          "rank": 62,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "Photon"
+          ],
+          "attempts": [
+            {
+              "source": "OSM Building",
+              "url": "https://www.openstreetmap.org/",
+              "reason": "valor_base",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 62
+        },
+        "pamsPin": {
+          "value": "1808_517.01_8.07",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T09:00:27Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Randolph_Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "website": {
+          "value": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+          "source": "Wikipedia",
+          "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+          "fetchedAtIso": "2026-12-05T09:00:28Z",
+          "license": "CC BY-SA 4.0",
+          "authorityRank": 71,
+          "rank": 71,
+          "status": "needs_review",
+          "allSources": [
+            "Wikipedia"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 71
+        },
+        "operator": {
+          "value": "Randolph Brook",
+          "source": "Wikipedia",
+          "url": "https://en.wikipedia.org/",
+          "fetchedAtIso": "2026-12-05T09:00:28Z",
+          "license": "CC BY-SA 4.0",
+          "authorityRank": 71,
+          "rank": 71,
+          "status": "suggested",
+          "allSources": [
+            "Wikipedia"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 71
+        },
+        "email": {
+          "value": "bgnexec@usgs.gov",
+          "source": "Web Oficial",
+          "url": "https://schema.org/WebSite",
+          "fetchedAtIso": "2026-12-05T09:00:29Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 72,
+          "rank": 72,
+          "status": "verified",
+          "allSources": [
+            "Web Oficial"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Randolph_Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 72
+        },
+        "phone": {
+          "value": "+18882758747",
+          "source": "Web Oficial",
+          "url": "https://schema.org/WebSite",
+          "fetchedAtIso": "2026-12-05T09:00:29Z",
+          "license": "Public Web B2B Facts",
+          "authorityRank": 72,
+          "rank": 72,
+          "status": "suggested",
+          "allSources": [
+            "Web Oficial"
+          ],
+          "attempts": [
+            {
+              "source": "NJOGIS Catastro MOD-IV",
+              "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+              "reason": "parcela_resuelta",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/wiki/Q7291793",
+              "reason": "wikidata_exact_p856",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/wiki/Randolph_Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 72
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T09:00:27Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "decisionMakers": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T09:00:27Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T09:00:27Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T09:00:27Z"
+            }
+          ],
+          "fieldConfidence": 0
+        }
+      },
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "Overpass POIs",
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "Wikimedia / Web Fotos",
+        "Wikidata",
+        "Wikipedia",
+        "NJParcels Clerk/Tax",
+        "Web Oficial",
+        "DuckDuckGo / Infobox"
+      ],
+      "emailProvider": "Servidor Propio / MX",
+      "canonicalAddress": "501 Cottontail Ln",
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796461229,
+        "searchedAtIso": "2026-12-05T09:00:29Z",
+        "query": "\"Randolph Brook\" Franklin Township NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22Randolph%20Brook%22%20Franklin%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "amber",
+        "landlordContext": {
+          "ownerName": "",
+          "mailAddress": "ONE BRIDGE PLAZA-STE 660 FORT LEE, NJ 07024",
+          "deedRef": "Book 05398 / P\u00e1g 03403",
+          "lastSale": "",
+          "pamsPin": "1808_517.01_8.07",
+          "rdapOrg": "",
+          "secAddressFilings": [],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {}
+        },
+        "contacts": [],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "Randolph Brook",
+          "abstract": "Randolph Brook is a tributary of the Millstone River in northern Franklin Park, New Jersey, United States.",
+          "abstractSource": "Wikipedia",
+          "abstractUrl": "https://en.wikipedia.org/wiki/Randolph_Brook",
+          "officialWebsite": "https://geonames.usgs.gov/apex/f?p=138:3:::NO::P3_FID,P3_TITLE:879612,Randolph%20Brook",
+          "phone": "+18882758747",
+          "email": "bgnexec@usgs.gov",
+          "extraEmails": [
+            "bgnexec@usgs.gov"
+          ],
+          "mxProvider": "Servidor Propio / MX",
+          "infobox": [
+            {
+              "label": "Country",
+              "value": "United States"
+            },
+            {
+              "label": "River mouth",
+              "value": "20 ft (6.1 m)"
+            },
+            {
+              "label": "Progression",
+              "value": "Millstone River, Raritan River, Atlantic Ocean"
+            },
+            {
+              "label": "River system",
+              "value": "Raritan River system"
+            }
+          ]
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "DuckDuckGo / Infobox",
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "Wikimedia / Web Fotos",
+          "Wikidata",
+          "Wikipedia",
+          "NJParcels Clerk/Tax",
+          "Web Oficial"
+        ]
+      },
+      "leasingCompany": "Randolph Brook"
     },
     "isHoldout": false,
     "auditStatus": "in_progress",
@@ -92592,6 +93499,6 @@
       "clientSummary": "",
       "updatedAt": 1796461201
     },
-    "updatedAt": 1796461201
+    "updatedAt": 1796461229
   }
 }
