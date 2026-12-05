@@ -91598,5 +91598,921 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796451336
+  },
+  "osm-344863459": {
+    "buildingId": "osm-344863459",
+    "osm_id": 344863459,
+    "name": "STS",
+    "address": "1 Sts Drive",
+    "coordinates": {
+      "lat": 40.556786,
+      "lon": -74.548712
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22STS%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.556786,-74.548712",
+      "multiTenantNeedsReview": true,
+      "tenants": [
+        "XTRA Lease",
+        "STS",
+        "1 Sts Drive"
+      ],
+      "tenantCandidates": [
+        {
+          "name": "STS",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "1 Sts Drive",
+          "matchReason": "puerta/calle (1 sts drive) + similitud 1.00",
+          "nameSimilarity": 1.0,
+          "distanceM": 0.0
+        },
+        {
+          "name": "1 Sts Drive",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "1 Sts Drive",
+          "matchReason": "puerta/calle (1 sts drive)",
+          "nameSimilarity": 0.429,
+          "distanceM": 200.1
+        }
+      ],
+      "parcel": {
+        "pamsPin": "1806_340_3",
+        "pclMun": "1806",
+        "block": "340",
+        "lot": "3",
+        "munName": "Bridgewater Twp",
+        "propLoc": "1 STS DRIVE",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "1S & 2SB",
+        "facName": "",
+        "netValue": 21137200,
+        "impValue": 19869200,
+        "landValue": 1268000,
+        "lastYrTax": 396776.1,
+        "calcAcre": 32,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "",
+        "lastSale": "",
+        "mailAddress": "358 SAW MILL RIVER ROAD MILLWOOD,    NY 10546",
+        "zoning": "AE",
+        "annualTax": 381751,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "buildingPhotos": [
+        {
+          "url": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvNi9sdGgvMTI2MTg0OV82YmM0Y18yNDg0LmpwZw",
+          "source": "KartaView Calle",
+          "title": "STS"
+        },
+        {
+          "url": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTIub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAxOS84LzEwL2x0aC8xOTM2OTg5Xzc5ZGRkXzI5MDIuanBn",
+          "source": "KartaView Calle",
+          "title": "STS"
+        }
+      ],
+      "fieldProvenance": {
+        "address": {
+          "value": "1 Sts Drive",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "name": {
+          "value": "STS",
+          "source": "OSM Building",
+          "url": "https://www.openstreetmap.org/",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 62,
+          "rank": 62,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "Photon"
+          ],
+          "attempts": [
+            {
+              "source": "OSM Building",
+              "url": "https://www.openstreetmap.org/",
+              "reason": "valor_base",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 62
+        },
+        "ownerName": {
+          "value": "XTRA Lease",
+          "source": "Visi\u00f3n R\u00f3tulos Calle",
+          "url": "https://api.kartaview.org/",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "authorityRank": 40,
+          "rank": 40,
+          "status": "needs_review",
+          "allSources": [
+            "Visi\u00f3n R\u00f3tulos Calle"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 40
+        },
+        "pamsPin": {
+          "value": "1806_340_3",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "phone": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "email": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "operator": {
+          "value": "STS",
+          "source": "Overpass POIs",
+          "url": "https://overpass-api.de/api/interpreter",
+          "fetchedAtIso": "2026-12-05T06:25:34Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 60,
+          "rank": 60,
+          "status": "needs_review",
+          "allSources": [
+            "Overpass POIs"
+          ],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 60
+        },
+        "decisionMakers": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T06:25:33Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T06:25:33Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T06:25:33Z"
+            }
+          ],
+          "fieldConfidence": 0
+        }
+      },
+      "contactVerification": {
+        "tier": "needs_review",
+        "scorePct": 12,
+        "badgeLabel": "\u26a0\ufe0f Revisar Inquilinos (3 POIs)",
+        "multiTenantNeedsReview": true,
+        "websiteSuspiciousDomain": false,
+        "websiteScope": "",
+        "primaryTenant": null,
+        "tenants": [
+          "XTRA Lease",
+          "STS",
+          "1 Sts Drive"
+        ],
+        "independentSourcesCount": 1,
+        "independentFamilies": [
+          "NJOGIS"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [
+          "STREET_OCR"
+        ],
+        "websiteSources": [],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": false,
+        "needsHumanReview": true,
+        "llmOnlyFields": [],
+        "warnings": [
+          "2+ inquilinos plausibles (XTRA Lease, STS, 1 Sts Drive): sin selecci\u00f3n autom\u00e1tica de primaryTenant"
+        ]
+      },
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "Overpass POIs (Multi-Inquilino)",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Overpass POIs (Multi-Inquilino)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "KartaView Street",
+          "license": "CC BY-SA 4.0",
+          "attribution": "KartaView Contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "Visi\u00f3n R\u00f3tulos Calle",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Visi\u00f3n R\u00f3tulos Calle",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "Wikidata",
+          "license": "CC0 1.0 Public Domain",
+          "attribution": "Wikidata",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        },
+        {
+          "source": "Web Oficial JSON-LD",
+          "license": "Public Web B2B Facts",
+          "attribution": "Sitio Web Corporativo",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796451915,
+          "fetchedAtIso": "2026-12-05T06:25:15Z"
+        }
+      ],
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "Overpass POIs (Multi-Inquilino)",
+        "KartaView Street",
+        "Visi\u00f3n R\u00f3tulos Calle",
+        "NJOGIS Catastro MOD-IV",
+        "NJParcels Clerk/Tax",
+        "Wikidata",
+        "Web Oficial JSON-LD"
+      ],
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796451935,
+        "searchedAtIso": "2026-12-05T06:25:35Z",
+        "query": "\"STS\" Bridgewater Township NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22STS%22%20Bridgewater%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "green",
+        "landlordContext": {
+          "ownerName": "XTRA Lease",
+          "mailAddress": "358 SAW MILL RIVER ROAD MILLWOOD,    NY 10546",
+          "deedRef": "",
+          "lastSale": "",
+          "pamsPin": "1806_340_3",
+          "rdapOrg": "",
+          "secAddressFilings": [],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {}
+        },
+        "contacts": [
+          {
+            "name": "XTRA Lease",
+            "title": "Titular / Propietario Legal",
+            "hvacRoleCategory": "Propietario / Junta / Titular",
+            "source": "Visi\u00f3n R\u00f3tulos Calle",
+            "email": "",
+            "phone": "",
+            "profileUrl": ""
+          }
+        ],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "STS",
+          "abstract": "",
+          "abstractSource": "",
+          "abstractUrl": "",
+          "officialWebsite": "",
+          "phone": "",
+          "email": "",
+          "extraEmails": [],
+          "mxProvider": "",
+          "infobox": []
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "NJOGIS Catastro MOD-IV",
+          "NJParcels Clerk/Tax"
+        ]
+      },
+      "multiTenantIntel": {
+        "analyzedAt": 1796451936,
+        "analyzedAtIso": "2026-12-05T06:25:36Z",
+        "buildingAddress": "1 Sts Drive",
+        "totalTenants": 2,
+        "resolvedWithPhone": 1,
+        "resolvedWithEmail": 0,
+        "resolvedWithManager": 0,
+        "resolvedWithWebsite": 1,
+        "statusLight": "amber",
+        "sourcesUsed": [
+          "Wikidata",
+          "Web Oficial JSON-LD"
+        ],
+        "tenants": [
+          {
+            "name": "XTRA Lease",
+            "statusLight": "green",
+            "completenessScore": 5,
+            "distanceM": null,
+            "address": "1 Sts Drive",
+            "phone": "+18003251453",
+            "altPhone": "",
+            "email": "",
+            "extraEmails": [],
+            "website": "https://www.xtralease.com/",
+            "mxProvider": "",
+            "linkedinCompanyUrl": "https://www.linkedin.com/company/xtra-lease-llc_11410",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "",
+            "gaps": [
+              "Sin email corporativo p\u00fablico",
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [
+              "Wikidata",
+              "Web Oficial JSON-LD"
+            ],
+            "googleSearchUrl": "https://www.google.com/search?q=%22XTRA%20Lease%22%20%221%20Sts%20Drive%22%20Bridgewater%20Township%20NJ%20phone%20email%20manager%20OR%20owner"
+          },
+          {
+            "name": "STS",
+            "statusLight": "red",
+            "completenessScore": 0,
+            "distanceM": 0.0,
+            "address": "1 Sts Drive",
+            "phone": "",
+            "altPhone": "",
+            "email": "",
+            "extraEmails": [],
+            "website": "",
+            "mxProvider": "",
+            "linkedinCompanyUrl": "",
+            "googleMapsUrl": "",
+            "openingHours": "",
+            "managerName": "",
+            "managerTitle": "",
+            "managerSource": "",
+            "contacts": [],
+            "notes": "",
+            "gaps": [
+              "Sin tel\u00e9fono directo en fuentes abiertas",
+              "Sin email corporativo p\u00fablico",
+              "Sin encargado nominado en web/registros"
+            ],
+            "sources": [],
+            "googleSearchUrl": "https://www.google.com/search?q=%22STS%22%20%221%20Sts%20Drive%22%20Bridgewater%20Township%20NJ%20phone%20email%20manager%20OR%20owner"
+          }
+        ]
+      },
+      "ownerName": "XTRA Lease",
+      "propertyManager": "XTRA Lease",
+      "operator": "STS",
+      "leasingCompany": "STS"
+    },
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "updatedAt": 1796451936
   }
 }
