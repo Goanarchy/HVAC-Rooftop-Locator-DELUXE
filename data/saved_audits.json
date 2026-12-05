@@ -11512,7 +11512,12 @@
         "Nominatim"
       ],
       "streetPhotosCount": 0,
-      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.536341,-74.547821"
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.536341,-74.547821",
+      "ownerName": "Administrador de Planta / Facilities",
+      "operator": "Inmueble Comercial",
+      "decisionMakers": "",
+      "address": "1670 Cottontail Lane",
+      "notes": ""
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -13071,12 +13076,46 @@
     ],
     "trainingMarkers": [],
     "auditStatus": "saved",
-    "updatedAt": 1796496162,
+    "updatedAt": 1796496209,
     "countConfirmed": true,
     "countConfirmedAt": 1796496162,
     "confirmedCount": 35,
     "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "countNote": "Conteo autom\u00e1tico: 35 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796496209,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.536476,-74.548715&heading=101.2&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796496209
+    }
   },
   "osm-253413490": {
     "buildingId": "osm-253413490",
