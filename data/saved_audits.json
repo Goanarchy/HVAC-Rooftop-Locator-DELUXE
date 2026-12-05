@@ -88573,12 +88573,12 @@
     "rejectedCount": 2,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796418981,
-    "countConfirmed": true,
-    "countConfirmedAt": 1796418820,
-    "confirmedCount": 42,
-    "countEvidence": "auto_circle_count",
-    "countNote": "Conteo autom\u00e1tico: 42 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
+    "updatedAt": 1796451632,
+    "countConfirmed": false,
+    "countConfirmedAt": null,
+    "confirmedCount": null,
+    "countEvidence": null,
+    "countNote": null
   },
   "osm-149698031": {
     "buildingId": "osm-149698031",
