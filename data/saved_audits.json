@@ -91605,5 +91605,15 @@
       "clientSummary": "",
       "updatedAt": 1796451147
     }
+  },
+  "osm-675229256": {
+    "buildingId": "osm-675229256",
+    "name": "95 Commerce Dr",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796451336
   }
 }
