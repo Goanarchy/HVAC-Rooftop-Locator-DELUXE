@@ -93990,35 +93990,2209 @@
     "buildingId": "osm-460182342",
     "osm_id": 460182342,
     "name": "801 Randolph Rd",
+    "badge": "Zona Industrial / Bodega",
     "address": "1670 Cottontail Lane",
     "coordinates": {
       "lat": 40.533751,
       "lon": -74.55782
     },
-    "confirmedUnits": [],
-    "pendingUnits": [],
+    "roofPolygon": [
+      [
+        40.533573,
+        -74.558457
+      ],
+      [
+        40.534466,
+        -74.558445
+      ],
+      [
+        40.534457,
+        -74.557246
+      ],
+      [
+        40.533572,
+        -74.557257
+      ],
+      [
+        40.533574,
+        -74.557534
+      ],
+      [
+        40.533513,
+        -74.557534
+      ],
+      [
+        40.533518,
+        -74.558232
+      ],
+      [
+        40.533574,
+        -74.558231
+      ],
+      [
+        40.533573,
+        -74.558457
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.533573,
+          -74.558457
+        ],
+        [
+          40.534466,
+          -74.558445
+        ],
+        [
+          40.534457,
+          -74.557246
+        ],
+        [
+          40.533572,
+          -74.557257
+        ],
+        [
+          40.533574,
+          -74.557534
+        ],
+        [
+          40.533513,
+          -74.557534
+        ],
+        [
+          40.533518,
+          -74.558232
+        ],
+        [
+          40.533574,
+          -74.558231
+        ],
+        [
+          40.533573,
+          -74.558457
+        ]
+      ],
+      [
+        [
+          40.533523,
+          -74.557491
+        ],
+        [
+          40.533529,
+          -74.558234
+        ],
+        [
+          40.533578,
+          -74.558233
+        ],
+        [
+          40.533582,
+          -74.558464
+        ],
+        [
+          40.534459,
+          -74.558437
+        ],
+        [
+          40.534438,
+          -74.557256
+        ],
+        [
+          40.533561,
+          -74.557283
+        ],
+        [
+          40.533565,
+          -74.55749
+        ],
+        [
+          40.533523,
+          -74.557491
+        ]
+      ]
+    ],
+    "innerPolygons": [],
     "contact": {
-      "phone": "No listado p\u00fablicamente",
-      "email": "No listado p\u00fablicamente",
+      "phone": "",
+      "altPhone": "",
+      "email": "",
       "website": "",
-      "ownerName": "Administrador de Planta / Facilities",
+      "ownerName": "",
+      "propertyManager": "Inmueble Comercial",
+      "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
       "operator": "Inmueble Comercial",
-      "decisionMakers": "",
-      "address": "1670 Cottontail Lane",
-      "notes": "",
+      "leasingCompany": "Inmueble Comercial",
+      "sources": [
+        "OSM Building",
+        "Nominatim",
+        "Overpass POIs",
+        "NJOGIS Catastro MOD-IV",
+        "US Census",
+        "NJParcels Clerk/Tax"
+      ],
+      "parcel": {
+        "pamsPin": "1808_516.01_6.05",
+        "pclMun": "1808",
+        "block": "516.01",
+        "lot": "6.05",
+        "munName": "Franklin Twp",
+        "propLoc": "801 RANDOLPH RD",
+        "propClass": "4B",
+        "propClassLabel": "Industrial",
+        "bldgDesc": "",
+        "facName": "",
+        "netValue": 9700000,
+        "impValue": 6700000,
+        "landValue": 3000000,
+        "lastYrTax": 176346,
+        "calcAcre": 10,
+        "yrBuilt": null,
+        "sqFt": null,
+        "deedRef": "Book 05607 / P\u00e1g 03740",
+        "lastSale": "$2,000,000 (040625)",
+        "mailAddress": "7351 ORANGEWOOD AVENUE GARDEN GROVE, CA 92841",
+        "zoning": "M1",
+        "annualTax": 197686,
+        "utilityProvider": "Elec/Gas: Public Service Electric & Gas"
+      },
+      "primaryTenant": "801 Randolph Rd",
+      "multiTenantNeedsReview": false,
+      "tenants": [
+        "801 Randolph Rd"
+      ],
+      "tenantCandidates": [
+        {
+          "name": "801 Randolph Rd",
+          "phone": "",
+          "email": "",
+          "website": "",
+          "operator": "",
+          "wikidataQid": "",
+          "openingHours": "",
+          "address": "801 Randolph Rd",
+          "matchReason": "puerta/calle (801 randolph road) + similitud 1.00",
+          "nameSimilarity": 1,
+          "distanceM": 0
+        }
+      ],
+      "streetPhotosCount": 0,
+      "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.533751,-74.55782",
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.533732,-74.556408&heading=271.0&pitch=4&fov=85",
+      "linkedinSearchUrl": "https://www.google.com/search?q=%22801%20Randolph%20Rd%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+      "ownerFacilitiesIntel": {
+        "searchedAt": 1796496242,
+        "searchedAtIso": "2026-12-05T18:44:02Z",
+        "query": "\"801 Randolph Rd\" Franklin Township NJ facilities maintenance manager OR owner",
+        "googleSearchUrl": "https://www.google.com/search?q=%22801%20Randolph%20Rd%22%20Franklin%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+        "statusLight": "amber",
+        "landlordContext": {
+          "ownerName": "",
+          "mailAddress": "7351 ORANGEWOOD AVENUE GARDEN GROVE, CA 92841",
+          "deedRef": "Book 05607 / P\u00e1g 03740",
+          "lastSale": "$2,000,000 (040625)",
+          "pamsPin": "1808_516.01_6.05",
+          "rdapOrg": "",
+          "secAddressFilings": [],
+          "secCorporate": {},
+          "gleifEntity": {},
+          "nonprofitRecord": {}
+        },
+        "contacts": [],
+        "hasExplicitFacilitiesManager": false,
+        "orgProfile": {
+          "heading": "801 Randolph Rd",
+          "abstract": "",
+          "abstractSource": "",
+          "abstractUrl": "",
+          "officialWebsite": "",
+          "phone": "",
+          "email": "",
+          "extraEmails": [],
+          "mxProvider": "",
+          "infobox": []
+        },
+        "gaps": [
+          "No se public\u00f3 cargo nominal expl\u00edcito de Facilities / Maintenance Manager en fuentes abiertas."
+        ],
+        "sourcesUsed": [
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "NJParcels Clerk/Tax"
+        ]
+      },
+      "fieldProvenance": {
+        "address": {
+          "value": "801 Randolph Rd",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "corroborated",
+          "allSources": [
+            "OSM Building",
+            "NJOGIS Catastro MOD-IV",
+            "US Census"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "name": {
+          "value": "801 Randolph Rd",
+          "source": "OSM Building",
+          "url": "https://www.openstreetmap.org/",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "authorityRank": 62,
+          "rank": 62,
+          "status": "suggested",
+          "allSources": [
+            "OSM Building"
+          ],
+          "attempts": [
+            {
+              "source": "OSM Building",
+              "url": "https://www.openstreetmap.org/",
+              "reason": "valor_base",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 62
+        },
+        "pamsPin": {
+          "value": "1808_516.01_6.05",
+          "source": "NJOGIS Catastro MOD-IV",
+          "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "NJ Open Public Data / Domain",
+          "authorityRank": 100,
+          "rank": 100,
+          "status": "verified",
+          "allSources": [
+            "NJOGIS Catastro MOD-IV"
+          ],
+          "attempts": [
+            {
+              "source": "Wikidata",
+              "url": "https://www.wikidata.org/w/api.php",
+              "reason": "sin_match_wikidata",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Wikipedia",
+              "url": "https://en.wikipedia.org/",
+              "reason": "sin_articulo_wikipedia",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 100
+        },
+        "phone": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "email": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "website": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "ownerName": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "operator": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        },
+        "decisionMakers": {
+          "value": "",
+          "source": "",
+          "url": "",
+          "fetchedAtIso": "2026-12-05T18:43:59Z",
+          "license": "",
+          "authorityRank": 0,
+          "rank": 0,
+          "status": "not_found_after_sources",
+          "lastReason": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+          "allSources": [],
+          "attempts": [
+            {
+              "source": "Web Oficial",
+              "url": "https://schema.org/WebSite",
+              "reason": "sin_website_para_scrape",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "RDAP Dominio",
+              "url": "https://rdap.org/",
+              "reason": "sin_website",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "SEC EDGAR",
+              "url": "https://efts.sec.gov/LATEST/search-index",
+              "reason": "sin_match_edgar",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "CMS NPPES (US Gov)",
+              "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
+              "reason": "sin_match_nppes",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "GLEIF LEI Registry",
+              "url": "https://api.gleif.org/api/v1/lei-records",
+              "reason": "sin_match_lei",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "ProPublica IRS 990",
+              "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
+              "reason": "sin_match_irs990",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "NJParcels Clerk/Tax",
+              "url": "https://njparcels.com/property/",
+              "reason": "ok",
+              "at": "2026-12-05T18:43:59Z"
+            },
+            {
+              "source": "Gemini Google Search",
+              "url": "https://generativelanguage.googleapis.com/",
+              "reason": "sin_resultado_o_cooldown",
+              "at": "2026-12-05T18:43:59Z"
+            }
+          ],
+          "fieldConfidence": 0
+        }
+      },
+      "conflictSources": [
+        {
+          "field": "name",
+          "winner": {
+            "value": "801 Randolph Rd",
+            "source": "OSM Building",
+            "rank": 62
+          },
+          "alternative": {
+            "value": "Summerfields Seniors",
+            "source": "Photon",
+            "rank": 50
+          }
+        }
+      ],
       "contactVerification": {
         "tier": "unverified",
         "scorePct": 0,
-        "badgeLabel": "\u26aa Sin verificar",
+        "badgeLabel": "\u26aa Sin datos de contacto",
+        "multiTenantNeedsReview": false,
+        "websiteSuspiciousDomain": false,
+        "websiteScope": "",
+        "primaryTenant": "801 Randolph Rd",
+        "tenants": [
+          "801 Randolph Rd"
+        ],
+        "independentSourcesCount": 2,
+        "independentFamilies": [
+          "NJOGIS",
+          "US_CENSUS"
+        ],
+        "phoneSources": [],
+        "emailSources": [],
+        "ownerSources": [],
+        "websiteSources": [],
+        "emailDomainMatch": false,
+        "emailIsPersonal": false,
+        "emailIsRoleBased": false,
+        "mxVerified": false,
         "needsHumanReview": false,
+        "llmOnlyFields": [],
         "warnings": []
       },
-      "conflictSources": [],
-      "licenseMatrix": []
+      "licenseMatrix": [
+        {
+          "source": "OSM Building",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap contributors",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        },
+        {
+          "source": "Nominatim",
+          "license": "ODbL 1.0",
+          "attribution": "\u00a9 OpenStreetMap Nominatim",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        },
+        {
+          "source": "Overpass POIs",
+          "license": "ODbL 1.0 (Share-Alike)",
+          "attribution": "\u00a9 OpenStreetMap / Overpass",
+          "commercialOk": true,
+          "requiresAttribution": true,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        },
+        {
+          "source": "NJOGIS Catastro MOD-IV",
+          "license": "NJ Open Public Data / Domain",
+          "attribution": "NJ Office of GIS (MOD-IV)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        },
+        {
+          "source": "US Census",
+          "license": "U.S. Public Domain",
+          "attribution": "U.S. Census Bureau",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        },
+        {
+          "source": "NJParcels Clerk/Tax",
+          "license": "NJ Tax Public Index",
+          "attribution": "NJParcels Public Index",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496234,
+          "fetchedAtIso": "2026-12-05T18:43:54Z"
+        }
+      ],
+      "decisionMakers": [],
+      "address": "1670 Cottontail Lane",
+      "notes": "",
+      "streetSignage": [],
+      "outreachContacts": [],
+      "curatedDossier": {
+        "curatedAt": 1796499093,
+        "curatedAtIso": "2026-12-05T19:31:33Z",
+        "readinessPct": 60,
+        "noiseRemoved": 4,
+        "totalCatalogedItems": 3,
+        "categoryLights": {
+          "cadastralCorp": "green",
+          "peopleDirectory": "amber",
+          "channels": "red",
+          "occupancy": "green",
+          "visual": "amber"
+        },
+        "cadastralCorp": {
+          "pamsPin": "1808_516.01_6.05",
+          "blockLot": "Blk 516.01 / Lot 6.05",
+          "propClass": "Industrial",
+          "zoning": "M1",
+          "netValue": 9700000,
+          "impValue": 6700000,
+          "landValue": 3000000,
+          "annualTax": 197686,
+          "calcAcre": 10,
+          "yrBuilt": null,
+          "deedRef": "Book 05607 / P\u00e1g 03740",
+          "lastSale": "$2,000,000 (040625)",
+          "mailAddress": "7351 ORANGEWOOD AVENUE GARDEN GROVE, CA 92841",
+          "utilityProvider": "Elec/Gas: Public Service Electric & Gas",
+          "censusTract": "",
+          "corporateRegistries": []
+        },
+        "peopleCatalog": [
+          {
+            "name": "Inmueble Comercial",
+            "title": "Empresa / Real Estate / Operador",
+            "category": "Operador / Gesti\u00f3n",
+            "source": "Directorio / Web",
+            "email": "",
+            "phone": "",
+            "verified": false
+          }
+        ],
+        "channels": {
+          "phone": "",
+          "altPhone": "",
+          "email": "",
+          "website": "",
+          "websiteScope": "",
+          "emailProvider": "",
+          "registrantOrg": "",
+          "domainMatch": false,
+          "mxVerified": false,
+          "linkedinCompanyUrl": "",
+          "linkedinSearchUrl": "https://www.google.com/search?q=%22801%20Randolph%20Rd%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
+          "googleMapsUrl": "https://www.google.com/maps/search/?api=1&query=40.533751,-74.55782"
+        },
+        "occupancyMedia": {
+          "primaryTenant": "801 Randolph Rd",
+          "multiTenantNeedsReview": false,
+          "tenants": [
+            "801 Randolph Rd"
+          ],
+          "streetSignage": [],
+          "openingHours": "",
+          "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.536476,-74.548715&heading=101.2&pitch=4&fov=85",
+          "photosCount": 0,
+          "photosCatalog": []
+        },
+        "multiTenantIntel": {},
+        "conflicts": [
+          {
+            "field": "name",
+            "winner": {
+              "value": "801 Randolph Rd",
+              "source": "OSM Building",
+              "rank": 62
+            },
+            "alternative": {
+              "value": "Summerfields Seniors",
+              "source": "Photon",
+              "rank": 50
+            }
+          }
+        ],
+        "sources": [
+          "OSM Building",
+          "Nominatim",
+          "Overpass POIs",
+          "NJOGIS Catastro MOD-IV",
+          "US Census",
+          "NJParcels Clerk/Tax"
+        ]
+      }
+    },
+    "buildingMetrics": {
+      "yearBuilt": 2002,
+      "totalSqFt": 124630,
+      "roofSqFt": 220384,
+      "roofMembrane": "Cubierta Comercial Identificada",
+      "stories": 1,
+      "roofAreaSqFt": 112008
+    },
+    "hvacSummary": {
+      "totalUnits": 13,
+      "totalTonnage": null,
+      "tonnageRange": {
+        "min": 155,
+        "max": 265
+      },
+      "capacityText": "\u2265155\u2013265 TR (13 pendientes de placa)",
+      "estimatedPipelineValue": null,
+      "annualMaintenanceContractEst": null,
+      "pendingCVScan": false,
+      "capacityMethod": "N2",
+      "capacityStatus": "estimated"
+    },
+    "imageTelemetry": {
+      "condition": "N\u00edtida HD",
+      "isOverexposed": false,
+      "isBlurry": false,
+      "isUnderexposed": false,
+      "overexpPct": 5.7,
+      "blurScore": 742.4,
+      "dynamicRange": 82,
+      "correctionApplied": false,
+      "roofMaterial": "TPO_WHITE",
+      "roofAxesDeg": [
+        1
+      ],
+      "solarDsmActive": true,
+      "roofHardNegativesFiltered": 0
+    },
+    "evidenceSnapshot": {
+      "tileSource": "Google Satellite Z20/Z21 + Multi-Fecha (Esri + NJGIN 2020 + Wayback)",
+      "tileZoom": 21,
+      "scannedAt": 1796496315,
+      "scannedAtIso": "2026-12-05T18:45:15Z",
+      "roofSource": "osm_id",
+      "roofPolygonHash": "8964386954df",
+      "roofAreaSqFt": 220384,
+      "pamsPin": "1808_516.01_6.05",
+      "parcelSource": "NJOGIS MOD-IV Parcelas (EP1)",
+      "dsmSource": null,
+      "solarDsmActive": true,
+      "imageCondition": "N\u00edtida HD",
+      "overexpPct": 5.7,
+      "blurScore": 742.4,
+      "providersVoted": {
+        "Gemini": 31,
+        "Groq": 23,
+        "SoporteZ21": 2,
+        "Moondream (Soporte)": 8,
+        "Roboflow (Soporte)": 8
+      },
+      "juryProviders": [
+        "Gemini",
+        "Groq"
+      ],
+      "doubtSupport": {
+        "enabled": true,
+        "providers": [
+          "Moondream",
+          "Roboflow"
+        ],
+        "reviewed": 12,
+        "approved": 8,
+        "rejected": 0,
+        "escalatedToCaptcha": 4
+      },
+      "licenseMatrix": [
+        {
+          "source": "Google Satellite Z20/Z21",
+          "license": "Google Maps Visual Terms (Sin redistribuci\u00f3n cruda)",
+          "attribution": "\u00a9 Google Satellite",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        },
+        {
+          "source": "Esri Wayback",
+          "license": "Esri Imagery Terms (Ref. Visual)",
+          "attribution": "Esri / NJGIN 2020",
+          "commercialOk": false,
+          "requiresAttribution": true,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        },
+        {
+          "source": "osm_id",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "osm_id",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        },
+        {
+          "source": "NJOGIS MOD-IV Parcelas (EP1)",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "NJOGIS MOD-IV Parcelas (EP1)",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        },
+        {
+          "source": "Gemini",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Gemini",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        },
+        {
+          "source": "Groq",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Groq",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796496315,
+          "fetchedAtIso": "2026-12-05T18:45:15Z"
+        }
+      ],
+      "isHoldout": false
     },
     "isHoldout": false,
-    "auditStatus": "in_progress",
-    "_workflowOnly": true,
+    "confirmedUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-01 (13.2' \u00d7 11.9', 3F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 56,
+        "capacityRangeObj": {
+          "minTons": 15,
+          "maxTons": 25,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 56,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "15\u201325 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 13.2,
+          "widthFt": 11.9,
+          "heightFt": 5.3,
+          "areaSqFt": 157.3
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~64 in)",
+        "circleRadiusFt": 9.8,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Off-White / Gris muy claro (albedo 80%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 80,
+          "metallicPct": 24,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.231,
+          "blurScore": 203,
+          "clarityOk": true,
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 80%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5343268,
+          "lon": -74.5579034
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 75,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 1,
+        "shadowVecMatch": true,
+        "mlProbPct": 74.9,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 95,
+        "_trainedCoords": {
+          "lat": 40.5343268,
+          "lon": -74.5579034
+        }
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (13.2' \u00d7 9.4', 4F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 56,
+        "capacityRangeObj": {
+          "minTons": 25,
+          "maxTons": 30,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 56,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "25\u201330 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 13.2,
+          "widthFt": 9.4,
+          "heightFt": 5.3,
+          "areaSqFt": 123.6
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~64 in)",
+        "circleRadiusFt": 8.9,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 71%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 72,
+          "metallicPct": 14.8,
+          "rustPct": 0,
+          "tarCurbPct": 0.2,
+          "crossBreakScore": 0.27,
+          "blurScore": 279.9,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 71%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5338765,
+          "lon": -74.5582938
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 94,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": true,
+        "axisAlignErr": 1,
+        "shadowVecMatch": true,
+        "mlProbPct": 71.9,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 94,
+        "_trainedCoords": {
+          "lat": 40.5338765,
+          "lon": -74.5582938
+        }
+      },
+      {
+        "id": "RTU-03",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-03 (12.1' \u00d7 7.6', 3F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 58,
+        "capacityRangeObj": {
+          "minTons": 17.5,
+          "maxTons": 20,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 58,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "17.5\u201320 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 12.1,
+          "widthFt": 7.6,
+          "heightFt": 1.9,
+          "areaSqFt": 92
+        },
+        "heightSource": "LiDAR 3D",
+        "circleRadiusFt": 7.9,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 70%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 70,
+          "metallicPct": 21.2,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.422,
+          "blurScore": 270.9,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 70%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5341252,
+          "lon": -74.5579621
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 85,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 1.9,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": 1.9,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 23.5,
+        "shadowVecMatch": false,
+        "mlProbPct": 72.6,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 96,
+        "_trainedCoords": {
+          "lat": 40.5341252,
+          "lon": -74.5579621
+        }
+      },
+      {
+        "id": "RTU-06",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-06 (21.6' \u00d7 13.7', 4F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 30,
+        "capacityRangeObj": {
+          "minTons": 17.5,
+          "maxTons": 50,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 30,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "17.5\u201350 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 21.6,
+          "widthFt": 13.7,
+          "heightFt": 6.2,
+          "areaSqFt": 295.6
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~74 in)",
+        "circleRadiusFt": 14.1,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 76%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 76,
+          "metallicPct": 8.9,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.221,
+          "blurScore": 203.8,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 76%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.534126,
+          "lon": -74.557837
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 59,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 0.1,
+        "shadowVecMatch": false,
+        "mlProbPct": 58.5,
+        "aiConsensus": "Consenso Gemini (1 IA)",
+        "aiProviders": [
+          "Gemini"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 93,
+        "_trainedCoords": {
+          "lat": 40.534126,
+          "lon": -74.557837
+        }
+      },
+      {
+        "id": "RTU-09",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-09 (19.1' \u00d7 14.6', 3F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 50,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 20,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 50,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "10\u201320 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 19.1,
+          "widthFt": 14.6,
+          "heightFt": 4.7,
+          "areaSqFt": 279.5
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 13.2,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 78%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 79,
+          "metallicPct": 24.2,
+          "rustPct": 0.6,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.171,
+          "blurScore": 234.8,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 78%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5342247,
+          "lon": -74.5576166
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 56,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.3,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 23.4,
+        "shadowVecMatch": true,
+        "mlProbPct": 54.4,
+        "aiConsensus": "Consenso 2 IAs",
+        "aiProviders": [
+          "Gemini",
+          "Groq"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 94,
+        "_trainedCoords": {
+          "lat": 40.5342247,
+          "lon": -74.5576166
+        }
+      },
+      {
+        "id": "RTU-10",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-10 (18.7' \u00d7 13.8', 5F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 30,
+        "capacityRangeObj": {
+          "minTons": 25,
+          "maxTons": 50,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 30,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "25\u201350 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 18.7,
+          "widthFt": 13.8,
+          "heightFt": 6.2,
+          "areaSqFt": 258
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~74 in)",
+        "circleRadiusFt": 12.8,
+        "fanCount": 5,
+        "fansDetectedVisually": 5,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (5 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 70%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 71,
+          "metallicPct": 6.6,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.221,
+          "blurScore": 299.4,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 70%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5339233,
+          "lon": -74.5577661
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 61,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 36.9,
+        "shadowVecMatch": true,
+        "mlProbPct": 59.4,
+        "aiConsensus": "Consenso 2 IAs",
+        "aiProviders": [
+          "Gemini",
+          "Groq"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 94,
+        "_trainedCoords": {
+          "lat": 40.5339233,
+          "lon": -74.5577661
+        }
+      },
+      {
+        "id": "RTU-11",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-11 (16.9' \u00d7 13.7', 4F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 56,
+        "capacityRangeObj": {
+          "minTons": 25,
+          "maxTons": 30,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 56,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "25\u201330 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 16.9,
+          "widthFt": 13.7,
+          "heightFt": 7.2,
+          "areaSqFt": 232.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~86 in)",
+        "circleRadiusFt": 12,
+        "fanCount": 4,
+        "fansDetectedVisually": 4,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "2x2",
+        "fanLayout": "2x2 (4 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Off-White / Gris muy claro (albedo 78%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 79,
+          "metallicPct": 15.8,
+          "rustPct": 0,
+          "tarCurbPct": 0.7,
+          "crossBreakScore": 0.032,
+          "blurScore": 246.6,
+          "clarityOk": true,
+          "surfaceFinish": "Off-White / Gris muy claro (albedo 78%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5340306,
+          "lon": -74.557673
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 68,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.1,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": false,
+        "axisAlignErr": 20.7,
+        "shadowVecMatch": true,
+        "mlProbPct": 56.7,
+        "aiConsensus": "Consenso 2 IAs",
+        "aiProviders": [
+          "Gemini",
+          "Groq"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 94,
+        "_trainedCoords": {
+          "lat": 40.5340306,
+          "lon": -74.557673
+        }
+      },
+      {
+        "id": "RTU-16",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-16 (11.1' \u00d7 9.1', 3F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 40,
+        "capacityRangeObj": {
+          "minTons": 10,
+          "maxTons": 20,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 40,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "10\u201320 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 11.1,
+          "widthFt": 9.1,
+          "heightFt": 4.7,
+          "areaSqFt": 101.2
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 7.9,
+        "fanCount": 3,
+        "fansDetectedVisually": 3,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "3x1",
+        "fanLayout": "3x1 (3 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 72%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 72,
+          "metallicPct": 29.1,
+          "rustPct": 0,
+          "tarCurbPct": 0.1,
+          "crossBreakScore": 0.515,
+          "blurScore": 452.7,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 72%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.5340249,
+          "lon": -74.5579341
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 1,
+        "rowCollinear": false,
+        "axisAlignErr": 30.1,
+        "shadowVecMatch": false,
+        "mlProbPct": 60.8,
+        "aiConsensus": "Desempate Multi-IA+Soporte",
+        "aiProviders": [
+          "Gemini",
+          "Groq",
+          "SoporteZ21"
+        ],
+        "accessoryVariant": "Gabinete Est\u00e1ndar",
+        "shadowFiltered": true,
+        "confidence": 90,
+        "_trainedCoords": {
+          "lat": 40.5340249,
+          "lon": -74.5579341
+        }
+      },
+      {
+        "id": "RTU-20",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-20 (10.4' \u00d7 6.8', 1F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 50,
+        "capacityRangeObj": {
+          "minTons": 5,
+          "maxTons": 15,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 50,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "5\u201315 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 10.4,
+          "widthFt": 6.8,
+          "heightFt": 4.7,
+          "areaSqFt": 70.4
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~56 in)",
+        "circleRadiusFt": 6.8,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 65%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 66,
+          "metallicPct": 25.6,
+          "rustPct": 0,
+          "tarCurbPct": 1.2,
+          "crossBreakScore": 0.261,
+          "blurScore": 250.7,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 65%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.533633,
+          "lon": -74.5581734
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 88,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0.2,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 16.1,
+        "shadowVecMatch": false,
+        "mlProbPct": 70.6,
+        "aiConsensus": "Consenso 2 IAs",
+        "aiProviders": [
+          "Gemini",
+          "Groq"
+        ],
+        "accessoryVariant": "Carrier/Trane Std",
+        "shadowFiltered": true,
+        "confidence": 90,
+        "_trainedCoords": {
+          "lat": 40.533633,
+          "lon": -74.5581734
+        }
+      },
+      {
+        "id": "RTU-23",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-23 (8.5' \u00d7 7.7', 1F)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N2",
+        "capacityStatus": "estimated",
+        "capacityConfidence": 66,
+        "capacityRangeObj": {
+          "minTons": 5,
+          "maxTons": 5,
+          "method": "N2",
+          "status": "estimated",
+          "confidence": 66,
+          "source": "Z21_footprint"
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "5 TR \u00b7 por huella \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": 8.5,
+          "widthFt": 7.7,
+          "heightFt": 3.4,
+          "areaSqFt": 65.5
+        },
+        "heightSource": "Cat\u00e1logo OEM est. (~41 in)",
+        "circleRadiusFt": 6.3,
+        "fanCount": 1,
+        "fansDetectedVisually": 1,
+        "fanCountSource": "Detectados en Z21",
+        "fanGridObserved": "1",
+        "fanLayout": "1 (1 vent.) \u2022 Detectados en Z21",
+        "surfaceFinish": "Gris neutro comercial / Putty (albedo 80%)",
+        "visualFeatures": {
+          "visualSampled": true,
+          "albedoPct": 80,
+          "metallicPct": 26.3,
+          "rustPct": 0,
+          "tarCurbPct": 0,
+          "crossBreakScore": 0.343,
+          "blurScore": 171.5,
+          "clarityOk": true,
+          "surfaceFinish": "Gris neutro comercial / Putty (albedo 80%)",
+          "healthTier": "TIER_1_PRISTINE"
+        },
+        "refrigerant": "Probable R-410A reciente o A2L R-454B/R-32 (confirmar en placa)",
+        "ageRangeEst": "1 - 6 a\u00f1os (est. radiom\u00e9trica)",
+        "ageYears": 4,
+        "conditionTier": "Tier 2: Confirmada Visualmente (IA Activa)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Sin oxidaci\u00f3n ni parches severos visibles desde vista a\u00e9rea Z21"
+        ],
+        "coordinates": {
+          "lat": 40.53374,
+          "lon": -74.55757
+        },
+        "estReplacementCost": null,
+        "replacementCostRange": null,
+        "annualPmValue": null,
+        "externalRefScore": 96,
+        "esriPersistence": true,
+        "solarDsmHeightFt": 0,
+        "dsmSource": "USGS 3DEP LiDAR 3D (Gratis)",
+        "lidarVerified": false,
+        "lidarHeightFt": null,
+        "multiDateScore": 0.75,
+        "rowCollinear": true,
+        "axisAlignErr": 1,
+        "shadowVecMatch": false,
+        "mlProbPct": 54.1,
+        "aiConsensus": "Consenso 2 IAs",
+        "aiProviders": [
+          "Gemini",
+          "Groq"
+        ],
+        "accessoryVariant": "Carrier/Trane Std",
+        "shadowFiltered": true,
+        "confidence": 88,
+        "_trainedCoords": {
+          "lat": 40.53374,
+          "lon": -74.55757
+        }
+      },
+      {
+        "id": "RTU-24",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-24 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-05T19:24:48.717Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.533863,
+          "lon": -74.558397
+        },
+        "_trainedCoords": {
+          "lat": 40.533863,
+          "lon": -74.558397
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      },
+      {
+        "id": "RTU-13",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-13 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-05T19:26:18.399Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.534077,
+          "lon": -74.557623
+        },
+        "_trainedCoords": {
+          "lat": 40.534077,
+          "lon": -74.557623
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      },
+      {
+        "id": "RTU-14",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-14 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-05T19:26:24.465Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.534173,
+          "lon": -74.557558
+        },
+        "_trainedCoords": {
+          "lat": 40.534173,
+          "lon": -74.557558
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      }
+    ],
+    "pendingUnits": [],
+    "trainingMarkers": [],
+    "aiHitCount": 13,
+    "manualAddedCount": 0,
+    "rejectedCount": 22,
+    "pendingCount": 0,
+    "auditStatus": "saved",
+    "updatedAt": 1796499093,
     "workflowChecks": {
       "count": {
         "approved": true,
@@ -94027,10 +96201,10 @@
         "note": ""
       },
       "contact": {
-        "approved": false,
-        "approvedAt": null,
-        "source": "manual",
-        "note": ""
+        "approved": true,
+        "approvedAt": 1796499093,
+        "source": "curated_dossier",
+        "note": "Datos depurados y catalogados (3 \u00edtems \u00b7 60%)"
       },
       "photos": {
         "approved": false,
@@ -94052,7 +96226,6 @@
       "ownResearch": "",
       "clientSummary": "",
       "updatedAt": 1796499072
-    },
-    "updatedAt": 1796499072
+    }
   }
 }
