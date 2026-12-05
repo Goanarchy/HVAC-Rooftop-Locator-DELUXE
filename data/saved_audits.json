@@ -93985,5 +93985,74 @@
       "updatedAt": 1796461201
     },
     "updatedAt": 1796461229
+  },
+  "osm-460182342": {
+    "buildingId": "osm-460182342",
+    "osm_id": 460182342,
+    "name": "801 Randolph Rd",
+    "address": "1670 Cottontail Lane",
+    "coordinates": {
+      "lat": 40.533751,
+      "lon": -74.55782
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "No listado p\u00fablicamente",
+      "email": "No listado p\u00fablicamente",
+      "website": "",
+      "ownerName": "Administrador de Planta / Facilities",
+      "operator": "Inmueble Comercial",
+      "decisionMakers": "",
+      "address": "1670 Cottontail Lane",
+      "notes": "",
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
+        "needsHumanReview": false,
+        "warnings": []
+      },
+      "conflictSources": [],
+      "licenseMatrix": []
+    },
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796499072,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.536476,-74.548715&heading=101.2&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796499072
+    },
+    "updatedAt": 1796499072
   }
 }
