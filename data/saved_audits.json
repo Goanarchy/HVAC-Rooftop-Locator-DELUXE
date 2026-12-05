@@ -87667,5 +87667,732 @@
     "countEvidence": "auto_circle_count",
     "countNote": "Conteo autom\u00e1tico: 25 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
     "updatedAt": 1796424116
+  },
+  "osm-368809688": {
+    "buildingId": "osm-368809688",
+    "osm_id": 368809688,
+    "name": "300 Davidson Ave",
+    "address": "300 Davidson Ave",
+    "coordinates": {
+      "lat": 40.528484,
+      "lon": -74.529588
+    },
+    "confirmedUnits": [
+      {
+        "id": "RTU-01",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-01 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-05T00:18:32.287Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.528894,
+          "lon": -74.5299
+        },
+        "_trainedCoords": {
+          "lat": 40.528894,
+          "lon": -74.5299
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      },
+      {
+        "id": "RTU-02",
+        "equipmentClass": "rtu_package",
+        "confirmed": true,
+        "label": "RTU-02 (C\u00edrculo Confirmado Manual)",
+        "brand": "No requerido (solo rango)",
+        "modelSeries": "Sin marca inferida",
+        "brandConfidenceStatus": "not_used",
+        "topBrandMatches": [],
+        "capacityMethod": "N4",
+        "capacityStatus": "unknown",
+        "capacityConfidence": 0,
+        "capacityRangeObj": {
+          "minTons": null,
+          "maxTons": null,
+          "estimatedTonnage": null,
+          "method": "unknown",
+          "capacityTier": "N4",
+          "status": "unknown",
+          "bracketOverlap": 0,
+          "confidence": 0,
+          "dimensionsSource": "sin_medida",
+          "measuredAtIso": "2026-12-05T00:21:13.356Z",
+          "rangeText": "Sin medir",
+          "btuRating": null,
+          "measuredFootprint": null,
+          "probableFans": null,
+          "candidateBrands": [],
+          "catalogCostRef": null,
+          "annualPmCatalogRef": null,
+          "estimatedCostRange": null,
+          "annualPmEstimate": null,
+          "lidarHeightFt": null,
+          "lidarVerified": false
+        },
+        "estimatedTonnage": null,
+        "capacityRange": "Sin medir \u00b7 pendiente de placa",
+        "dimensions": {
+          "lengthFt": null,
+          "widthFt": null,
+          "heightFt": null,
+          "areaSqFt": null
+        },
+        "heightSource": "Por medir en campo",
+        "circleRadiusFt": 6.5,
+        "fanCount": null,
+        "fansDetectedVisually": 0,
+        "fanCountSource": "Pendiente de inspecci\u00f3n",
+        "fanLayout": "Pendiente de placa",
+        "refrigerant": "Por confirmar en placa",
+        "ageRangeEst": "Por confirmar en placa",
+        "ageYears": null,
+        "conditionTier": "Confirmada Manualmente (Sin medir)",
+        "replacementUrgency": "Media",
+        "visualDefects": [
+          "Marcada manualmente sobre azotea; requiere medici\u00f3n o placa"
+        ],
+        "coordinates": {
+          "lat": 40.52843,
+          "lon": -74.529596
+        },
+        "_trainedCoords": {
+          "lat": 40.52843,
+          "lon": -74.529596
+        },
+        "estReplacementCost": null,
+        "annualPmValue": null,
+        "confidence": 0
+      }
+    ],
+    "pendingUnits": [],
+    "contact": {
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
+        "needsHumanReview": false,
+        "warnings": []
+      },
+      "conflictSources": [],
+      "licenseMatrix": []
+    },
+    "isHoldout": false,
+    "auditStatus": "count_confirmed",
+    "_countOnly": true,
+    "countConfirmed": true,
+    "countConfirmedAt": 1796430087,
+    "confirmedCount": 2,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 2 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes).",
+    "updatedAt": 1796430087,
+    "roofPolygon": [
+      [
+        40.528661,
+        -74.529465
+      ],
+      [
+        40.528638,
+        -74.529427
+      ],
+      [
+        40.52858,
+        -74.52942
+      ],
+      [
+        40.528482,
+        -74.529264
+      ],
+      [
+        40.528518,
+        -74.529228
+      ],
+      [
+        40.528418,
+        -74.529061
+      ],
+      [
+        40.528423,
+        -74.528986
+      ],
+      [
+        40.528367,
+        -74.528978
+      ],
+      [
+        40.528291,
+        -74.528852
+      ],
+      [
+        40.52826,
+        -74.528884
+      ],
+      [
+        40.528235,
+        -74.528842
+      ],
+      [
+        40.528016,
+        -74.529069
+      ],
+      [
+        40.527992,
+        -74.529029
+      ],
+      [
+        40.527961,
+        -74.529061
+      ],
+      [
+        40.527936,
+        -74.529019
+      ],
+      [
+        40.527904,
+        -74.529053
+      ],
+      [
+        40.527879,
+        -74.529012
+      ],
+      [
+        40.527849,
+        -74.529043
+      ],
+      [
+        40.527825,
+        -74.529003
+      ],
+      [
+        40.527537,
+        -74.529301
+      ],
+      [
+        40.527638,
+        -74.529467
+      ],
+      [
+        40.527631,
+        -74.529541
+      ],
+      [
+        40.527687,
+        -74.529549
+      ],
+      [
+        40.527764,
+        -74.529677
+      ],
+      [
+        40.527796,
+        -74.529645
+      ],
+      [
+        40.527821,
+        -74.529685
+      ],
+      [
+        40.528039,
+        -74.529459
+      ],
+      [
+        40.528064,
+        -74.5295
+      ],
+      [
+        40.528096,
+        -74.529468
+      ],
+      [
+        40.528119,
+        -74.529507
+      ],
+      [
+        40.52815,
+        -74.529475
+      ],
+      [
+        40.528175,
+        -74.529517
+      ],
+      [
+        40.528207,
+        -74.529484
+      ],
+      [
+        40.528233,
+        -74.529528
+      ],
+      [
+        40.528269,
+        -74.52949
+      ],
+      [
+        40.528318,
+        -74.529492
+      ],
+      [
+        40.528416,
+        -74.529654
+      ],
+      [
+        40.528381,
+        -74.52969
+      ],
+      [
+        40.528608,
+        -74.530067
+      ],
+      [
+        40.52864,
+        -74.530034
+      ],
+      [
+        40.528665,
+        -74.530075
+      ],
+      [
+        40.528695,
+        -74.530043
+      ],
+      [
+        40.52872,
+        -74.530084
+      ],
+      [
+        40.528751,
+        -74.530052
+      ],
+      [
+        40.528775,
+        -74.530092
+      ],
+      [
+        40.528807,
+        -74.53006
+      ],
+      [
+        40.528979,
+        -74.530344
+      ],
+      [
+        40.52901,
+        -74.530312
+      ],
+      [
+        40.529036,
+        -74.530354
+      ],
+      [
+        40.529133,
+        -74.530253
+      ],
+      [
+        40.529189,
+        -74.530263
+      ],
+      [
+        40.529195,
+        -74.530189
+      ],
+      [
+        40.529323,
+        -74.530056
+      ],
+      [
+        40.529097,
+        -74.529682
+      ],
+      [
+        40.529066,
+        -74.529714
+      ],
+      [
+        40.52904,
+        -74.529672
+      ],
+      [
+        40.529008,
+        -74.529706
+      ],
+      [
+        40.528982,
+        -74.529663
+      ],
+      [
+        40.528952,
+        -74.529695
+      ],
+      [
+        40.528927,
+        -74.529655
+      ],
+      [
+        40.528895,
+        -74.529687
+      ],
+      [
+        40.528748,
+        -74.529443
+      ],
+      [
+        40.528717,
+        -74.529474
+      ],
+      [
+        40.528692,
+        -74.529433
+      ],
+      [
+        40.528661,
+        -74.529465
+      ]
+    ],
+    "roofPartsPolygons": [
+      [
+        [
+          40.528661,
+          -74.529465
+        ],
+        [
+          40.528638,
+          -74.529427
+        ],
+        [
+          40.52858,
+          -74.52942
+        ],
+        [
+          40.528482,
+          -74.529264
+        ],
+        [
+          40.528518,
+          -74.529228
+        ],
+        [
+          40.528418,
+          -74.529061
+        ],
+        [
+          40.528423,
+          -74.528986
+        ],
+        [
+          40.528367,
+          -74.528978
+        ],
+        [
+          40.528291,
+          -74.528852
+        ],
+        [
+          40.52826,
+          -74.528884
+        ],
+        [
+          40.528235,
+          -74.528842
+        ],
+        [
+          40.528016,
+          -74.529069
+        ],
+        [
+          40.527992,
+          -74.529029
+        ],
+        [
+          40.527961,
+          -74.529061
+        ],
+        [
+          40.527936,
+          -74.529019
+        ],
+        [
+          40.527904,
+          -74.529053
+        ],
+        [
+          40.527879,
+          -74.529012
+        ],
+        [
+          40.527849,
+          -74.529043
+        ],
+        [
+          40.527825,
+          -74.529003
+        ],
+        [
+          40.527537,
+          -74.529301
+        ],
+        [
+          40.527638,
+          -74.529467
+        ],
+        [
+          40.527631,
+          -74.529541
+        ],
+        [
+          40.527687,
+          -74.529549
+        ],
+        [
+          40.527764,
+          -74.529677
+        ],
+        [
+          40.527796,
+          -74.529645
+        ],
+        [
+          40.527821,
+          -74.529685
+        ],
+        [
+          40.528039,
+          -74.529459
+        ],
+        [
+          40.528064,
+          -74.5295
+        ],
+        [
+          40.528096,
+          -74.529468
+        ],
+        [
+          40.528119,
+          -74.529507
+        ],
+        [
+          40.52815,
+          -74.529475
+        ],
+        [
+          40.528175,
+          -74.529517
+        ],
+        [
+          40.528207,
+          -74.529484
+        ],
+        [
+          40.528233,
+          -74.529528
+        ],
+        [
+          40.528269,
+          -74.52949
+        ],
+        [
+          40.528318,
+          -74.529492
+        ],
+        [
+          40.528416,
+          -74.529654
+        ],
+        [
+          40.528381,
+          -74.52969
+        ],
+        [
+          40.528608,
+          -74.530067
+        ],
+        [
+          40.52864,
+          -74.530034
+        ],
+        [
+          40.528665,
+          -74.530075
+        ],
+        [
+          40.528695,
+          -74.530043
+        ],
+        [
+          40.52872,
+          -74.530084
+        ],
+        [
+          40.528751,
+          -74.530052
+        ],
+        [
+          40.528775,
+          -74.530092
+        ],
+        [
+          40.528807,
+          -74.53006
+        ],
+        [
+          40.528979,
+          -74.530344
+        ],
+        [
+          40.52901,
+          -74.530312
+        ],
+        [
+          40.529036,
+          -74.530354
+        ],
+        [
+          40.529133,
+          -74.530253
+        ],
+        [
+          40.529189,
+          -74.530263
+        ],
+        [
+          40.529195,
+          -74.530189
+        ],
+        [
+          40.529323,
+          -74.530056
+        ],
+        [
+          40.529097,
+          -74.529682
+        ],
+        [
+          40.529066,
+          -74.529714
+        ],
+        [
+          40.52904,
+          -74.529672
+        ],
+        [
+          40.529008,
+          -74.529706
+        ],
+        [
+          40.528982,
+          -74.529663
+        ],
+        [
+          40.528952,
+          -74.529695
+        ],
+        [
+          40.528927,
+          -74.529655
+        ],
+        [
+          40.528895,
+          -74.529687
+        ],
+        [
+          40.528748,
+          -74.529443
+        ],
+        [
+          40.528717,
+          -74.529474
+        ],
+        [
+          40.528692,
+          -74.529433
+        ],
+        [
+          40.528661,
+          -74.529465
+        ]
+      ],
+      [
+        [
+          40.528008,
+          -74.530831
+        ],
+        [
+          40.528101,
+          -74.530743
+        ],
+        [
+          40.528088,
+          -74.530595
+        ],
+        [
+          40.527984,
+          -74.530532
+        ],
+        [
+          40.527893,
+          -74.53062
+        ],
+        [
+          40.527905,
+          -74.530768
+        ],
+        [
+          40.528008,
+          -74.530831
+        ]
+      ]
+    ]
   }
 }
