@@ -92514,5 +92514,15 @@
     "auditStatus": "in_progress",
     "_workflowOnly": true,
     "updatedAt": 1796451936
+  },
+  "osm-542485086": {
+    "buildingId": "osm-542485086",
+    "name": "60 School House Rd",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796460423
   }
 }
