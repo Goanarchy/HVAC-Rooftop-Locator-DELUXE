@@ -92524,5 +92524,74 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796460423
+  },
+  "osm-742843268": {
+    "buildingId": "osm-742843268",
+    "osm_id": 742843268,
+    "name": "Randolph Brook",
+    "address": "1 Sts Drive",
+    "coordinates": {
+      "lat": 40.542647,
+      "lon": -74.548321
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "email": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "website": "",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "1 Sts Drive",
+      "notes": "",
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
+        "needsHumanReview": false,
+        "warnings": []
+      },
+      "conflictSources": [],
+      "licenseMatrix": []
+    },
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796461201,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.559612,-74.549331&heading=170.6&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796461201
+    },
+    "updatedAt": 1796461201
   }
 }
