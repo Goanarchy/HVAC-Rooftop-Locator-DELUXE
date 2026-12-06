@@ -100860,13 +100860,14 @@
       "ownerName": "",
       "propertyManager": "Administrador de Planta / Facilities",
       "decisionMakerTitle": "Director de Operaciones & Mantenimiento",
-      "operator": "",
+      "operator": "Jersey Cyclone Brewing Company",
       "leasingCompany": "Jersey Cyclone Brewing Company",
       "sources": [
         "OSM Building",
         "Nominatim",
         "Overpass POIs",
         "Mapillary Street",
+        "Visi\u00f3n R\u00f3tulos Calle",
         "NJOGIS Catastro MOD-IV",
         "US Census",
         "Wikimedia / Web Fotos",
@@ -100874,8 +100875,7 @@
         "NJ Construction Permits (data.nj.gov)",
         "NJParcels Clerk/Tax",
         "Web Oficial",
-        "RDAP / DNS / Entra",
-        "Tavily / Exa Search"
+        "RDAP / DNS / Entra"
       ],
       "parcel": {
         "pamsPin": "1808_468.10_7",
@@ -101008,8 +101008,8 @@
           "openingHours": "",
           "address": "14 Worlds Fair Dr",
           "matchReason": "puerta/calle (14 worlds fair drive) + similitud 1.00",
-          "nameSimilarity": 1,
-          "distanceM": 0
+          "nameSimilarity": 1.0,
+          "distanceM": 0.0
         }
       ],
       "streetPhotosCount": 3,
@@ -101023,8 +101023,8 @@
       "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.534849,-74.513472&heading=316.9&pitch=4&fov=85",
       "linkedinSearchUrl": "https://www.google.com/search?q=%22Jersey%20Cyclone%20Brewing%20Company%22%20Somerset%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
       "ownerFacilitiesIntel": {
-        "searchedAt": 1796539927,
-        "searchedAtIso": "2026-12-06T06:52:07Z",
+        "searchedAt": 1796540149,
+        "searchedAtIso": "2026-12-06T06:55:49Z",
         "query": "\"Jersey Cyclone Brewing Company\" Franklin Township NJ facilities maintenance manager OR owner",
         "googleSearchUrl": "https://www.google.com/search?q=%22Jersey%20Cyclone%20Brewing%20Company%22%20Franklin%20Township%20NJ%20facilities%20maintenance%20manager%20OR%20owner",
         "statusLight": "amber",
@@ -101152,7 +101152,6 @@
         ],
         "sourcesUsed": [
           "Overture Maps Places",
-          "Tavily / Exa Search",
           "NJOGIS Catastro MOD-IV",
           "US Census",
           "Wikimedia / Web Fotos",
@@ -101164,17 +101163,17 @@
       },
       "buildingPhotos": [
         {
-          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQNCwl-0EAw1FP4kGlb_GYR-EMatDFnq3zhOIXIP7BWtqkxdPAlls499ZqtEEVHqnZwvaC1qPPZCw8sdOethlKqLuuethwj0-f-rVD_McAD7A9996S8_hXtzjpcEos7vkeHIkmWTwPxQEqFr4FwuozJJzn12uiimXHOcyfb8DOgJkz0?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=-jiHAy10KkcZ4qzlmW8iUQ&_nc_oc=AdrNM4JcbCcVAhWQo341bYpk1CMWOOOMZCgAnD9gx7iPOiI-HaqshAD77Sdl68UWwr2cLQwqXXr7G1jTamFEHq1e&ccb=10-5&oh=00_AQVN6moLXUCOnyxDPLlgbWIHarh4t_6Z-2b-zRtaw4RoKA&oe=6B3C66D8&_nc_sid=201bca",
+          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQNCwl-0EAw1FP4kGlb_GYR-EMatDFnq3zhOIXIP7BWtqkxdPAlls499ZqtEEVHqnZwvaC1qPPZCw8sdOethlKqLuuethwj0-f-rVD_McAD7A9996S8_hXtzjpcEos7vkeHIkmWTwPxQEqFr4FwuozJJzn12uiimXHOcyfb8DOgJkz0?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=rK8N2Safj4p0NtiWYzqXng&_nc_oc=AdrNM4JcbCcVAhWQo341bYpk1CMWOOOMZCgAnD9gx7iPOiI-HaqshAD77Sdl68UWwr2cLQwqXXr7G1jTamFEHq1e&ccb=10-5&oh=00_AQUYZs_1tXK-RLArWd5tK34l_bdCVaef6S2E6GxtmK1oIg&oe=6B3C66D8&_nc_sid=201bca",
           "source": "Mapillary HD",
           "title": "Jersey Cyclone Brewing Company"
         },
         {
-          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQO-LB7dmMJELE4l8MVHPLHV2JR2ELiS6VJvYnKLysfbh_m5dHDj3SPTJ5cLYS4oIDHplAUaYUK4fqUH9mR0kkIzRHjA8v69g1ffVeCUv5OQDVZ4gIs-FrjvU8l6eDCFh9R26RdkyPlIGWgecOJ9t34YrYXKnWERvZWk1J0agIJT9A?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=-jiHAy10KkcZ4qzlmW8iUQ&_nc_oc=Ado_5Q0K9RxJNjsVXXBKT5e6P-PIr26KHwTISi0qDTrJ4YcCwysg52OH9iMQ5zoU94zhLHkWSwu3HpL7-YG8-HXM&ccb=10-5&oh=00_AQU7Pei3mvPuybhx33M5iI5jp8SFKFUSNCqTZxHa7d-mTw&oe=6B3C7A5E&_nc_sid=201bca",
+          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQO-LB7dmMJELE4l8MVHPLHV2JR2ELiS6VJvYnKLysfbh_m5dHDj3SPTJ5cLYS4oIDHplAUaYUK4fqUH9mR0kkIzRHjA8v69g1ffVeCUv5OQDVZ4gIs-FrjvU8l6eDCFh9R26RdkyPlIGWgecOJ9t34YrYXKnWERvZWk1J0agIJT9A?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=rK8N2Safj4p0NtiWYzqXng&_nc_oc=Ado_5Q0K9RxJNjsVXXBKT5e6P-PIr26KHwTISi0qDTrJ4YcCwysg52OH9iMQ5zoU94zhLHkWSwu3HpL7-YG8-HXM&ccb=10-5&oh=00_AQUUtBTfXilUH0IKXrFMOfAsLEyCXA9AbSwTCbx7SgQ_PQ&oe=6B3C7A5E&_nc_sid=201bca",
           "source": "Mapillary HD",
           "title": "Jersey Cyclone Brewing Company"
         },
         {
-          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQOOjEHa4kpnanc54UcsmXrBvKSSXTgOXTFPCD4tfxCW2y8CBC--uAA8xpZYiUtII1ikl4yhU13mxaqjVNT3VF-blTRUDaYZ58afHVzEC-y7SisSU6fo4WziXLNXe6FjSNYFJvGkLHjXvXMHomc7gyWSobEWWL4LIBSaX84jio28qQ?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=-jiHAy10KkcZ4qzlmW8iUQ&_nc_oc=AdpwBlDN5CDzvVMCb0xE2AqbhKKlylO9io7NfF_JAk1cEYmV-OQlHo4v-mAvRnckikzqnXutSfaqCI5SLZX_UGPW&ccb=10-5&oh=00_AQU5Bp2HTBiodWoWH5OR15jM5o9POTDHO_j8sPn0mmUZxQ&oe=6B3C8CD2&_nc_sid=201bca",
+          "url": "https://scontent-lga3-1.xx.fbcdn.net/m1/v/t6/AQOOjEHa4kpnanc54UcsmXrBvKSSXTgOXTFPCD4tfxCW2y8CBC--uAA8xpZYiUtII1ikl4yhU13mxaqjVNT3VF-blTRUDaYZ58afHVzEC-y7SisSU6fo4WziXLNXe6FjSNYFJvGkLHjXvXMHomc7gyWSobEWWL4LIBSaX84jio28qQ?stp=s1024x512_tt6&edm=AOnQwmMEAAAA&_nc_gid=rK8N2Safj4p0NtiWYzqXng&_nc_oc=AdpwBlDN5CDzvVMCb0xE2AqbhKKlylO9io7NfF_JAk1cEYmV-OQlHo4v-mAvRnckikzqnXutSfaqCI5SLZX_UGPW&ccb=10-5&oh=00_AQX-IJ4r6RUKIwmRbD8u-rSPwh9-58o34wltf11gbLaBmQ&oe=6B3C8CD2&_nc_sid=201bca",
           "source": "Mapillary HD",
           "title": "Jersey Cyclone Brewing Company"
         },
@@ -101199,7 +101198,7 @@
           "value": "14 Worlds Fair Dr",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -101214,61 +101213,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 100
@@ -101277,7 +101276,7 @@
           "value": "Jersey Cyclone Brewing Company",
           "source": "OSM Building",
           "url": "https://www.openstreetmap.org/",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "ODbL 1.0 (Share-Alike)",
           "authorityRank": 62,
           "rank": 62,
@@ -101291,7 +101290,7 @@
               "source": "OSM Building",
               "url": "https://www.openstreetmap.org/",
               "reason": "valor_base",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 62
@@ -101300,7 +101299,7 @@
           "value": "1808_468.10_7",
           "source": "NJOGIS Catastro MOD-IV",
           "url": "https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/Parcels_Composite_NJ_WM/MapServer/0",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "NJ Open Public Data / Domain",
           "authorityRank": 100,
           "rank": 100,
@@ -101313,61 +101312,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 100
@@ -101376,7 +101375,7 @@
           "value": "+19089824116",
           "source": "Overture Maps Places",
           "url": "https://overturemaps.org/",
-          "fetchedAtIso": "2026-12-06T06:51:58Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "CDLA-Permissive-2.0 / Apache-2.0",
           "authorityRank": 79,
           "rank": 79,
@@ -101389,61 +101388,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 79
@@ -101452,7 +101451,7 @@
           "value": "http://jerseycyclone.com",
           "source": "Overture Maps Places",
           "url": "http://jerseycyclone.com",
-          "fetchedAtIso": "2026-12-06T06:51:58Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "CDLA-Permissive-2.0 / Apache-2.0",
           "authorityRank": 79,
           "rank": 79,
@@ -101465,61 +101464,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 79
@@ -101528,7 +101527,7 @@
           "value": "Jersey Cyclone Brewing Company",
           "source": "RDAP / DNS / Entra",
           "url": "https://dns.google/",
-          "fetchedAtIso": "2026-12-06T06:52:01Z",
+          "fetchedAtIso": "2026-12-06T06:55:49Z",
           "license": "Public DNS / ICANN RDAP / Entra",
           "authorityRank": 70,
           "rank": 70,
@@ -101541,61 +101540,61 @@
               "source": "Wikidata",
               "url": "https://www.wikidata.org/w/api.php",
               "reason": "sin_match_wikidata",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Wikipedia",
               "url": "https://en.wikipedia.org/",
               "reason": "sin_articulo_wikipedia",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 70
@@ -101604,7 +101603,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -101616,49 +101615,49 @@
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 0
@@ -101667,7 +101666,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -101679,49 +101678,49 @@
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 0
@@ -101730,7 +101729,7 @@
           "value": "",
           "source": "",
           "url": "",
-          "fetchedAtIso": "2026-12-06T06:51:57Z",
+          "fetchedAtIso": "2026-12-06T06:55:48Z",
           "license": "",
           "authorityRank": 0,
           "rank": 0,
@@ -101742,49 +101741,49 @@
               "source": "Web Oficial",
               "url": "http://jerseycyclone.com",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "RDAP Dominio",
               "url": "https://rdap.org/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "SEC EDGAR",
               "url": "https://efts.sec.gov/LATEST/search-index",
               "reason": "sin_match_edgar",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "CMS NPPES (US Gov)",
               "url": "https://npiregistry.cms.hhs.gov/api/?version=2.1",
               "reason": "sin_match_nppes",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "GLEIF LEI Registry",
               "url": "https://api.gleif.org/api/v1/lei-records",
               "reason": "sin_match_lei",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "ProPublica IRS 990",
               "url": "https://projects.propublica.org/nonprofits/api/v2/search.json",
               "reason": "sin_match_irs990",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "NJParcels Clerk/Tax",
               "url": "https://njparcels.com/property/",
               "reason": "ok",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             },
             {
               "source": "Gemini Google Search",
               "url": "https://generativelanguage.googleapis.com/",
               "reason": "sin_resultado_o_cooldown",
-              "at": "2026-12-06T06:51:57Z"
+              "at": "2026-12-06T06:55:48Z"
             }
           ],
           "fieldConfidence": 0
@@ -101849,8 +101848,8 @@
           "attribution": "\u00a9 OpenStreetMap contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Nominatim",
@@ -101858,8 +101857,8 @@
           "attribution": "\u00a9 OpenStreetMap Nominatim",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Overpass POIs",
@@ -101867,8 +101866,8 @@
           "attribution": "\u00a9 OpenStreetMap / Overpass",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Mapillary Street",
@@ -101876,8 +101875,17 @@
           "attribution": "Mapillary Contributors",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
+        },
+        {
+          "source": "Visi\u00f3n R\u00f3tulos Calle",
+          "license": "Fuente P\u00fablica / Web Ref.",
+          "attribution": "Visi\u00f3n R\u00f3tulos Calle",
+          "commercialOk": true,
+          "requiresAttribution": false,
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "NJOGIS Catastro MOD-IV",
@@ -101885,8 +101893,8 @@
           "attribution": "NJ Office of GIS (MOD-IV)",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "US Census",
@@ -101894,8 +101902,8 @@
           "attribution": "U.S. Census Bureau",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Wikimedia / Web Fotos",
@@ -101903,8 +101911,8 @@
           "attribution": "Wikimedia Commons",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Overture Maps Places",
@@ -101912,8 +101920,8 @@
           "attribution": "Overture Maps Foundation (Meta/Microsoft/FSQ)",
           "commercialOk": true,
           "requiresAttribution": true,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "NJ Construction Permits (data.nj.gov)",
@@ -101921,8 +101929,8 @@
           "attribution": "NJ DCA / data.nj.gov",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "NJParcels Clerk/Tax",
@@ -101930,8 +101938,8 @@
           "attribution": "NJParcels Public Index",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "Web Oficial",
@@ -101939,8 +101947,8 @@
           "attribution": "Sitio Web Corporativo",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         },
         {
           "source": "RDAP / DNS / Entra",
@@ -101948,22 +101956,14 @@
           "attribution": "DNS-over-HTTPS & RDAP",
           "commercialOk": true,
           "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
-        },
-        {
-          "source": "Tavily / Exa Search",
-          "license": "Free Tier Web Search API",
-          "attribution": "Tavily / Exa Web Discovery",
-          "commercialOk": true,
-          "requiresAttribution": false,
-          "fetchedAt": 1796539909,
-          "fetchedAtIso": "2026-12-06T06:51:49Z"
+          "fetchedAt": 1796540129,
+          "fetchedAtIso": "2026-12-06T06:55:29Z"
         }
       ],
       "decisionMakers": "",
       "address": "14 Worlds Fair Dr",
-      "notes": ""
+      "notes": "",
+      "canonicalAddress": "14 Worlds Fair Dr"
     },
     "buildingMetrics": {
       "yearBuilt": 2002,
@@ -104673,7 +104673,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796540119,
+    "updatedAt": 1796540149,
     "workflowChecks": {
       "count": {
         "approved": true,
