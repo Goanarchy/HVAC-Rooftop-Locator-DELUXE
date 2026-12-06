@@ -104673,7 +104673,7 @@
     "rejectedCount": 0,
     "pendingCount": 0,
     "auditStatus": "saved",
-    "updatedAt": 1796540149,
+    "updatedAt": 1796540610,
     "workflowChecks": {
       "count": {
         "approved": true,
@@ -104707,6 +104707,11 @@
       "ownResearch": "",
       "clientSummary": "",
       "updatedAt": 1796540109
-    }
+    },
+    "countConfirmed": true,
+    "countConfirmedAt": 1796540610,
+    "confirmedCount": 30,
+    "countEvidence": "auto_circle_count",
+    "countNote": "Conteo autom\u00e1tico: 30 c\u00edrculo(s) de RTU visibles en azotea (confirmados + pendientes)."
   }
 }
