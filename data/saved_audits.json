@@ -100764,5 +100764,74 @@
     "confirmedUnits": [],
     "noEquipment": true,
     "updatedAt": 1796530497
+  },
+  "osm-675514753": {
+    "buildingId": "osm-675514753",
+    "osm_id": 675514753,
+    "name": "Jersey Cyclone Brewing Company",
+    "address": "14 Worlds Fair Dr",
+    "coordinates": {
+      "lat": 40.535743,
+      "lon": -74.514573
+    },
+    "confirmedUnits": [],
+    "pendingUnits": [],
+    "contact": {
+      "phone": "+19089824116",
+      "email": "No encontrado tras 8 fuentes (sin_resultado_o_cooldown)",
+      "website": "http://jerseycyclone.com",
+      "ownerName": "",
+      "operator": "",
+      "decisionMakers": "",
+      "address": "14 Worlds Fair Dr",
+      "notes": "",
+      "contactVerification": {
+        "tier": "unverified",
+        "scorePct": 0,
+        "badgeLabel": "\u26aa Sin verificar",
+        "needsHumanReview": false,
+        "warnings": []
+      },
+      "conflictSources": [],
+      "licenseMatrix": []
+    },
+    "isHoldout": false,
+    "auditStatus": "in_progress",
+    "_workflowOnly": true,
+    "workflowChecks": {
+      "count": {
+        "approved": true,
+        "approvedAt": 1796540109,
+        "source": "manual",
+        "note": ""
+      },
+      "contact": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      },
+      "photos": {
+        "approved": false,
+        "approvedAt": null,
+        "source": "manual",
+        "note": ""
+      }
+    },
+    "workflowStatus": "in_progress",
+    "photoEvidence": {
+      "photos": [],
+      "streetViewUrl": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=40.534849,-74.513472&heading=316.9&pitch=4&fov=85",
+      "streetViewReviewed": false,
+      "streetViewReviewedAt": null
+    },
+    "commercialDossier": {
+      "dataOrigin": "app",
+      "appNotes": "",
+      "ownResearch": "",
+      "clientSummary": "",
+      "updatedAt": 1796540109
+    },
+    "updatedAt": 1796540109
   }
 }
