@@ -100754,5 +100754,15 @@
       "clientSummary": "",
       "updatedAt": 1796526159
     }
+  },
+  "osm-737067783": {
+    "buildingId": "osm-737067783",
+    "name": "100 Ridge Rd",
+    "osm_id": null,
+    "coordinates": {},
+    "auditStatus": "unreviewed",
+    "confirmedUnits": [],
+    "noEquipment": true,
+    "updatedAt": 1796530497
   }
 }
